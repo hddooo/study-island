@@ -1799,3 +1799,344 @@ body:has(.panel) main {
     padding: 0 6px;
   }
 }
+
+
+/* === v2_card_fix.css === */
+/* ==========================================================================
+ * Study Island v2 Card & Hierarchy Fix (v2_card_fix.css)
+ * --------------------------------------------------------------------------
+ * study-island-v2.css 맨 끝에 덧붙여 적용하는 UI 계층 보정 패치:
+ *   1) 소단원(<section class="sec">)을 하나의 통합 카드로 묶어
+ *      제목(.sec-bar) → 1. 정의(.fz.def) → 2. 내용(.fz.body) → 3. Tip(.fz.tip)이
+ *      흩어지지 않고 자연스럽게 이어지도록 통합
+ *   2) 소단원 제목(h3)과 본문 개념 제목(h4)의 크기·굵기·대비·구분선 강화
+ *   3) 본문(.cols) 안의 각 개념 묶음(.g)을 깔끔한 서브 박스로 구분
+ *      (h4만 있는 .g는 뒤따르는 table / figure와 하나의 서브 박스로 이음매 없이 결합)
+ *   4) '3. (Tip) 시험에는 이렇게 나와요'(.fz.tip)의 앰버 강조 전면 제거 →
+ *      본문보다 한 톤 낮은 차분한 중립 회색 보조 참고(footnote) 박스로 톤 다운
+ *   5) 840px 단일 정렬 축 · 375px 오버플로우 0px · 암기모드 · 툴팁 · 서브페이지 유지
+ * ========================================================================== */
+
+/* --------------------------------------------------------------------------
+ * 1. 소단원 통합 카드 컨테이너 (.sec.on) + 진짜 제목 같은 .sec-bar (h3)
+ * -------------------------------------------------------------------------- */
+.sec.on {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  overflow: hidden;
+  min-width: 0;
+}
+
+.sec + .sec.on {
+  margin-top: 32px;
+}
+
+/* 소단원 상단 제목 바: 통합 카드의 헤더로 일체화 + h3 존재감 강화 */
+.sec-bar {
+  margin: 0;
+  padding: 24px 28px 18px;
+  background: rgba(255, 255, 255, 0.02);
+  border: none;
+  border-left: none;
+  border-bottom: 1px solid var(--line-hi);
+  border-radius: 0;
+  gap: 10px 12px;
+}
+
+.sec-bar h3 {
+  font-size: 1.45em;
+  font-weight: 800;
+  line-height: 1.32;
+  letter-spacing: -0.026em;
+  color: #f4f7fc;
+}
+
+/* --------------------------------------------------------------------------
+ * 2. 통합 카드 내부 1. 정의 · 2. 내용 밴드 일체화 (분산된 박스 간격 제거)
+ * -------------------------------------------------------------------------- */
+.fused {
+  gap: 0;
+}
+
+.fused > .fz {
+  border-radius: 0;
+  border: none;
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* 1. 정의: 제목 바로 아래에 붙는 차분한 리드 요약 밴드 */
+.fused > .fz.def {
+  margin: 0;
+  padding: 18px 28px;
+  background: rgba(56, 189, 248, 0.055);
+  border: none;
+  border-bottom: 1px solid var(--line);
+  border-left: none;
+  color: var(--def-ink);
+}
+
+.fused > .fz.def > .fz-hd {
+  margin: 0 0 7px;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: var(--def-hd);
+}
+
+.fused > .fz.def > .fz-txt {
+  font-size: 1.03em;
+  font-weight: 500;
+  line-height: 1.72;
+  color: #e3ecf7;
+}
+
+/* 2. 내용: 통합 카드의 본문 영역 */
+.fused > .fz.body {
+  margin: 0;
+  padding: 22px 28px 26px;
+  background: transparent;
+  border: none;
+}
+
+.fused > .fz.body > .fz-hd {
+  margin: 0 0 16px;
+  padding-bottom: 0;
+  border-bottom: none;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: var(--ink-muted);
+}
+
+/* 비융합(v5) 소단원 호환: .sec > .cols 중복 테두리 제거 */
+.sec > .cols {
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  padding: 22px 28px 26px;
+}
+
+/* --------------------------------------------------------------------------
+ * 3. 본문 내 개념 단위 서브 박스 (.cols > .g) & 개념 제목 (h4) 강화
+ * -------------------------------------------------------------------------- */
+.cols > .g {
+  margin: 0;
+  padding: 16px 20px;
+  background: #1b1f2a;
+  border: 1px solid #292f3e;
+  border-radius: 11px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.cols > * + * {
+  margin-top: 12px;
+}
+
+/* 개념 제목 h4: 박스 상단에서 확실한 제목 계층 형성 */
+.cols h4 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 12px;
+  padding: 0 0 10px;
+  border-bottom: 1px solid #2e3547;
+  font-size: 1.08em;
+  font-weight: 800;
+  line-height: 1.38;
+  letter-spacing: -0.02em;
+  color: #f2f5fa;
+}
+
+.cols h4::before {
+  content: '';
+  width: 3px;
+  height: 14px;
+  border-radius: 2px;
+  background: var(--sky);
+  flex: none;
+}
+
+.cols > .g > .def:first-child,
+.cols > .g > .li:first-child {
+  margin-top: 0;
+}
+
+.cols > .g > :last-child {
+  margin-bottom: 0;
+}
+
+/* h4만 들어 있는 .g (뒤에 table 또는 figure가 오는 40개 패턴):
+   빈 박스로 붕 뜨지 않고 뒤따르는 table / figure와 하나의 서브 박스로 결합 */
+.cols > .g:has(> h4:only-child) {
+  padding: 14px 20px 10px;
+  border-radius: 11px 11px 0 0;
+  border-bottom: none;
+}
+
+.cols > .g:has(> h4:only-child) > h4 {
+  margin-bottom: 0;
+  padding-bottom: 0;
+  border-bottom: none;
+}
+
+.cols > .g:has(> h4:only-child) + table {
+  margin-top: 0;
+  border-top: 1px solid #292f3e;
+  border-left: 1px solid #292f3e;
+  border-right: 1px solid #292f3e;
+  border-bottom: 1px solid #292f3e;
+  border-radius: 0 0 11px 11px;
+}
+
+.cols > .g:has(> h4:only-child) + .fig {
+  margin-top: 0;
+  margin-bottom: 0;
+  border-color: #292f3e;
+  border-radius: 0 0 11px 11px;
+  background: #141821;
+}
+
+/* h4-only .g + figure + table 연속 패턴(예: p1-2 침해 유형)도 한 박스로 매끄럽게 결합 */
+.cols > .g:has(> h4:only-child) + .fig:has(+ table) {
+  border-radius: 0;
+  border-bottom: none;
+}
+
+.cols > .g:has(> h4:only-child) + .fig + table {
+  margin-top: 0;
+  border-color: #292f3e;
+  border-radius: 0 0 11px 11px;
+}
+
+/* 본문 단독 figure / table 의 톤과 라운드 통일 */
+.cols > .fig {
+  margin: 0;
+  border-color: #292f3e;
+  border-radius: 11px;
+  background: #141821;
+}
+
+.cols > table {
+  margin: 0;
+  border-color: #292f3e;
+  border-radius: 11px;
+}
+
+/* --------------------------------------------------------------------------
+ * 4. '3. (Tip) 시험에는 이렇게 나와요' (.fz.tip) — 앰버 강조 제거, 차분한 보조 참고 톤
+ * -------------------------------------------------------------------------- */
+.fused > .fz.tip {
+  margin: 0;
+  padding: 16px 28px 20px;
+  background: rgba(0, 0, 0, 0.18);
+  border: none;
+  border-top: 1px solid var(--line);
+  border-left: none;
+  border-radius: 0;
+  color: #8f9aae;
+}
+
+.fused > .fz.tip > .fz-hd {
+  margin: 0 0 8px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  color: #7d889c;
+}
+
+.fused > .fz.tip > .fz-hd::before {
+  width: 5px;
+  height: 5px;
+  background: #626c7e;
+}
+
+.fused > .fz.tip .tip-list {
+  gap: 7px;
+  font-size: 0.89em;
+  line-height: 1.66;
+  color: #939eb2;
+}
+
+.fused > .fz.tip .tip-list li {
+  padding-left: 14px;
+}
+
+.fused > .fz.tip .tip-list li::before {
+  content: '·';
+  top: 0;
+  font-size: 1.1em;
+  font-weight: 700;
+  color: #626c7e;
+}
+
+.fused > .fz.tip .tip-src {
+  background: rgba(255, 255, 255, 0.05);
+  color: #788396;
+  font-weight: 500;
+}
+
+/* Tip 내부 <mark>도 일반 모드에서는 본문보다 한 톤 낮게 유지 (암기모드 빈칸 동작은 유지) */
+body:not(.quiz) .fused > .fz.tip mark {
+  background: rgba(255, 255, 255, 0.06);
+  color: #c2cbd9;
+  font-weight: 600;
+}
+
+/* --------------------------------------------------------------------------
+ * 5. 모바일 375px 반응형 보정 (오버플로우 0px 유지)
+ * -------------------------------------------------------------------------- */
+@media (max-width: 640px) {
+  .sec.on {
+    border-radius: 14px;
+  }
+
+  .sec-bar {
+    padding: 18px 16px 14px;
+  }
+
+  .sec-bar h3 {
+    font-size: 1.28em;
+  }
+
+  .fused > .fz.def {
+    padding: 14px 16px;
+  }
+
+  .fused > .fz.body,
+  .sec > .cols {
+    padding: 16px 14px 18px;
+  }
+
+  .cols > .g {
+    padding: 14px 14px;
+    border-radius: 10px;
+  }
+
+  .cols h4 {
+    font-size: 1.04em;
+    margin-bottom: 10px;
+    padding-bottom: 8px;
+  }
+
+  .cols > .g:has(> h4:only-child) {
+    padding: 12px 14px 9px;
+    border-radius: 10px 10px 0 0;
+  }
+
+  .cols > .g:has(> h4:only-child) + table,
+  .cols > .g:has(> h4:only-child) + .fig,
+  .cols > .g:has(> h4:only-child) + .fig + table {
+    border-radius: 0 0 10px 10px;
+  }
+
+  .cols > .g:has(> h4:only-child) + .fig:has(+ table) {
+    border-radius: 0;
+  }
+
+  .fused > .fz.tip {
+    padding: 14px 16px 16px;
+  }
+}
