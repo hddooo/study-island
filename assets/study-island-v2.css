@@ -2019,6 +2019,22 @@ body:has(.panel) main {
   background: #141821;
 }
 
+/* 연속된 소제목 없는 정의 블록(.g:not(:has(> h4)))은 쪼개지 않고 한 박스로 매끄럽게 결합 (35개 소단원) */
+.cols > .g:not(:has(> h4)):has(+ .g:not(:has(> h4))) {
+  border-bottom: none;
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+  padding-bottom: 10px;
+}
+
+.cols > .g:not(:has(> h4)) + .g:not(:has(> h4)) {
+  margin-top: 0;
+  border-top: 1px solid rgba(46, 53, 71, 0.55);
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+  padding-top: 10px;
+}
+
 .cols > table {
   margin: 0;
   border-color: #292f3e;
