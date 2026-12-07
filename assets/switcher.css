@@ -108,9 +108,27 @@ header { top: var(--sb-h); }
 }
 .fused .ex mark { font-size: inherit; }
 
+/* 인라인 풀이(.ex)는 본문에서 숨기고 클릭 툴팁으로 표시 (assets/ex-tooltip.js)
+ * theme.css(.fused .ex, 뒤에 로드)보다 우선하도록 body 접두로 명시도를 올린다 */
+body .fused .ex { display: none; }
+.ex-a {
+  cursor: help; border-radius: 3px;
+  text-decoration: underline dotted; text-decoration-thickness: 1px; text-underline-offset: 4px;
+  text-decoration-color: var(--si-ink-faint, #677185);
+}
+.ex-a:hover, .ex-a:focus-visible, .ex-a[aria-expanded="true"] { text-decoration-color: var(--si-accent, #e5bd5e); }
+#ex-tip {
+  position: absolute; z-index: 30; max-width: min(320px, calc(100vw - 16px));
+  padding: 9px 12px; border-radius: 10px;
+  background: var(--si-surface-3, #282d3a); border: 1px solid var(--si-line-strong, #373e4d);
+  color: var(--si-ink-strong, #eff2f7); font-size: 13.5px; line-height: 1.55; letter-spacing: -0.01em;
+  box-shadow: var(--si-shadow-md, 0 6px 20px rgba(0, 0, 0, .34)); word-break: keep-all;
+}
+#ex-tip[hidden] { display: none; }
+
 /* '풀이:표시/숨김' 토글 (#ezb → body.hide-ez, 상태는 localStorage srv5.showEz 에 저장)
- * 기본: .ex 인라인 풀이만 숨김. build_fused.py --toggle-def 로 빌드하면 .fused.ez-def 가 붙어 1. 정의도 함께 숨김 */
-.hide-ez .fused .ex { display: none; }
+ * 숨김: 앵커 밑줄·툴팁 끔. build_fused.py --toggle-def 로 빌드하면 1. 정의도 함께 숨김 */
+.hide-ez .ex-a { cursor: inherit; text-decoration: none; }
 .hide-ez .fused.ez-def > .fz.def { display: none; }
 
 /* 3. (Tip) 시험에는 이렇게 나와요 */

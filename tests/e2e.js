@@ -5,7 +5,7 @@
 //   node tests/e2e.js http://127.0.0.1:8765 tests/screenshots /tmp/si-report.json
 //
 // 뷰포트 1366 / 375 각각: 4경로(/, /overview/, /netsec/, /db/) 다크 단일 테마, 스위처·로고 이동,
-// overview(진도율·이어서 학습하기·단원 바로가기), '풀이:표시' 토글, 암기모드 857 빈칸, 퀴즈 74, 실전 260, 2024 정답 20/20, #mode 760px,
+// overview(진도율·이어서 학습하기·단원 바로가기), 풀이 툴팁(클릭 열기/닫기·풀이:숨김·암기모드), 암기모드 857 빈칸, 퀴즈 74, 실전 260, 2024 정답 20/20, #mode 760px,
 // CSP 위반·콘솔/JS 오류·HTTP 4xx/5xx·가로 넘침 0건.
 'use strict';
 const fs = require('fs');
@@ -142,7 +142,7 @@ async function run(vp, ctxOpts) {
   }
 
   // ---------- C. 정보보호론 본문 (다크)
-  console.log('--- 3단 융합 · 풀이 토글');
+  console.log('--- 3단 융합');
   await go('/');
   const s = await p.evaluate(() => ({
     fused: document.querySelectorAll('.sec > .fused').length, ez: document.querySelectorAll('.ez').length,
@@ -152,15 +152,57 @@ async function run(vp, ctxOpts) {
   }));
   ok(s.fused === 53 && s.def === 53 && s.body === 53 && s.ez === 0, `3단 융합 53 (정의 ${s.def} · 내용 ${s.body}) · .ez ${s.ez}`);
   ok(s.tip === R.tip_sections.length && s.ex === R.ex_count && s.marks === 857, `Tip ${s.tip} · .ex ${s.ex} · 빈칸 ${s.marks}`);
+  // 풀이 툴팁: .ex 인라인 숨김 → 앵커 클릭 시 커서 옆 툴팁, 다시 클릭하면 닫힘
+  console.log('--- 풀이 툴팁');
+  const g = await p.evaluate(() => {
+    const ex = [...document.querySelectorAll('.fused .ex')], an = [...document.querySelectorAll('.ex-a')];
+    const sec = document.querySelectorAll('.sec');
+    return { exVisible: ex.filter(e => { const s = e.closest('.sec'); s.classList.add('on'); const v = e.getClientRects().length; s.classList.remove('on'); return v; }).length,
+      anchors: an.length, particle: an.filter(a => /^[를을이가은는의에]\s/.test(a.textContent)).length,
+      arrows: document.body.innerText.includes('↳') };
+  });
+  ok(g.exVisible === 0 && !g.arrows, `인라인 풀이(↳) 본문 노출 ${g.exVisible}건`);
+  ok(g.anchors === R.ex_count && g.particle === 0, `풀이 앵커 ${g.anchors}/${R.ex_count} (조사로 시작하는 앵커 ${g.particle})`);
   await go('/#p1-1'); await p.waitForFunction(() => document.body.classList.contains('v-rd'));
-  const exVis = () => p.evaluate(() => [...document.querySelectorAll('.sec.on .ex')].filter(e => e.getClientRects().length).length);
-  const lbl = () => p.textContent('#ezb');
-  const e0 = await exVis(), l0 = await lbl();
-  await p.click('#ezb'); const e1 = await exVis(), l1 = await lbl();
-  const defShown = await p.evaluate(() => !!document.querySelector('.sec.on .fz.def').getClientRects().length);
-  await p.click('#ezb'); const e2 = await exVis(), l2 = await lbl();
-  ok(l0 === '풀이:표시' && e0 > 0 && l1 === '풀이:숨김' && e1 === 0 && defShown && l2 === '풀이:표시' && e2 === e0,
-    `'풀이:표시' 토글: ${l0}(.ex ${e0}) → ${l1}(.ex ${e1}, 정의 유지) → ${l2}(.ex ${e2})`);
+  const tipState = () => p.evaluate(() => { const t = document.getElementById('ex-tip'), r = t.getBoundingClientRect();
+    return { open: !t.hidden, txt: t.textContent, left: r.left, right: r.right, vw: document.documentElement.clientWidth,
+      exp: [...document.querySelectorAll('.ex-a[aria-expanded="true"]')].length }; });
+  const anchors = p.locator('.sec.on .ex-a');
+  const A0 = anchors.nth(0), A1 = anchors.nth(1);
+  const want0 = await A0.evaluate(a => a.__ex);
+  const box = await A0.boundingBox();
+  if (mobile) await A0.tap(); else await A0.click();
+  const t1 = await tipState();
+  const near = Math.abs((await p.evaluate(() => document.getElementById('ex-tip').getBoundingClientRect().top)) - (box.y + box.height / 2)) < 140;
+  ok(t1.open && t1.txt === want0 && t1.exp === 1, `클릭 → 툴팁 열림: '${t1.txt}'`);
+  ok(t1.left >= 0 && t1.right <= t1.vw && near, `툴팁 위치: 앵커 근처 · 화면 안 (${Math.round(t1.left)}~${Math.round(t1.right)} / ${t1.vw})`);
+  await shot('study-p1-1-tooltip');
+  if (mobile) await A0.tap(); else await A0.click();
+  ok(!(await tipState()).open, '같은 곳 다시 클릭 → 닫힘');
+  await A0.click(); await A1.click();
+  const t2 = await tipState();
+  ok(t2.open && t2.txt === await A1.evaluate(a => a.__ex) && t2.exp === 1, '다른 앵커 클릭 → 그 설명으로 교체 (열린 툴팁 1개)');
+  await p.click('.sec.on h3'); ok(!(await tipState()).open, '빈 곳 클릭 → 닫힘');
+  await A0.click(); await p.keyboard.press('Escape');
+  ok(!(await tipState()).open && await p.evaluate(() => document.body.classList.contains('v-rd')), 'Esc → 툴팁만 닫힘 (학습 화면 유지)');
+  if (!mobile) {
+    await A0.focus(); await p.keyboard.press('Enter');
+    const tk = await tipState(); await p.keyboard.press('Enter');
+    ok(tk.open && !(await tipState()).open, '키보드: Tab 포커스 + Enter 로 열기/닫기');
+  }
+  // '풀이:숨김' → 앵커·툴팁 비활성
+  const l0 = await p.textContent('#ezb'); await p.click('#ezb');
+  const l1 = await p.textContent('#ezb'); await A0.click({ force: true });
+  const off = await tipState(); const deco = await A0.evaluate(a => getComputedStyle(a).textDecorationLine);
+  await p.click('#ezb');
+  ok(l0 === '풀이:표시' && l1 === '풀이:숨김' && !off.open && deco === 'none', `'${l1}' → 밑줄 없음 · 클릭해도 툴팁 안 뜸`);
+  // 암기모드: 빈칸(mark) 앵커 클릭은 빈칸 공개만
+  await p.click('#qz'); await settle();
+  const mk = p.locator('.sec.on mark.ex-a, .sec.on .ex-a mark').first();
+  await mk.click();
+  const q = await p.evaluate(() => ({ rev: !!document.querySelector('.sec.on mark.rev'), open: !document.getElementById('ex-tip').hidden }));
+  await p.click('#qz');
+  ok(q.rev && !q.open, '암기모드: 빈칸 앵커 클릭 → 빈칸만 공개 (툴팁 없음)');
   await shot('study-p1-1');
 
   // #mode 760px

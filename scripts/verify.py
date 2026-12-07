@@ -116,7 +116,10 @@ def main() -> int:
         check(p.new in idx and p.old not in idx, f"패치 적용: {p.id}")
     css = read("assets/switcher.css")
     check(re.search(r"@media \(max-width: 760px\) \{\s*header #mode \{ display: none; \}", css) is not None, "#mode 숨김 기준 760px")
-    check(".hide-ez .fused .ex { display: none; }" in css, "'풀이:표시' 토글 CSS (.hide-ez .fused .ex)")
+    check("body .fused .ex { display: none; }" in css and ".hide-ez .ex-a" in css and "#ex-tip" in css,
+          ".ex 인라인 숨김 · 툴팁(#ex-tip) · 풀이 토글(.hide-ez .ex-a) CSS")
+    check(idx.count('assets/ex-tooltip.js') == 1 and idx.find('assets/ex-tooltip.js') > idx.rfind('</section>'),
+          "ex-tooltip.js 본문 뒤(</body> 앞)에서 로드")
 
     print("[5] JS 구문 (node --check)")
     if not node:

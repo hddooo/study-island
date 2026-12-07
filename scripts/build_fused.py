@@ -44,7 +44,7 @@ from html.parser import HTMLParser
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from build import inject  # noqa: E402
+from build import BEGIN, END, inject  # noqa: E402
 from patches import apply_patches, fused_patches  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -175,6 +175,14 @@ def site_root(out: Path) -> str:
     return "./" if rel == "." else rel.replace(os.sep, "/") + "/"
 
 
+def add_tooltip(doc: str, root: str) -> str:
+    """</body> 앞에 .ex 클릭 툴팁 스크립트를 덧붙인다 (본문 DOM 이 다 만들어진 뒤 실행)."""
+    if doc.count("</body>") != 1:
+        raise BuildError("</body> 를 정확히 1개 찾지 못했습니다")
+    tag = f'{BEGIN}\n<script src="{root}assets/ex-tooltip.js"></script>\n{END}\n'
+    return doc.replace("</body>", tag + "</body>", 1)
+
+
 def mask_sections(s: str) -> str:
     """소단원 본문(sec-bar 이후 ~ </section> 이전)을 지운 '뼈대'. 영역 밖 무손실 비교용."""
     return re.sub(r'(<section class="sec" id="[^"]+"[^>]*><div class="sec-bar">.*?</div>).*?(</section>)', r"\1\2", s, flags=re.S)
@@ -263,8 +271,8 @@ def build(args) -> tuple[str, dict]:
         base, _ = apply_patches(base)
         applied += sec_applied
     root = site_root(Path(args.out))
-    doc = inject(fused, "infosec", root)
-    ref = inject(base, "infosec", root)
+    doc = add_tooltip(inject(fused, "infosec", root), root)
+    ref = add_tooltip(inject(base, "infosec", root), root)
 
     # 결과 검증
     post: list[str] = []

@@ -55,7 +55,7 @@ def apply_patches(src: str, patches: tuple[Patch, ...] = PATCHES) -> tuple[str, 
 # 실제 숨김 규칙은 assets/switcher.css 의 `.hide-ez .fused .ex` 에 있다.
 # ---------------------------------------------------------------------------
 def fused_patches(include_def: bool = False) -> tuple[Patch, ...]:
-    what = "인라인 풀이(.ex)와 1. 정의" if include_def else "인라인 풀이(.ex)"
+    what = "풀이 툴팁(점선 밑줄 클릭)과 1. 정의" if include_def else "풀이 툴팁(점선 밑줄 클릭)"
     return (
         Patch(
             id="ezb-label-button",
@@ -73,6 +73,6 @@ def fused_patches(include_def: bool = False) -> tuple[Patch, ...]:
             id="hub-desc-fused",
             desc="단원 메뉴 STEP 1 설명을 3단 구조에 맞게 수정 (.ez 제거 반영)",
             old='<span class="hc-desc">쉬운 이해 설명(비유·용어 번역) + 핵심 정리 · 도식 · 빈칸 암기(Space)</span>',
-            new='<span class="hc-desc">1. 정의 → 2. 내용(인라인 풀이) → 3. 시험 Tip · 도식 · 빈칸 암기(Space)</span>',
+            new='<span class="hc-desc">1. 정의 → 2. 내용(밑줄 클릭 풀이) → 3. 시험 Tip · 도식 · 빈칸 암기(Space)</span>',
         ),
     )
