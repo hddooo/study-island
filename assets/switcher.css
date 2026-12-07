@@ -31,9 +31,14 @@ header { top: var(--sb-h); }
 }
 #subj-bar a.sb-item:hover { border-color: #777; color: #fff; }
 #subj-bar .sb-item.on { background: #2d2510; color: #ffe9a8; border-color: #c9a83c; font-weight: 700; }
-#subj-bar .sb-item.off { color: #5e5e5e; border-style: dashed; cursor: not-allowed; }
+#subj-bar .sb-item.off { color: #5e5e5e; border-style: dashed; } /* 준비 중: 안내 페이지로 이동 가능 */
 #subj-bar .sb-soon { font-size: .78em; color: #6b6b6b; border: 1px solid #333; border-radius: 2px; padding: 1px 4px; }
 #subj-bar .sb-short { display: none; }
+
+/* [QA] 원본은 760px 이하에서 .cols 를 1단으로 고정 → '2단' 토글이 눌러도 변화 없는 버튼이 되므로 같은 기준으로 숨김 */
+@media (max-width: 760px) {
+  header #mode { display: none; }
+}
 
 /* ===== 모바일 반응형 보정 ===== */
 @media (max-width: 640px) {
@@ -60,6 +65,69 @@ header { top: var(--sb-h); }
 
   /* 터치 영역 확보 */
   .qch { min-height: 44px; }
+
+  /* [QA] 도식(SVG viewBox 520) 축소로 라벨이 ~8px 까지 작아짐 → 최소 폭 유지 + 도식 안에서만 가로 스크롤 */
+  .fig { overflow-x: auto; overflow-y: hidden; -webkit-overflow-scrolling: touch; }
+  .fig svg.dg { min-width: 460px; }
+}
+
+/* ===== 3단 융합 레이아웃 (scripts/build_fused.py 산출물 전용) =====
+ * <div class="fused">
+ *   <div class="fz def">  1. 정의                          </div>
+ *   <div class="fz body"> 2. 내용  <div class="cols">…<span class="ex">…</span>…</div></div>
+ *   <div class="fz tip">  3. (Tip) 시험에는 이렇게 나와요  </div>   ← 시험 팁이 있는 단원만
+ * </div>
+ * 원본에도 .def(정의 줄)·.tip(본문 주의 문구)가 있으므로 반드시 `.fused > .fz` 로 범위를 한정한다.
+ */
+.fused { display: flex; flex-direction: column; gap: 14px; }
+.fused > .fz { border-radius: 4px; }
+.fused > .fz > .fz-hd {
+  margin: 0 0 8px;
+  font-size: .86em; font-weight: 700; letter-spacing: .02em; line-height: 1.3;
+}
+
+/* 1. 정의 */
+.fused > .fz.def {
+  margin: 0; padding: 11px 15px;
+  background: #12161b; border: 1px solid #2b3a4a; border-left: 3px solid #6cb4ee;
+  color: #e6eef5; line-height: 1.65;
+}
+.fused > .fz.def > .fz-hd { color: #8cc8f8; }
+.fused > .fz.def > .fz-txt { margin: 0; font-size: .97em; }
+
+/* 2. 내용 (원본 .cols 그대로 사용 → 1단/2단 토글·암기모드 유지) */
+.fused > .fz.body { padding: 2px 0 0; }
+.fused > .fz.body > .fz-hd { color: #d8d8d8; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+
+/* 보충 설명 .ex: 본문과 구분되는 차분한 보조 톤 (작게·저채도·옅은 배경) */
+.fused .ex {
+  margin-left: 4px; padding: 0 5px; border-radius: 2px;
+  background: rgba(140, 160, 180, .07); border-left: 1px solid #34404b;
+  color: #8e9aa6; font-size: .88em; font-weight: 400; line-height: 1.5;
+  -webkit-box-decoration-break: clone; box-decoration-break: clone;
+}
+.fused .ex mark { font-size: inherit; }
+
+/* '풀이:표시/숨김' 토글 (#ezb → body.hide-ez, 상태는 localStorage srv5.showEz 에 저장)
+ * 기본: .ex 인라인 풀이만 숨김. build_fused.py --toggle-def 로 빌드하면 .fused.ez-def 가 붙어 1. 정의도 함께 숨김 */
+.hide-ez .fused .ex { display: none; }
+.hide-ez .fused.ez-def > .fz.def { display: none; }
+
+/* 3. (Tip) 시험에는 이렇게 나와요 */
+.fused > .fz.tip {
+  margin: 0; padding: 11px 15px;
+  background: #17150e; border: 1px solid #3a3320; border-left: 3px solid #c9a83c;
+  color: #e3d8b4; line-height: 1.6;
+}
+.fused > .fz.tip > .fz-hd { color: #e9c84a; }
+.fused > .fz.tip .tip-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: .92em; }
+.fused > .fz.tip .tip-list li { position: relative; padding-left: 1.6ch; }
+.fused > .fz.tip .tip-list li::before { content: '▸'; position: absolute; left: 0; color: #c9a83c; }
+.fused > .fz.tip .tip-src { margin-left: 4px; color: #9a8c62; font-size: .85em; white-space: nowrap; }
+
+@media (max-width: 640px) {
+  .fused { gap: 12px; }
+  .fused > .fz.def, .fused > .fz.tip { padding: 10px 12px; }
 }
 
 @media print {

@@ -23,3 +23,7 @@ __pycache__/
 # 로컬 환경변수
 .env
 .env.*
+preview/
+
+# E2E 스크린샷
+tests/screenshots/

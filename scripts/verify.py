@@ -1,18 +1,21 @@
 #!/usr/bin/env python3
 """
-study-island 정적 검증 (무손실 · 데이터 수량 · 2024 정답 · 구문)
+study-island 정적 검증 — 정식 index.html(3단 융합본) 기준
 
-검사 항목
-  1. index.html 에서 주입 블록을 제거하면 source/infosec-v5.html 과 바이트 단위 동일 (무손실)
-  2. 콘텐츠 수량: 쉬운해설 53 · 빈칸 857 · 퀴즈 74 · 실전 기출 260 · 소단원 53
-  3. 수정된 2024 경찰 경채 정답 20문항 (v4 대비 16문항 정정) 고정값 일치
-  4. 인라인 <script> / assets/*.js 의 JS 구문 검사 (node --check)
-  5. manifest.json · vercel.json JSON 유효성 및 참조 파일 존재
+  1. 원본 보존·재현성: source/infosec-v5.html 해시 고정 / build_fused 재빌드 결과 == index.html (바이트)
+     inject() 무손실: 주입 블록 제거 시 원본과 동일 / 서브페이지 = QA 원본 + 주입 (원본 있을 때)
+  2. 콘텐츠 수량: 소단원 53 · 3단 융합 53 · .ez 0 · 빈칸 857 · 퀴즈 74 · 실전 260 · Tip/.ex = 입력과 일치
+  3. 2024 경찰 경채 정답 20문항 고정값
+  4. 패치·토글: resume-esc(esc) · '풀이:표시' 라벨 · 760px #mode 숨김 · .hide-ez .fused .ex 규칙
+  5. JS 구문: 인라인 <script> 전부(4개 페이지) + assets/*.js + tests/*.js (node --check)
+  6. 배포 설정: manifest · vercel.json CSP(jsdelivr 포함)/HSTS/캐시
+  7. 4개 페이지 공통: theme.css · theme-toggle.js · Pretendard · 스위처 / 로컬 참조 파일 전부 존재 (404 0)
 
 사용법: python3 scripts/verify.py   (실패 시 exit 1)
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import shutil
@@ -20,11 +23,16 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from urllib.parse import urljoin, urlparse
 
 ROOT = Path(__file__).resolve().parent.parent
-BEGIN, END = "<!-- study-island:begin -->", "<!-- study-island:end -->"
+sys.path.insert(0, str(ROOT / "scripts"))
+from build import BEGIN, END, PRETENDARD_CSS, inject  # noqa: E402
+import build_fused  # noqa: E402
+from patches import PATCHES, fused_patches  # noqa: E402
 
-EXPECTED = {"ez": 53, "mark": 857, "quiz": 74, "exam": 260, "sec": 53}
+V5_SHA256 = "2a112c8281427fdd13067181b2a3c571462fee824e97a74a60123b4bb01597f3"
+PAGES = {"/": "index.html", "/overview/": "overview/index.html", "/netsec/": "netsec/index.html", "/db/": "db/index.html"}
 
 # v5 에서 확정된 2024 경찰 경채 공식 정답 (①=1 … ④=4)
 ANSWERS_2024 = {
@@ -43,81 +51,131 @@ def check(cond: bool, msg: str) -> None:
         fails.append(msg)
 
 
+def read(rel: str) -> str:
+    return (ROOT / rel).read_bytes().decode("utf-8")
+
+
 def strip_injected(s: str) -> str:
-    return re.sub(re.escape(BEGIN) + r".*?" + re.escape(END) + r"\n", "", s, flags=re.S)
+    return re.sub(r"\n?" + re.escape(BEGIN) + r".*?" + re.escape(END) + r"\n?", lambda m: "", s, flags=re.S)
 
 
 def grab_const(js: str, name: str):
     key = f"const {name} = "
-    a = js.find(key)
-    if a < 0:
-        raise ValueError(f"{name} 상수를 찾지 못했습니다")
-    a += len(key)
+    a = js.index(key) + len(key)
     return json.loads(js[a:js.find(";\n", a)])
 
 
 def main() -> int:
-    src = (ROOT / "source/infosec-v5.html").read_bytes().decode("utf-8")
-    out = (ROOT / "index.html").read_bytes().decode("utf-8")
+    src = read("source/infosec-v5.html")
+    idx = read("index.html")
+    node = shutil.which("node")
 
-    print("[1] 무손실 검사")
-    check(out.count(BEGIN) == 2 and out.count(END) == 2, "주입 블록 2개(head/body)")
-    check(strip_injected(out) == src, "주입 블록 제거 시 원본과 바이트 단위 동일")
+    print("[1] 원본 보존 · 재현성 · 무손실")
+    check(hashlib.sha256(src.encode()).hexdigest() == V5_SHA256, "source/infosec-v5.html 원본 해시 일치 (v5 보존)")
+    args = build_fused.make_parser().parse_args([])
+    rebuilt, report = build_fused.build(args)
+    check(rebuilt == idx, "build_fused 재빌드 == index.html (바이트 단위, 입력 source/fused/*)")
+    v5 = inject(src, "infosec", "./")
+    check(v5.count(BEGIN) == 2 and re.sub(re.escape(BEGIN) + r".*?" + re.escape(END) + r"\n", "", v5, flags=re.S) == src,
+          "inject() 무손실: 주입 블록 제거 시 v5 원본과 동일")
+    qa = ROOT.parent / "_work/qa_and_pages"
+    if qa.is_dir():
+        r = subprocess.run([sys.executable, str(ROOT / "scripts/sync_pages.py"), "--check"], capture_output=True, text=True)
+        check(r.returncode == 0, "서브페이지 3종 = QA 원본 + 테마 주입 (sync_pages --check)")
+    else:
+        print("  SKIP 서브페이지 원본(_work/qa_and_pages) 없음")
 
-    print("[2] 콘텐츠 수량")
-    js = out[out.find("<script>\n{") + len("<script>"):]
-    chapters = grab_const(js, "CHAPTERS")
-    quizzes = grab_const(js, "QUIZZES")
-    exams = grab_const(js, "EXAMS")
-    got = {
-        "ez": len(re.findall(r'<div class="ez"', out)),
-        "mark": len(re.findall(r"<mark\b", out)),
-        "quiz": sum(map(len, quizzes.values())),
-        "exam": sum(map(len, exams.values())),
-        "sec": len(re.findall(r'<section class="sec"', out)) or len(re.findall(r'class="sec"', out)),
-    }
-    for k, v in EXPECTED.items():
-        check(got[k] == v, f"{k}: {got[k]} (기대 {v})")
-    check(sum(c["secCount"] for c in chapters) == 53, "CHAPTERS.secCount 합계 53")
-    check(sum(c["quizCount"] for c in chapters) == 74, "CHAPTERS.quizCount 합계 74")
-    check(sum(c["examCount"] for c in chapters) == 260, "CHAPTERS.examCount 합계 260")
+    print("[2] 콘텐츠 수량 (index.html)")
+    js = idx[idx.find("<script>\n{") + len("<script>"):]
+    chapters, quizzes, exams = (grab_const(js, n) for n in ("CHAPTERS", "QUIZZES", "EXAMS"))
     all_ex = [x for v in exams.values() for x in v]
-    check(len({x["id"] for x in all_ex}) == 260, "실전 기출 id 중복 없음")
-    check(all(1 <= x["answer"] <= len(x["choices"]) for x in all_ex), "모든 실전 정답이 보기 범위 내")
+    got = {
+        "소단원": idx.count('<section class="sec"'),
+        "3단 융합": len(re.findall(r'<div class="fused(?: ez-def)?">', idx)),
+        "1. 정의": idx.count('<div class="fz def">'),
+        "2. 내용": idx.count('<div class="fz body">'),
+        ".ez 잔존": idx.count('<div class="ez">'),
+        "빈칸 mark": len(re.findall(r"<mark>", idx)),
+        "퀴즈": sum(map(len, quizzes.values())),
+        "실전": len(all_ex),
+    }
+    want = {"소단원": 53, "3단 융합": 53, "1. 정의": 53, "2. 내용": 53, ".ez 잔존": 0, "빈칸 mark": 857, "퀴즈": 74, "실전": 260}
+    for k, v in want.items():
+        check(got[k] == v, f"{k}: {got[k]} (기대 {v})")
+    n_tip, n_ex = idx.count('<div class="fz tip">'), idx.count('class="ex"')
+    check(n_tip == len(report["tip_sections"]) == 36, f"3. Tip: {n_tip}개 단원 (입력 exam_tips 키 {len(report['tip_sections'])})")
+    check(n_ex == report["ex_count"] == 333, f".ex 인라인 풀이 {n_ex} (입력 {report['ex_count']})")
+    check(sum(c["secCount"] for c in chapters) == 53 and sum(c["quizCount"] for c in chapters) == 74
+          and sum(c["examCount"] for c in chapters) == 260, "CHAPTERS 합계 53 / 74 / 260")
+    check(len({x["id"] for x in all_ex}) == 260 and all(1 <= x["answer"] <= len(x["choices"]) for x in all_ex),
+          "실전 id 중복 없음 · 정답 범위 정상")
 
     print("[3] 2024 정답 고정값")
     m = {x["id"]: x["answer"] for x in all_ex if x["id"].startswith("2024-")}
-    check(len(m) == 20, f"2024 문항 수 {len(m)} (기대 20)")
     bad = {k: (m.get(k), v) for k, v in ANSWERS_2024.items() if m.get(k) != v}
-    check(not bad, "2024 정답 20/20 일치" + (f" — 불일치 {bad}" if bad else ""))
+    check(len(m) == 20 and not bad, "2024 정답 20/20 일치" + (f" — 불일치 {bad}" if bad else ""))
 
-    print("[4] JS 구문 (node --check)")
-    node = shutil.which("node")
+    print("[4] 패치 · 토글 · 반응형")
+    for p in PATCHES + fused_patches(False):
+        check(p.new in idx and p.old not in idx, f"패치 적용: {p.id}")
+    css = read("assets/switcher.css")
+    check(re.search(r"@media \(max-width: 760px\) \{\s*header #mode \{ display: none; \}", css) is not None, "#mode 숨김 기준 760px")
+    check(".hide-ez .fused .ex { display: none; }" in css, "'풀이:표시' 토글 CSS (.hide-ez .fused .ex)")
+
+    print("[5] JS 구문 (node --check)")
     if not node:
         check(False, "node 실행 파일 없음")
     else:
-        scripts = re.findall(r"<script>(.*?)</script>", out, flags=re.S)
         targets = []
         with tempfile.TemporaryDirectory() as td:
-            for i, body in enumerate(scripts):
-                p = Path(td) / f"inline{i}.js"
-                p.write_text(body, encoding="utf-8")
-                targets.append((f"index.html 인라인 script #{i}", p))
-            for p in sorted((ROOT / "assets").glob("*.js")):
-                targets.append((str(p.relative_to(ROOT)), p))
-            for label, p in targets:
-                r = subprocess.run([node, "--check", str(p)], capture_output=True, text=True)
-                check(r.returncode == 0, f"{label}" + (f" — {r.stderr.strip()[:300]}" if r.returncode else ""))
+            for path, rel in PAGES.items():
+                for i, body in enumerate(re.findall(r"<script>(.*?)</script>", read(rel), flags=re.S)):
+                    f = Path(td) / f"{rel.replace('/', '_')}_{i}.js"
+                    f.write_text(body, encoding="utf-8")
+                    targets.append((f"{rel} 인라인 #{i}", f))
+            for f in sorted([*(ROOT / "assets").glob("*.js"), *(ROOT / "tests").glob("*.js")]):
+                targets.append((str(f.relative_to(ROOT)), f))
+            for label, f in targets:
+                r = subprocess.run([node, "--check", str(f)], capture_output=True, text=True)
+                check(r.returncode == 0, label + (f" — {r.stderr.strip()[:200]}" if r.returncode else ""))
 
-    print("[5] manifest / vercel 설정")
-    manifest = json.loads((ROOT / "manifest.json").read_text(encoding="utf-8"))
-    for icon in manifest.get("icons", []):
-        check((ROOT / icon["src"].lstrip("/")).is_file(), f"manifest 아이콘 존재: {icon['src']}")
-    check(manifest.get("start_url") in ("/", "./", "/index.html"), "manifest start_url")
-    json.loads((ROOT / "vercel.json").read_text(encoding="utf-8"))
-    check(True, "vercel.json JSON 유효")
-    for ref in re.findall(r'(?:href|src)="\./([^"]+)"', out):
-        check((ROOT / ref).is_file(), f"index.html 참조 파일 존재: {ref}")
+    print("[6] manifest / vercel.json")
+    manifest = json.loads(read("manifest.json"))
+    check(all((ROOT / i["src"].lstrip("/")).is_file() for i in manifest["icons"]) and manifest["start_url"] == "/",
+          f"manifest 아이콘 {len(manifest['icons'])}개 존재 · start_url /")
+    vercel = json.loads(read("vercel.json"))
+    hdrs = {h["key"]: h["value"] for rule in vercel["headers"] for h in rule["headers"]
+            if rule["source"] in ("/(.*)", "/((?!assets/icons/).*)")}
+    csp = dict((d.split(" ", 1) + [""])[:2] for d in (x.strip() for x in hdrs.get("Content-Security-Policy", "").split(";")) if d)
+    check("https://cdn.jsdelivr.net" in csp.get("style-src", "") and "https://cdn.jsdelivr.net" in csp.get("font-src", ""),
+          "CSP style-src·font-src 에 https://cdn.jsdelivr.net 허용")
+    check("'unsafe-inline'" in csp.get("script-src", "") and "https://fonts.googleapis.com" in csp.get("style-src", "")
+          and "data:" in csp.get("img-src", "") and csp.get("frame-ancestors") == "'none'",
+          "CSP 인라인·Google Fonts·data: 이미지·frame-ancestors 'none'")
+    check(hdrs.get("Strict-Transport-Security", "").startswith("max-age=") and
+          hdrs.get("Cache-Control") == "public, max-age=0, must-revalidate", "HSTS · HTML Cache-Control")
+
+    print("[7] 4개 페이지 공통 연결 · 로컬 참조 (404 0)")
+    for path, rel in PAGES.items():
+        html = read(rel)
+        root = "./" if rel == "index.html" else "../"
+        need = [PRETENDARD_CSS, f'{root}assets/theme.css', f'{root}assets/theme-toggle.js',
+                f'{root}assets/switcher.js', 'id="subj-bar"']
+        miss = [n for n in need if n not in html]
+        order_ok = html.find(f'{root}assets/switcher.js') < html.find(f'{root}assets/theme-toggle.js')
+        check(not miss and order_ok, f"{path}: 테마·폰트·스위처 연결" + (f" — 누락 {miss}" if miss else "") + ("" if order_ok else " — 순서 오류"))
+        refs = set(re.findall(r'(?:href|src)="([^"#][^"]*)"', html))
+        missing = []
+        for ref in refs:
+            if ref.startswith(("http:", "https:", "data:", "mailto:", "${")):
+                continue
+            url = urlparse(urljoin("http://x" + path, ref)).path
+            f = ROOT / url.lstrip("/")
+            if not (f.is_file() or (f / "index.html").is_file() or Path(str(f).rstrip("/") + ".html").is_file()):
+                missing.append(ref)
+        check(not missing, f"{path}: 로컬 참조 {len(refs)}개 모두 존재" + (f" — 없음 {missing}" if missing else ""))
+    for t in ("assets/theme.css", "assets/theme-toggle.js"):
+        check((ROOT / t).is_file(), f"{t} 존재")
 
     print()
     if fails:

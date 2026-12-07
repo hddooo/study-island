@@ -1,84 +1,85 @@
 # study-island 🏝
 
-경찰 사이버수사 경채 대비 **과목별 통합학습** 정적 웹앱 (Vercel 정적 배포용).
+경찰 사이버수사 경채 대비 **과목별 통합학습** 정적 웹앱입니다. Vercel 정적 배포용입니다.
 
-`index.html`에 접속하면 클릭 없이 바로 **정보보호론 통합학습(v5)** 이 열립니다.
-상단 **과목 스위처 바**에서 과목을 바꿀 수 있습니다. 시스템네트워크보안과 데이터베이스론은 아직 **준비중**입니다.
+`/`에 접속하면 클릭 없이 바로 **정보보호론 3단 융합 통합학습**이 열립니다.
+상단 스위처 바 왼쪽의 로고를 누르면 **3과목 학습 현황**(`/overview/`)으로 갑니다. 과목 탭은 각 과목 페이지로 이동합니다(준비 중 과목은 안내 페이지). 오른쪽 끝 버튼으로 **다크/라이트** 테마를 바꿉니다(`localStorage.si_theme`).
 
-| 과목 | 경로 | 상태 |
+| 경로 | 내용 | 상태 |
 | --- | --- | --- |
-| 정보보호론 | `/` | ✅ v5 (쉬운해설 53 · 빈칸 857 · 퀴즈 74 · 실전 기출 260) |
-| 시스템네트워크보안 | `/netsec/` | 🚧 준비중 |
-| 데이터베이스론 | `/db/` | 🚧 준비중 |
+| `/` | 정보보호론 — 1. 정의 · 2. 내용(인라인 풀이 `.ex`) · 3. 시험 Tip / 빈칸 857 · 퀴즈 74 · 실전 260 | ✅ |
+| `/overview/` | 3과목 학습 현황 (localStorage 진도·오답 집계) | ✅ |
+| `/netsec/` | 시스템네트워크보안 | 🚧 준비 중 안내 |
+| `/db/` | 데이터베이스론 | 🚧 준비 중 안내 |
 
 ## 구조
 
 ```
 study-island/
-├── index.html              # 배포 산출물 (정보보호론) — 직접 수정 금지, build.py 로 생성
-├── manifest.json           # PWA 매니페스트
-├── vercel.json             # 정적 배포 설정 (cleanUrls, 보안 헤더)
-├── .vercelignore           # source/ scripts/ tests/ 는 배포 제외
+├── index.html                  # ★ 배포본 (3단 융합) — 직접 수정 금지, build_fused.py 로 생성
+├── overview/ netsec/ db/       # 서브페이지 — sync_pages.py 로 생성 (QA 원본 + 테마 주입)
+├── manifest.json · vercel.json # PWA / 배포 설정 (cleanUrls, trailingSlash:false, CSP·HSTS·캐시)
 ├── assets/
-│   ├── subjects.js         # ★ 과목 레지스트리 (스위처 바 데이터)
-│   ├── switcher.js         # 스위처 바 렌더러
-│   ├── switcher.css        # 스위처 바 + 헤더 위치/모바일 보정
-│   └── icons/              # icon.svg(파비콘), 192/512/maskable/apple-touch PNG
-├── source/
-│   └── infosec-v5.html     # 원본 (정보보호론_핵심노트_v5_최종.html 그대로)
+│   ├── subjects.js             # 과목 레지스트리 + 로고 이동 경로(overview/)
+│   ├── switcher.js / .css      # 스위처 바 렌더러 · 헤더 위치/모바일 보정 · 3단 융합 기본 스타일
+│   ├── theme.css               # 디자인 시스템 (찍찍 v1.0: Midnight Slate / Warm Paper)
+│   ├── theme-toggle.js         # 다크/라이트 토글 (#subj-bar 우측 자동 삽입)
+│   └── icons/
+├── source/                     # 원본 보존 (배포 제외)
+│   ├── infosec-v5.html         # v5 원본 (SHA-256 고정, verify.py 가 검사)
+│   └── fused/                  # 3단 융합 입력: merged_p1_p3 · merged_p4_p7_trimmed · exam_tips
 ├── scripts/
-│   ├── build.py            # 원본 + 주입 블록 → index.html
-│   └── verify.py           # 무손실·수량·2024 정답·JS 구문 검증
+│   ├── build.py                # 공통 주입 inject() + v5 무손실 비교본(preview/v5.html)
+│   ├── build_fused.py          # source/fused/* + v5 → index.html
+│   ├── patches.py              # resume-esc(보안) · 풀이 토글 라벨 등 소스 패치
+│   ├── sync_pages.py           # ../_work/qa_and_pages → overview/ netsec/ db/ (+ --check)
+│   └── verify.py               # 정적 전수 검증
 └── tests/
-    └── e2e.js              # 헤드리스 Chrome E2E (데스크톱/모바일)
+    ├── serve.js                # vercel.json 헤더·cleanUrls·trailingSlash 를 그대로 적용하는 로컬 서버
+    └── e2e.js                  # 헤드리스 Chrome 전수 E2E (스크린샷 → tests/screenshots/, git 제외)
 ```
 
-### 무손실 원칙
+### 주입 원칙
 
-`build.py`는 원본을 **고치지 않고 덧붙이기만** 합니다. 덧붙이는 곳은 두 군데입니다.
+원본 HTML(v5, 서브페이지)에는 **덧붙이기만** 하고, 덧붙인 부분은 `<!-- study-island:begin -->` ~ `<!-- study-island:end -->`로 감쌉니다.
 
-- `</head>` 바로 앞: 메타 태그, 파비콘, 매니페스트, `switcher.css`
-- `<body>` 바로 뒤: `#subj-bar`와 스크립트 2개
+- `</head>` 앞: 메타, 아이콘, 매니페스트, Pretendard Variable(CDN), `switcher.css`, `theme.css`
+- `<body>` 뒤: `#subj-bar`, `subjects.js`, `switcher.js`, `theme-toggle.js`
 
-덧붙인 부분은 `<!-- study-island:begin -->` ~ `<!-- study-island:end -->`로 감쌉니다.
-`verify.py`는 이 블록을 걷어낸 결과가 `source/infosec-v5.html`과 **바이트 단위로 같은지** 검사합니다.
+3단 융합본은 각 소단원의 본문만 바꿉니다(.ez → 정의/내용/Tip). 그 밖의 영역은 v5에 패치·주입만 한 것과 같은지 빌드 단계에서 검사합니다.
 
-## 개발
+## 빌드 · 검증
 
 ```bash
-python3 scripts/build.py     # index.html 생성
-python3 scripts/verify.py    # 정적 검증 (실패 시 exit 1)
+python3 scripts/build_fused.py               # → index.html (입력: source/fused/*)
+python3 scripts/sync_pages.py                # → overview/ netsec/ db/  (원본: ../_work/qa_and_pages)
+python3 scripts/verify.py                    # 정적 전수 검증 (재빌드==index.html, 수량, 2024 정답, CSP, 참조 404 등)
 
-# 로컬 실행
-python3 -m http.server 8765 --bind 127.0.0.1
-# → http://127.0.0.1:8765
-
-# E2E (최초 1회 npm i, 로컬 Chrome 사용 / 다른 경로면 CHROME_PATH 지정)
-cd tests && npm i && node e2e.js http://127.0.0.1:8765 ./shots
+# E2E: 1366/375 × 다크/라이트 × 4경로 + 풀이 토글·암기 857·퀴즈 74·실전 260·2024 20/20
+node tests/serve.js 8765 &
+python3 scripts/build_fused.py --dry-run --report /tmp/si-report.json
+cd tests && npm i && node e2e.js http://127.0.0.1:8765 screenshots /tmp/si-report.json
 ```
 
-> `file://`로 직접 열어도 학습 기능은 동작합니다. 다만 매니페스트와 PWA는 http(s)에서만 적용되니 로컬 서버로 확인하세요.
+- **입력 갱신**: `source/fused/*.json`을 바꾸고 `build_fused.py`를 실행한 뒤 `verify.py`로 확인합니다.
+- **입력 검증**: 키 누락·중복·잘못된 키, colsHtml 태그 짝 오류, 소단원 밖 내용 변경, JS 구문 오류 중 하나라도 있으면 빌드가 실패하고 파일을 쓰지 않습니다.
+- **풀이 토글**: "풀이:표시" 버튼(`#ezb`)으로 `.ex` 인라인 풀이를 켜고 끕니다(`srv5.showEz`). `--toggle-def`로 빌드하면 `1. 정의`도 함께 숨깁니다.
+- **반응형**: 760px 이하에서 `#mode`(2단) 버튼을 숨깁니다. 원본이 이 폭부터 1단으로 고정하기 때문입니다.
 
-## 새 과목 추가 (예: 시스템네트워크보안)
+## 새 과목 오픈 (예: 시스템네트워크보안)
 
-1. 원본 HTML을 `source/netsec-v1.html`에 둡니다.
-2. `scripts/build.py`의 `SUBJECTS`에 한 줄을 추가합니다.
-   ```python
-   "netsec": ("source/netsec-v1.html", "netsec/index.html", "../"),
-   ```
-3. `assets/subjects.js`에서 `netsec`의 `ready`를 `true`로 바꿉니다.
-4. 새 원본 앱의 **localStorage 키**가 정보보호론(`srv5`)과 겹치지 않게 합니다. 겹치면 학습 기록이 섞입니다.
-5. `verify.py`에 해당 과목의 수량 검사를 추가하고, `build.py` → `verify.py`를 실행합니다.
+1. `netsec/index.html`(현재 준비 중 안내)을 학습 페이지로 교체합니다. `inject(src, "netsec", "../")`를 쓰면 공통 바·테마가 붙습니다.
+2. `assets/subjects.js`에서 `netsec`의 `ready`를 `true`로 바꿉니다.
+3. localStorage 키는 `srv5`와 겹치지 않게 합니다(overview는 `srv_netsec`을 읽습니다).
+4. `sync_pages.py`의 `PAGES`와 `verify.py`의 검사 항목을 조정합니다.
 
-원본 페이지는 `<header>`를 고정(fixed, 높이 40px)하는 구조를 전제로 합니다. `switcher.css`가 이 헤더를 스위처 바 높이(34px)만큼 아래로 내립니다.
-
-## 배포 (Vercel)
+## 배포 (Vercel) — 수동 승인 후 진행
 
 - Framework Preset: **Other**. Build Command와 Output Directory는 비워 둡니다(루트 정적 서빙).
 - 원격 저장소: `https://github.com/hddooo/study-island.git` (`main`)
+- CSP 허용 외부 출처: `fonts.googleapis.com` / `fonts.gstatic.com`(Nanum Gothic Coding), `cdn.jsdelivr.net`(Pretendard)
 
 ## 학습 데이터 메모
 
-- 2024 경찰 경채 정보보호론 20문항의 정답은 v5에서 공식 정답으로 고쳤습니다. v4와 비교하면 16문항이 바뀌었습니다.
-  고정값은 `scripts/verify.py`의 `ANSWERS_2024`에 있습니다.
-- 학습 기록은 브라우저 localStorage(`srv5`)에 저장되며, 서버로 보내지 않습니다.
+- 2024 경찰 경채 정보보호론 20문항의 정답은 v5에서 공식 정답으로 고쳤습니다(v4 대비 16문항 정정). 고정값은 `scripts/verify.py`의 `ANSWERS_2024`에 있습니다.
+- 학습 기록은 브라우저 localStorage(`srv5`, `si_theme`)에만 저장하며, 서버로 보내지 않습니다.

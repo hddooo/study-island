@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#070707">
+  <title>study-island — 3과목 학습 현황</title>
+  <link rel="icon" href="../assets/icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="../assets/icons/apple-touch-icon.png">
+  <link rel="manifest" href="../manifest.json">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+  <link rel="stylesheet" href="../assets/switcher.css">
+  <style>
+    :root {
+      --bg: #070707;
+      --surface: #121212;
+      --surface-2: #171717;
+      --line: #262626;
+      --line-hi: #3a3a3a;
+      --ink: #bdbdbd;
+      --hi: #f2f2f2;
+      --dim: #7a7a7a;
+      --gold: #ffe9a8;
+      --gold-bd: #c9a83c;
+      --gold-bg: #2d2510;
+      --green: #9be7b0;
+      --green-bd: #3a7d4f;
+      --green-bg: #14281a;
+      --red: #f39c9c;
+      --red-bd: #6e2d2d;
+      --red-bg: #2e1818;
+      --blue: #8cc8f8;
+      --sb-h: 34px;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; background: var(--bg); color: var(--ink); }
+    body {
+      font: 14.5px/1.6 'Nanum Gothic Coding', 'D2Coding', 'Noto Sans Mono CJK KR', Menlo, Consolas, monospace;
+      word-break: keep-all;
+      overflow-wrap: anywhere;
+      padding-top: var(--sb-h) !important;
+    }
+    a { color: inherit; text-decoration: none; }
+    a, button { -webkit-tap-highlight-color: transparent; }
+    :focus-visible { outline: 1px solid #ddd; outline-offset: 2px; }
+
+    /* Standalone fallback when ../assets/switcher.css is not present */
+    #subj-bar {
+      position: fixed; inset: 0 0 auto 0; height: var(--sb-h); z-index: 6;
+      display: flex; align-items: center; gap: 10px; padding: 0 14px;
+      background: #070707; border-bottom: 1px solid #262626;
+      font-size: 13px; line-height: 1; color: #8a8a8a;
+    }
+    #subj-bar .sb-brand { display: inline-flex; align-items: center; gap: 6px; flex: none; color: #e0e0e0; font-weight: 700; }
+    #subj-bar .sb-list { display: flex; align-items: center; gap: 6px; min-width: 0; flex: 1; overflow-x: auto; scrollbar-width: none; }
+    #subj-bar .sb-list::-webkit-scrollbar { display: none; }
+    #subj-bar .sb-item {
+      flex: none; display: inline-flex; align-items: center; gap: 6px;
+      height: 24px; padding: 0 10px; border: 1px solid #2c2c2c; border-radius: 3px;
+      background: #121212; color: #b5b5b5; white-space: nowrap;
+    }
+    #subj-bar a.sb-item:hover { border-color: #777; color: #fff; }
+    #subj-bar .sb-item.on { background: #2d2510; color: #ffe9a8; border-color: #c9a83c; font-weight: 700; }
+    #subj-bar .sb-item.off { color: #5e5e5e; border-style: dashed; }
+    #subj-bar .sb-soon { font-size: .78em; color: #6b6b6b; border: 1px solid #333; border-radius: 2px; padding: 1px 4px; }
+    #subj-bar .sb-short { display: none; }
+
+    main {
+      max-width: 1040px;
+      margin: 0 auto;
+      padding: 24px max(16px, env(safe-area-inset-right)) calc(64px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+    }
+
+    .ov-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--line);
+      margin-bottom: 18px;
+    }
+    .ov-kicker { color: var(--gold); font-size: 12px; font-weight: 700; margin-bottom: 4px; }
+    .ov-head h1 { margin: 0; font-size: clamp(20px, 4vw, 26px); color: var(--hi); line-height: 1.3; }
+    .ov-sub { margin: 4px 0 0; color: var(--dim); font-size: 13px; }
+    .ov-resume {
+      display: none;
+      align-items: center;
+      gap: 8px;
+      min-height: 38px;
+      padding: 6px 12px;
+      border: 1px solid var(--gold-bd);
+      background: var(--gold-bg);
+      color: var(--gold);
+      border-radius: 4px;
+      font-size: 13px;
+      font-weight: 700;
+    }
+    .ov-resume.on { display: inline-flex; }
+    .ov-resume:hover { filter: brightness(1.1); }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+    .kpi {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 5px;
+      padding: 12px 14px;
+    }
+    .kpi-label { font-size: 12px; color: var(--dim); margin-bottom: 4px; }
+    .kpi-val { font-size: 19px; font-weight: 700; color: var(--hi); }
+    .kpi-val.warn { color: var(--red); }
+    .kpi-val.ok { color: var(--green); }
+
+    .subj-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr));
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+    .card {
+      display: flex;
+      flex-direction: column;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 16px;
+    }
+    .card.ready { border-top: 2px solid var(--gold-bd); }
+    .card-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+    .card-id { font-size: 11.5px; color: var(--dim); }
+    .badge {
+      font-size: 11px;
+      padding: 2px 7px;
+      border-radius: 3px;
+      border: 1px solid var(--line-hi);
+      color: var(--dim);
+      background: var(--surface-2);
+    }
+    .badge.ready { background: var(--green-bg); border-color: var(--green-bd); color: var(--green); font-weight: 700; }
+    .card h2 { margin: 0 0 6px; font-size: 18px; color: var(--hi); }
+    .card-desc { margin: 0 0 14px; font-size: 13px; color: var(--ink); line-height: 1.55; }
+
+    .stat-box {
+      background: #0b0b0b;
+      border: 1px solid var(--line);
+      border-radius: 4px;
+      padding: 10px 12px;
+      margin-bottom: 14px;
+    }
+    .prog-row { display: flex; justify-content: space-between; font-size: 12.5px; margin-bottom: 6px; }
+    .prog-row b { color: var(--hi); }
+    .bar { height: 6px; background: #222; border-radius: 99px; overflow: hidden; margin-bottom: 9px; }
+    .bar-fill { height: 100%; width: 0%; background: var(--gold-bd); transition: width .2s ease; }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chip {
+      font-size: 11.5px;
+      padding: 2px 7px;
+      border-radius: 3px;
+      border: 1px solid #2e2e2e;
+      background: var(--surface);
+      color: var(--ink);
+    }
+    .chip.ok { background: var(--green-bg); border-color: var(--green-bd); color: var(--green); }
+    .chip.warn { background: var(--red-bg); border-color: var(--red-bd); color: var(--red); }
+    .chip.hard { background: var(--gold-bg); border-color: var(--gold-bd); color: var(--gold); }
+    .store-key { margin-top: 7px; font-size: 11px; color: #666; }
+
+    .cta {
+      margin-top: auto;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 44px;
+      padding: 8px 12px;
+      border-radius: 4px;
+      border: 1px solid var(--line-hi);
+      background: var(--surface-2);
+      color: var(--hi);
+      font-weight: 700;
+      font-size: 13.5px;
+      text-align: center;
+    }
+    .cta:hover { border-color: #777; color: #fff; }
+    .cta.primary { background: var(--gold-bg); border-color: var(--gold-bd); color: var(--gold); }
+    .cta.primary:hover { background: #382e14; }
+
+    .parts-box {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 16px;
+    }
+    .parts-box h3 { margin: 0 0 12px; font-size: 15px; color: var(--hi); }
+    .parts-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+      gap: 8px;
+    }
+    .part-link {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      min-height: 40px;
+      padding: 8px 10px;
+      border: 1px solid var(--line);
+      border-radius: 4px;
+      background: #0c0c0c;
+      font-size: 12.5px;
+      color: var(--ink);
+    }
+    .part-link:hover { border-color: var(--gold-bd); color: var(--hi); }
+    .part-stat { color: var(--dim); white-space: nowrap; font-size: 12px; }
+    .part-stat.done { color: var(--green); }
+
+    footer {
+      margin-top: 22px;
+      padding-top: 12px;
+      border-top: 1px solid var(--line);
+      color: #666;
+      font-size: 12px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    @media (max-width: 640px) {
+      #subj-bar { gap: 8px; padding: 0 8px; }
+      #subj-bar .sb-brand-t, #subj-bar .sb-full { display: none; }
+      #subj-bar .sb-short { display: inline; }
+      main { padding: 16px 12px calc(52px + env(safe-area-inset-bottom)); }
+      .kpi-grid { grid-template-columns: 1fr; gap: 8px; }
+      .kpi { display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; }
+      .kpi-label { margin-bottom: 0; }
+      .ov-resume { width: 100%; justify-content: center; }
+    }
+  </style>
+<!-- study-island:begin -->
+<meta name="color-scheme" content="dark light">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="../assets/theme.css">
+<!-- study-island:end -->
+</head>
+<body>
+  <nav id="subj-bar" data-current="overview" data-root="../" aria-label="과목 전환"></nav>
+  <script src="../assets/subjects.js"></script>
+  <script src="../assets/switcher.js"></script>
+<!-- study-island:begin -->
+<script src="../assets/theme-toggle.js"></script>
+<!-- study-island:end -->
+
+  <main>
+    <div class="ov-head">
+      <div>
+        <div class="ov-kicker">STUDY-ISLAND · OVERVIEW</div>
+        <h1>3과목 전체 학습 현황</h1>
+        <p class="ov-sub">브라우저 로컬 저장소(srv5 등)의 진도와 오답 기록을 한눈에 확인합니다.</p>
+      </div>
+      <a class="ov-resume" id="ov-resume" href="../">최근 학습 이어하기 →</a>
+    </div>
+
+    <section class="kpi-grid" aria-label="전체 요약">
+      <div class="kpi">
+        <div class="kpi-label">전체 완료 소단원</div>
+        <div class="kpi-val ok" id="kpi-done">0 / 53 (0%)</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">복습할 누적 오답</div>
+        <div class="kpi-val warn" id="kpi-wrong">0문항</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">헷갈림 표시</div>
+        <div class="kpi-val" id="kpi-hard">0개</div>
+      </div>
+    </section>
+
+    <section class="subj-grid" id="subj-grid" aria-label="과목별 진도">
+      <article class="card ready" data-card="infosec">
+        <div class="card-top">
+          <span class="card-id">01 · infosec</span>
+          <span class="badge ready">학습 가능</span>
+        </div>
+        <h2>정보보호론</h2>
+        <p class="card-desc">7개 Part · 53개 소단원 · 74개 퀴즈 · 260개 기출 해설 통합 학습</p>
+        <div class="stat-box">
+          <div class="prog-row"><span>진도율</span><b data-f="pct">0%</b></div>
+          <div class="bar"><div class="bar-fill" data-f="fill"></div></div>
+          <div class="chips" data-f="chips"></div>
+          <div class="store-key">localStorage: srv5</div>
+        </div>
+        <a class="cta primary" href="../" data-f="cta">정보보호론 학습하기 →</a>
+      </article>
+
+      <article class="card" data-card="netsec">
+        <div class="card-top">
+          <span class="card-id">02 · netsec/</span>
+          <span class="badge">준비 중</span>
+        </div>
+        <h2>시스템네트워크보안</h2>
+        <p class="card-desc">시스템 하드닝, 패킷 분석, 방화벽·IDS/IPS, 침해사고 대응 노트 준비 중</p>
+        <div class="stat-box">
+          <div class="prog-row"><span>진도율</span><b data-f="pct">준비 중</b></div>
+          <div class="bar"><div class="bar-fill" data-f="fill"></div></div>
+          <div class="chips" data-f="chips"></div>
+          <div class="store-key">localStorage: srv_netsec</div>
+        </div>
+        <a class="cta" href="../netsec/" data-f="cta">준비 안내 보기 →</a>
+      </article>
+
+      <article class="card" data-card="db">
+        <div class="card-top">
+          <span class="card-id">03 · db/</span>
+          <span class="badge">준비 중</span>
+        </div>
+        <h2>데이터베이스론</h2>
+        <p class="card-desc">데이터 모델링, 정규화, SQL, 트랜잭션·회복, 인덱스 및 DB 보안 준비 중</p>
+        <div class="stat-box">
+          <div class="prog-row"><span>진도율</span><b data-f="pct">준비 중</b></div>
+          <div class="bar"><div class="bar-fill" data-f="fill"></div></div>
+          <div class="chips" data-f="chips"></div>
+          <div class="store-key">localStorage: srv_db</div>
+        </div>
+        <a class="cta" href="../db/" data-f="cta">준비 안내 보기 →</a>
+      </article>
+    </section>
+
+    <section class="parts-box" aria-label="정보보호론 단원별 진도">
+      <h3>정보보호론 Part 1~7 단원별 진도</h3>
+      <div class="parts-list" id="parts-list"></div>
+    </section>
+
+    <footer>
+      <span>study-island · 정적 학습 포털</span>
+      <span>모든 기록은 이 브라우저(localStorage)에만 보관됩니다.</span>
+    </footer>
+  </main>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // Standalone fallback when ../assets/switcher.js is unavailable
+      var bar = document.getElementById('subj-bar');
+      if (bar && !bar.children.length) {
+        bar.innerHTML =
+          '<a class="sb-brand" href="../overview/"><span class="sb-brand-t">study-island</span></a>' +
+          '<div class="sb-list" role="list">' +
+            '<a class="sb-item" role="listitem" href="../"><span class="sb-full">정보보호론</span><span class="sb-short">정보보호</span></a>' +
+            '<a class="sb-item" role="listitem" href="../netsec/"><span class="sb-full">시스템네트워크보안</span><span class="sb-short">시스템·네트워크</span><span class="sb-soon">준비중</span></a>' +
+            '<a class="sb-item" role="listitem" href="../db/"><span class="sb-full">데이터베이스론</span><span class="sb-short">DB론</span><span class="sb-soon">준비중</span></a>' +
+          '</div>';
+      }
+
+      var INFO_PARTS = [
+        { id: 'p1', name: 'Part 1. 정보보호 개요', total: 5 },
+        { id: 'p2', name: 'Part 2. 암호학', total: 14 },
+        { id: 'p3', name: 'Part 3. 접근통제', total: 5 },
+        { id: 'p4', name: 'Part 4. 시스템 보안', total: 7 },
+        { id: 'p5', name: 'Part 5. 네트워크 보안', total: 10 },
+        { id: 'p6', name: 'Part 6. 애플리케이션 보안', total: 6 },
+        { id: 'p7', name: 'Part 7. 정보보호 관리 및 법규', total: 6 }
+      ];
+
+      function readObj(keys) {
+        for (var i = 0; i < keys.length; i++) {
+          try {
+            var raw = localStorage.getItem(keys[i]);
+            if (!raw) continue;
+            var obj = JSON.parse(raw);
+            if (obj && typeof obj === 'object') return obj;
+          } catch (e) {}
+        }
+        return null;
+      }
+
+      function countTruthy(mapObj) {
+        if (!mapObj || typeof mapObj !== 'object') return 0;
+        var ks = Object.keys(mapObj), n = 0;
+        for (var i = 0; i < ks.length; i++) if (mapObj[ks[i]]) n++;
+        return n;
+      }
+
+      function makeChip(text, cls) {
+        var el = document.createElement('span');
+        el.className = 'chip' + (cls ? ' ' + cls : '');
+        el.textContent = text;
+        return el;
+      }
+
+      var subjects = [
+        { id: 'infosec', keys: ['srv5', 'si_info_security'], total: 53, ready: true },
+        { id: 'netsec',  keys: ['srv_netsec', 'si_netsec', 'si_sys_net'], total: 0, ready: false },
+        { id: 'db',      keys: ['srv_db', 'si_db', 'si_database'], total: 0, ready: false }
+      ];
+
+      var totDone = 0, totSec = 0, totWrong = 0, totHard = 0;
+      var infoData = null;
+
+      for (var i = 0; i < subjects.length; i++) {
+        var cfg = subjects[i];
+        var d = readObj(cfg.keys);
+        if (cfg.id === 'infosec') infoData = d;
+
+        var done = d ? (typeof d.doneCount === 'number' ? d.doneCount : countTruthy(d.done)) : 0;
+        var total = d && typeof d.totalSections === 'number' && d.totalSections > 0 ? d.totalSections : cfg.total;
+        var hard = d ? (typeof d.hardCount === 'number' ? d.hardCount : countTruthy(d.hard)) : 0;
+        var wq = d ? countTruthy(d.wrongQ) : 0;
+        var we = d ? countTruthy(d.wrongE) : 0;
+        var wrong = d && typeof d.wrongCount === 'number' ? d.wrongCount : (wq + we);
+        var pct = total > 0 ? Math.min(100, Math.round((done / total) * 100)) : 0;
+
+        if (cfg.ready || d) {
+          totDone += done;
+          totSec += total;
+          totWrong += wrong;
+          totHard += hard;
+        }
+
+        var card = document.querySelector('[data-card="' + cfg.id + '"]');
+        if (!card) continue;
+        var pctEl = card.querySelector('[data-f="pct"]');
+        var fillEl = card.querySelector('[data-f="fill"]');
+        var chipsEl = card.querySelector('[data-f="chips"]');
+        var ctaEl = card.querySelector('[data-f="cta"]');
+
+        if (pctEl) pctEl.textContent = total > 0 ? pct + '%' : (d ? done + '개 완료' : '준비 중');
+        if (fillEl) fillEl.style.width = pct + '%';
+        if (chipsEl) {
+          chipsEl.textContent = '';
+          chipsEl.appendChild(makeChip(total > 0 ? '완료 ' + done + '/' + total : '오픈 예정', done > 0 ? 'ok' : ''));
+          chipsEl.appendChild(makeChip('오답 ' + wrong + '문항', wrong > 0 ? 'warn' : ''));
+          if (hard > 0) chipsEl.appendChild(makeChip('헷갈림 ' + hard, 'hard'));
+        }
+        if (ctaEl && cfg.ready && (done > 0 || (d && d.last))) {
+          ctaEl.textContent = '정보보호론 이어서 학습하기 →';
+        }
+      }
+
+      var allPct = totSec > 0 ? Math.round((totDone / totSec) * 100) : 0;
+      document.getElementById('kpi-done').textContent = totDone + ' / ' + totSec + ' (' + allPct + '%)';
+      document.getElementById('kpi-wrong').textContent = totWrong + '문항';
+      document.getElementById('kpi-hard').textContent = totHard + '개';
+
+      // Safe resume link from srv5.last (strictly allowlisted hash format)
+      if (infoData && typeof infoData.last === 'string' && /^[a-z0-9-]+$/i.test(infoData.last)) {
+        var rEl = document.getElementById('ov-resume');
+        rEl.setAttribute('href', '../#' + infoData.last);
+        rEl.textContent = '최근 학습 이어하기 (#' + infoData.last + ') →';
+        rEl.classList.add('on');
+      }
+
+      // Render Part 1~7 breakdown for 정보보호론
+      var plist = document.getElementById('parts-list');
+      var doneMap = (infoData && infoData.done) || {};
+      for (var j = 0; j < INFO_PARTS.length; j++) {
+        var pt = INFO_PARTS[j];
+        var cnt = 0;
+        for (var k = 1; k <= pt.total; k++) {
+          if (doneMap[pt.id + '-' + k]) cnt++;
+        }
+        var a = document.createElement('a');
+        a.className = 'part-link';
+        a.href = '../#study-' + pt.id;
+        var nm = document.createElement('span');
+        nm.textContent = pt.name;
+        var st = document.createElement('span');
+        st.className = 'part-stat' + (cnt === pt.total ? ' done' : '');
+        st.textContent = cnt + ' / ' + pt.total;
+        a.appendChild(nm);
+        a.appendChild(st);
+        plist.appendChild(a);
+      }
+    })();
+  </script>
+</body>
+</html>
