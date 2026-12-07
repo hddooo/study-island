@@ -1,0 +1,68 @@
+/* ===== study-island: 과목 스위처 바 + 레이아웃 보정 =====
+ * 원본 학습 페이지의 <style> 뒤에 로드되어 필요한 부분만 덮어쓴다.
+ * 원본 header 는 fixed(top:0, 40px) → 스위처 바 높이만큼 아래로 이동.
+ */
+:root { --sb-h: 34px; --hd-h: 40px; }
+
+html { scroll-padding-top: calc(var(--sb-h) + var(--hd-h) + 8px); }
+body { padding-top: calc(var(--sb-h) + var(--hd-h)); }
+header { top: var(--sb-h); }
+
+#subj-bar {
+  position: fixed; inset: 0 0 auto 0; height: var(--sb-h); z-index: 6;
+  display: flex; align-items: center; gap: 10px; padding: 0 14px;
+  background: #070707; border-bottom: 1px solid #262626;
+  font-size: 13px; line-height: 1; color: #8a8a8a;
+}
+#subj-bar .sb-brand {
+  display: inline-flex; align-items: center; gap: 6px; flex: none;
+  color: #e0e0e0; font-weight: 700; letter-spacing: .02em;
+}
+#subj-bar .sb-brand img { display: block; border-radius: 4px; }
+#subj-bar .sb-list {
+  display: flex; align-items: center; gap: 6px; min-width: 0; flex: 1;
+  overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch;
+}
+#subj-bar .sb-list::-webkit-scrollbar { display: none; }
+#subj-bar .sb-item {
+  flex: none; display: inline-flex; align-items: center; gap: 6px;
+  height: 24px; padding: 0 10px; border: 1px solid #2c2c2c; border-radius: 3px;
+  background: #121212; color: #b5b5b5; white-space: nowrap;
+}
+#subj-bar a.sb-item:hover { border-color: #777; color: #fff; }
+#subj-bar .sb-item.on { background: #2d2510; color: #ffe9a8; border-color: #c9a83c; font-weight: 700; }
+#subj-bar .sb-item.off { color: #5e5e5e; border-style: dashed; cursor: not-allowed; }
+#subj-bar .sb-soon { font-size: .78em; color: #6b6b6b; border: 1px solid #333; border-radius: 2px; padding: 1px 4px; }
+#subj-bar .sb-short { display: none; }
+
+/* ===== 모바일 반응형 보정 ===== */
+@media (max-width: 640px) {
+  #subj-bar { gap: 8px; padding: 0 8px; }
+  #subj-bar .sb-brand-t { display: none; }
+  #subj-bar .sb-full { display: none; }
+  #subj-bar .sb-short { display: inline; }
+  #subj-bar .sb-item { padding: 0 8px; }
+
+  /* 원본 헤더: 버튼이 많아 좁은 화면에서 잘림 → 가로 스크롤 허용 */
+  header {
+    gap: 5px; padding: 0 8px;
+    overflow-x: auto; overflow-y: hidden; scrollbar-width: none; -webkit-overflow-scrolling: touch;
+  }
+  header::-webkit-scrollbar { display: none; }
+  header .pr { flex: 1 0 96px; min-width: 96px; }
+  header button { flex: none; padding: 0 7px; }
+
+  /* 넓은 표는 페이지 전체가 아니라 표 안에서만 가로 스크롤 */
+  table { display: block; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+
+  /* iOS 입력창 확대 방지 (16px 미만이면 포커스 시 자동 줌) */
+  #tools input { font-size: 16px; width: 100%; }
+
+  /* 터치 영역 확보 */
+  .qch { min-height: 44px; }
+}
+
+@media print {
+  #subj-bar { display: none; }
+  body { padding-top: 0; }
+}

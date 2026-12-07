@@ -1,0 +1,25 @@
+# OS / 에디터
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+
+# Node (tests/)
+node_modules/
+npm-debug.log*
+
+# 테스트 산출물
+tests/shots/
+shots/
+
+# Python
+__pycache__/
+*.pyc
+
+# Vercel
+.vercel/
+
+# 로컬 환경변수
+.env
+.env.*
