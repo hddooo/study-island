@@ -1919,30 +1919,41 @@ body:has(.panel) main {
 }
 
 /* --------------------------------------------------------------------------
- * 3. 본문 내 개념 단위 서브 박스 (.cols > .g) & 개념 제목 (h4) 강화
+ * 3. 본문(.cols) 내부 중첩 네모 박스 전면 제거 → 깔끔한 문서형 흐름 + 불릿 구분
+ *    (소단원 외곽 카드 .sec.on 1개만 유지하고, 내부 .g 의 개별 네모 테두리/배경 제거)
  * -------------------------------------------------------------------------- */
 .cols > .g {
   margin: 0;
-  padding: 16px 20px;
-  background: #1b1f2a;
-  border: 1px solid #292f3e;
-  border-radius: 11px;
+  padding: 0;
+  background: transparent;
+  border: none;
+  border-radius: 0;
   min-width: 0;
   max-width: 100%;
 }
 
 .cols > * + * {
-  margin-top: 12px;
+  margin-top: 6px;
 }
 
-/* 개념 제목 h4: 박스 상단에서 확실한 제목 계층 형성 */
+/* 새 개념 소제목(h4) 블록 앞에는 충분한 단락 여백으로 자연스럽게 구분 */
+.cols > * + .g:has(> h4) {
+  margin-top: 24px;
+}
+
+.cols > .g:has(> h4) + table,
+.cols > .g:has(> h4) + .fig {
+  margin-top: 10px;
+}
+
+/* 개념 제목 h4: 네모 박스 없이 선명한 타이포·좌측 포인트 바·얇은 구분선으로 계층 표현 */
 .cols h4 {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin: 0 0 12px;
-  padding: 0 0 10px;
-  border-bottom: 1px solid #2e3547;
+  margin: 0 0 10px;
+  padding: 0 0 8px;
+  border-bottom: 1px solid #2a3142;
   font-size: 1.08em;
   font-weight: 800;
   line-height: 1.38;
@@ -1959,6 +1970,31 @@ body:has(.panel) main {
   flex: none;
 }
 
+/* 정의 줄 (.cols .def): 네모 박스 대신 '- 용어 : 설명' 형태로 깔끔하게 구분 */
+.cols .def {
+  position: relative;
+  padding-left: 16px;
+  margin: 6px 0;
+  line-height: 1.72;
+  color: var(--ink);
+}
+
+.cols .def::before {
+  content: '–';
+  position: absolute;
+  left: 1px;
+  top: 0;
+  color: var(--ink-faint);
+  font-weight: 600;
+}
+
+/* 정의 바로 아래 따라오는 세부 항목(.li)은 살짝 들여써서 상하 관계 명확화 */
+.cols .def + .li,
+.cols .def + .li + .li,
+.cols .def + .li + .li + .li {
+  margin-left: 14px;
+}
+
 .cols > .g > .def:first-child,
 .cols > .g > .li:first-child {
   margin-top: 0;
@@ -1968,77 +2004,30 @@ body:has(.panel) main {
   margin-bottom: 0;
 }
 
-/* h4만 들어 있는 .g (뒤에 table 또는 figure가 오는 40개 패턴):
-   빈 박스로 붕 뜨지 않고 뒤따르는 table / figure와 하나의 서브 박스로 결합 */
-.cols > .g:has(> h4:only-child) {
-  padding: 14px 20px 10px;
-  border-radius: 11px 11px 0 0;
-  border-bottom: none;
+/* 본문 인라인 .tip (공식·핵심 요약 1줄): 과한 박스 대신 얇은 좌측 바 + 은은한 틴트 */
+.cols .tip {
+  margin: 10px 0 10px 16px;
+  padding: 7px 12px;
+  background: rgba(255, 255, 255, 0.03);
+  border: none;
+  border-left: 2px solid var(--line-hi);
+  border-radius: 0 6px 6px 0;
+  color: var(--ink);
+  font-size: 0.94em;
 }
 
-.cols > .g:has(> h4:only-child) > h4 {
-  margin-bottom: 0;
-  padding-bottom: 0;
-  border-bottom: none;
-}
-
-.cols > .g:has(> h4:only-child) + table {
-  margin-top: 0;
-  border-top: 1px solid #292f3e;
-  border-left: 1px solid #292f3e;
-  border-right: 1px solid #292f3e;
-  border-bottom: 1px solid #292f3e;
-  border-radius: 0 0 11px 11px;
-}
-
-.cols > .g:has(> h4:only-child) + .fig {
-  margin-top: 0;
-  margin-bottom: 0;
-  border-color: #292f3e;
-  border-radius: 0 0 11px 11px;
-  background: #141821;
-}
-
-/* h4-only .g + figure + table 연속 패턴(예: p1-2 침해 유형)도 한 박스로 매끄럽게 결합 */
-.cols > .g:has(> h4:only-child) + .fig:has(+ table) {
-  border-radius: 0;
-  border-bottom: none;
-}
-
-.cols > .g:has(> h4:only-child) + .fig + table {
-  margin-top: 0;
-  border-color: #292f3e;
-  border-radius: 0 0 11px 11px;
-}
-
-/* 본문 단독 figure / table 의 톤과 라운드 통일 */
+/* 본문 도식(.fig) / 표(table): 자연스러운 여백과 얇은 프레임만 유지 */
 .cols > .fig {
-  margin: 0;
-  border-color: #292f3e;
-  border-radius: 11px;
+  margin: 12px 0;
+  border: 1px solid #262c3a;
+  border-radius: 10px;
   background: #141821;
-}
-
-/* 연속된 소제목 없는 정의 블록(.g:not(:has(> h4)))은 쪼개지 않고 한 박스로 매끄럽게 결합 (35개 소단원) */
-.cols > .g:not(:has(> h4)):has(+ .g:not(:has(> h4))) {
-  border-bottom: none;
-  border-bottom-left-radius: 0;
-  border-bottom-right-radius: 0;
-  padding-bottom: 10px;
-}
-
-.cols > .g:not(:has(> h4)) + .g:not(:has(> h4)) {
-  margin-top: 0;
-  border-top: 1px solid rgba(46, 53, 71, 0.55);
-  border-top-left-radius: 0;
-  border-top-right-radius: 0;
-  padding-top: 10px;
 }
 
 .cols > table {
-  margin: 0;
-  border-color: #292f3e;
-  border-radius: 11px;
+  margin: 12px 0;
+  border-color: #262c3a;
+  border-radius: 10px;
 }
 
 /* --------------------------------------------------------------------------
@@ -2126,30 +2115,18 @@ body:not(.quiz) .fused > .fz.tip mark {
     padding: 16px 14px 18px;
   }
 
-  .cols > .g {
-    padding: 14px 14px;
-    border-radius: 10px;
-  }
-
   .cols h4 {
     font-size: 1.04em;
-    margin-bottom: 10px;
-    padding-bottom: 8px;
+    margin-bottom: 8px;
+    padding-bottom: 6px;
   }
 
-  .cols > .g:has(> h4:only-child) {
-    padding: 12px 14px 9px;
-    border-radius: 10px 10px 0 0;
+  .cols > * + .g:has(> h4) {
+    margin-top: 20px;
   }
 
-  .cols > .g:has(> h4:only-child) + table,
-  .cols > .g:has(> h4:only-child) + .fig,
-  .cols > .g:has(> h4:only-child) + .fig + table {
-    border-radius: 0 0 10px 10px;
-  }
-
-  .cols > .g:has(> h4:only-child) + .fig:has(+ table) {
-    border-radius: 0;
+  .cols .tip {
+    margin-left: 10px;
   }
 
   .fused > .fz.tip {
