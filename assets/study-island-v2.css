@@ -1013,7 +1013,7 @@ h4 {
   color: var(--ink-muted);
 }
 .li2::before {
-  content: '–';
+  content: '◦';
   position: absolute;
   left: 16px;
   color: var(--ink-faint);
@@ -1980,12 +1980,11 @@ body:has(.panel) main {
 }
 
 .cols .def::before {
-  content: '–';
+  content: '•';
   position: absolute;
-  left: 1px;
+  left: 3px;
   top: 0;
   color: var(--ink-faint);
-  font-weight: 600;
 }
 
 /* 정의 바로 아래 따라오는 세부 항목(.li)은 살짝 들여써서 상하 관계 명확화 */
@@ -2070,9 +2069,9 @@ body:has(.panel) main {
 }
 
 .fused > .fz.tip .tip-list li::before {
-  content: '·';
+  content: '•';
   top: 0;
-  font-size: 1.1em;
+  font-size: 0.95em;
   font-weight: 700;
   color: #626c7e;
 }
