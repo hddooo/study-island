@@ -32,16 +32,34 @@
     }
     .ov-resume:hover { background: var(--si-accent-bg-hi); }
 
-    .ov-card.ov-list { padding: 4px 20px; }
+    .ov-fold {
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 1px solid var(--si-line);
+    }
+    .ov-fold > summary {
+      list-style: none;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      min-height: 36px; padding: 4px 2px;
+      cursor: pointer; user-select: none;
+      font-size: 13.5px; font-weight: 600; color: var(--si-ink-muted);
+    }
+    .ov-fold > summary::-webkit-details-marker { display: none; }
+    .ov-fold > summary:hover { color: var(--si-ink-strong); }
+    .ov-fold > summary .chev { transition: transform .15s ease; color: var(--si-ink-faint); }
+    .ov-fold[open] > summary { color: var(--si-ink-strong); margin-bottom: 4px; }
+    .ov-fold[open] > summary .chev { transform: rotate(90deg); color: var(--si-accent); }
+
     .ov-parts { list-style: none; margin: 0; padding: 0; }
     .ov-parts a {
-      display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 10px 4px;
+      display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 8px 6px;
       border-top: 1px solid var(--si-line); color: var(--si-ink); text-decoration: none;
+      border-radius: 6px;
     }
     .ov-parts li:first-child a { border-top: 0; }
-    .ov-parts a:hover { color: var(--si-ink-strong); }
+    .ov-parts a:hover { color: var(--si-ink-strong); background: rgba(255,255,255,.03); }
     .ov-parts .no { flex: none; width: 52px; font-size: 13px; color: var(--si-ink-faint); }
-    .ov-parts .nm { flex: 1; font-size: 15px; }
+    .ov-parts .nm { flex: 1; font-size: 14.5px; }
     .ov-parts .go { color: var(--si-ink-faint); }
     .ov-parts a:hover .go { color: var(--si-accent); }
 
@@ -57,7 +75,6 @@
       .ov-card { padding: 16px; border-radius: 12px; }
       .ov-soon { padding: 0; }
       .ov-soon a { padding: 12px 16px; }
-      .ov-card.ov-list { padding: 2px 16px; }
     }
   </style>
 <!-- study-island:begin -->
@@ -74,23 +91,24 @@
   <main class="ov">
     <h1>학습 현황</h1>
 
-    <section class="ov-card" aria-label="정보보호론 진도">
+    <section class="ov-card" aria-label="정보보호론 진도 및 단원">
       <div class="ov-title"><h2>정보보호론</h2><span class="ov-pct" id="ov-pct">0%</span></div>
       <div class="ov-bar" role="progressbar" aria-label="정보보호론 진도율" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="ov-bar"><i id="ov-fill"></i></div>
       <p class="ov-meta" id="ov-meta">완료 0 / 55</p>
       <a class="ov-resume" id="ov-resume" href="../">학습 시작하기 →</a>
-    </section>
 
-    <section class="ov-card ov-list" aria-label="정보보호론 단원">
-      <ul class="ov-parts" id="ov-parts">
-        <li><a href="../#hub-p1"><span class="no">Part 1</span><span class="nm">정보보호 개요</span><span class="go">›</span></a></li>
-        <li><a href="../#hub-p2"><span class="no">Part 2</span><span class="nm">암호학</span><span class="go">›</span></a></li>
-        <li><a href="../#hub-p3"><span class="no">Part 3</span><span class="nm">접근통제</span><span class="go">›</span></a></li>
-        <li><a href="../#hub-p4"><span class="no">Part 4</span><span class="nm">시스템 보안</span><span class="go">›</span></a></li>
-        <li><a href="../#hub-p5"><span class="no">Part 5</span><span class="nm">네트워크 보안</span><span class="go">›</span></a></li>
-        <li><a href="../#hub-p6"><span class="no">Part 6</span><span class="nm">애플리케이션 보안</span><span class="go">›</span></a></li>
-        <li><a href="../#hub-p7"><span class="no">Part 7</span><span class="nm">정보보호 관리 및 법규</span><span class="go">›</span></a></li>
-      </ul>
+      <details class="ov-fold">
+        <summary><span>단원 목차 (7)</span><span class="chev" aria-hidden="true">▸</span></summary>
+        <ul class="ov-parts" id="ov-parts">
+          <li><a href="../#hub-p1"><span class="no">Part 1</span><span class="nm">정보보호 개요</span><span class="go">›</span></a></li>
+          <li><a href="../#hub-p2"><span class="no">Part 2</span><span class="nm">암호학</span><span class="go">›</span></a></li>
+          <li><a href="../#hub-p3"><span class="no">Part 3</span><span class="nm">접근통제</span><span class="go">›</span></a></li>
+          <li><a href="../#hub-p4"><span class="no">Part 4</span><span class="nm">시스템 보안</span><span class="go">›</span></a></li>
+          <li><a href="../#hub-p5"><span class="no">Part 5</span><span class="nm">네트워크 보안</span><span class="go">›</span></a></li>
+          <li><a href="../#hub-p6"><span class="no">Part 6</span><span class="nm">애플리케이션 보안</span><span class="go">›</span></a></li>
+          <li><a href="../#hub-p7"><span class="no">Part 7</span><span class="nm">정보보호 관리 및 법규</span><span class="go">›</span></a></li>
+        </ul>
+      </details>
     </section>
 
     <section class="ov-card ov-soon" aria-label="준비 중 과목">
