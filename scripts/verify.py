@@ -116,6 +116,12 @@ def main() -> int:
         check(p.new in idx and p.old not in idx, f"패치 적용: {p.id}")
     css = read("assets/switcher.css")
     check(re.search(r"@media \(max-width: 760px\) \{\s*header #mode \{ display: none; \}", css) is not None, "#mode 숨김 기준 760px")
+    rd = read("assets/readability.css")
+    check(idx.find("assets/theme.css") < idx.find("assets/readability.css") and "color: var(--si-imp)" in rd
+          and "background: none" in rd, "중요 정보 빨간 글씨 (readability.css, theme.css 뒤 로드)")
+    n_sb = idx.count('<br class="sb">')
+    in_mark = len(re.findall(r'<mark>(?:(?!</mark>).)*<br class="sb">', idx, flags=re.S))
+    check(n_sb == report["soft_breaks"] > 0 and in_mark == 0, f"의미 단위 줄바꿈 {n_sb}곳 (빈칸 안 0곳)")
     check("body .fused .ex { display: none; }" in css and ".hide-ez .ex-a" in css and "#ex-tip" in css,
           ".ex 인라인 숨김 · 툴팁(#ex-tip) · 풀이 토글(.hide-ez .ex-a) CSS")
     check(idx.count('assets/ex-tooltip.js') == 1 and idx.find('assets/ex-tooltip.js') > idx.rfind('</section>'),

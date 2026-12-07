@@ -1,0 +1,42 @@
+/* ==========================================================================
+ * study-island 가독성 레이어 — assets/theme.css 바로 뒤에 로드 (같은 명시도면 이 파일이 우선)
+ *   1) 중요 정보(<mark>): 형광펜 배경 → 빨간 글씨
+ *   2) 줄바꿈: 낱말 중간 끊김 방지 · 정의 줄 내어쓰기 · 마지막 줄 외톨이 글자 방지
+ * ========================================================================== */
+:root {
+  --si-imp: #ff6b6b;        /* 중요 정보 — 카드 배경(#181b22) 대비 약 6:1 */
+  --si-imp-dim: #e48f8f;    /* 참고(.dim) 안의 중요 정보 */
+}
+
+/* 1) 중요 정보: 빨간 글씨 (배경·여백 없음) */
+mark {
+  background: none;
+  color: var(--si-imp);
+  padding: 0;
+  border-radius: 0;
+  font-weight: 700;
+}
+/* 참고(.dim) 안의 중요 정보 — 암기모드에서는 빈칸 규칙(.quiz mark)이 우선해야 하므로 암기모드가 아닐 때만 */
+body:not(.quiz) .dim mark { background: none; color: var(--si-imp-dim); opacity: 1; }
+.quiz .dim mark.rev { color: var(--si-imp-dim); }
+td mark, th mark { padding: 0; }
+
+/* 암기모드: 빈칸 상자는 그대로, 공개되면 빨간 글씨로 */
+.quiz mark.rev {
+  background: none;
+  color: var(--si-imp);
+  border-color: transparent;
+}
+
+/* 2) 줄바꿈 */
+body { overflow-wrap: break-word; }   /* theme 의 anywhere → 영단어(Confidentiality 등) 중간 끊김 방지 */
+.cols .def, .li, .li2, .fz-txt, td, th, .tip-list li, .qstem, .qexp, .hc-desc {
+  text-wrap: pretty;                   /* 마지막 줄에 한두 글자만 남는 현상 완화 (지원 브라우저) */
+}
+h3, h4, .fz-hd { text-wrap: balance; }
+
+/* 정의 줄(용어 : 설명): 둘째 줄부터 한 칸 들여 써서 용어가 눈에 먼저 들어오게 */
+.cols .def { padding-left: 1.1em; text-indent: -1.1em; }   /* .fz.def(1. 정의 카드)는 제외 */
+
+/* 의미 단위 줄바꿈(<br class="sb">, build_fused.py) 사이 간격 */
+br.sb { content: ''; display: block; margin-top: 2px; }

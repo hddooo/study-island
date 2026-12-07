@@ -152,6 +152,24 @@ async function run(vp, ctxOpts) {
   }));
   ok(s.fused === 53 && s.def === 53 && s.body === 53 && s.ez === 0, `3단 융합 53 (정의 ${s.def} · 내용 ${s.body}) · .ez ${s.ez}`);
   ok(s.tip === R.tip_sections.length && s.ex === R.ex_count && s.marks === 857, `Tip ${s.tip} · .ex ${s.ex} · 빈칸 ${s.marks}`);
+  // 가독성: 중요 정보 빨간 글씨 · 의미 단위 줄바꿈 · 정의 줄 내어쓰기
+  await go('/#p2-1'); await p.waitForFunction(() => document.body.classList.contains('v-rd')); await settle();
+  const rd = await p.evaluate(() => {
+    const m = document.querySelector('.sec.on .cols .def mark'), cs = getComputedStyle(m), d = getComputedStyle(document.querySelector('.sec.on .cols .def'));
+    const card = getComputedStyle(document.querySelector('.sec.on .fz.def'));
+    return { color: cs.color, bg: cs.backgroundColor, sb: document.querySelectorAll('br.sb').length, indent: d.textIndent, pad: d.paddingLeft,
+      cardIndent: card.textIndent };
+  });
+  ok(rd.color === 'rgb(255, 107, 107)' && rd.bg === 'rgba(0, 0, 0, 0)', `중요 정보: 빨간 글씨 ${rd.color} · 배경 없음`);
+  ok(rd.sb === R.soft_breaks && parseFloat(rd.indent) < 0 && parseFloat(rd.pad) > 0 && rd.cardIndent === '0px',
+    `의미 단위 줄바꿈 ${rd.sb}곳 · 정의 줄 내어쓰기 (${rd.indent}) · 1. 정의 카드는 영향 없음`);
+  await p.click('#qz'); await settle();
+  const qm = p.locator('.sec.on .cols .def mark').first(); await qm.click(); await settle();
+  const rv = await qm.evaluate(m => [getComputedStyle(m).color, m.classList.contains('rev')]);
+  await p.click('#qz'); await settle();
+  ok(rv[1] && rv[0] === 'rgb(255, 107, 107)', `암기모드 빈칸 공개 → 빨간 글씨 (${rv[0]})`);
+  await shot('study-p2-1');
+
   // 풀이 툴팁: .ex 인라인 숨김 → 앵커 클릭 시 커서 옆 툴팁, 다시 클릭하면 닫힘
   console.log('--- 풀이 툴팁');
   const g = await p.evaluate(() => {
@@ -220,6 +238,7 @@ async function run(vp, ctxOpts) {
   for (const c of CH) {
     await go('/#study-' + c); await p.waitForFunction(() => document.body.classList.contains('v-rd'));
     if (!(await p.evaluate(() => document.body.classList.contains('quiz')))) await p.click('#qz');
+    if (await p.evaluate(() => document.body.classList.contains('hide-dim'))) await p.click('#dm');  // 참고 내용도 표시한 상태로 검사
     await settle();
     const r = await p.evaluate(() => {
       const ms = [...document.querySelectorAll('.sec.on mark')];
@@ -231,7 +250,7 @@ async function run(vp, ctxOpts) {
     if (mobile) await overflow('학습 ' + c);
     if (c === 'p2') await shot('study-p2-cloze');
   }
-  await p.click('#qz');
+  await p.click('#qz'); await p.click('#dm');
   ok(totalMarks === 857 && hidden === 857 && revealed === 857, `암기모드: 빈칸 ${totalMarks} · 가려짐 ${hidden} · 전체 열기 ${revealed}`);
 
   console.log('--- 퀴즈 74 · 실전 260 · 2024');

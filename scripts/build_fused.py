@@ -158,10 +158,89 @@ def render_tip(tips: list[tuple[str, str]]) -> str:
     return f'<div class="fz tip"><div class="fz-hd">{H_TIP}</div><ul class="tip-list">{lis}</ul></div>'
 
 
+# ---------------------------------------------------------------- 가독성 줄바꿈
+# .def(용어 : 설명) · .li(목록 줄) 안에서 '의미 단위'로만 줄을 나눈다. 글자는 그대로 두고 <br class="sb"> 만 넣는다.
+#   ' / '  : 병렬 항목 구분 — 뒤 항목이 16자 이상이거나 ':' 를 포함할 때만 줄바꿈하고 '/' 는 지움
+#   ' → '  : .def 설명이 70자 이상일 때, 앞 구간 12자 이상 · 뒤 구간 16자 이상이면 화살표 앞에서 줄바꿈
+#   용어(.dt)·빈칸(<mark>)·풀이(.ex) 등 하위 태그 안과 괄호 안은 건드리지 않는다.
+SB = '<br class="sb">'
+LINE_RE = re.compile(r'(<div class="(?:def|li|li2)">)(.*?)(</div>)', re.S)
+TOKEN_RE = re.compile(r"(<[^>]+>)")
+
+
+def _plain(h: str) -> str:
+    return html.unescape(re.sub(r"<[^>]+>", "", re.sub(r'<span class="ex">.*?</span>', "", h, flags=re.S)))
+
+
+def _soft_break_line(inner: str, is_def: bool) -> tuple[str, int]:
+    plain = _plain(inner)
+    toks = TOKEN_RE.split(inner)
+    # 각 토큰의 '보이는 글자' 시작 위치와 태그 깊이·괄호 깊이를 추적
+    out, depth, paren, pos, n = [], 0, 0, 0, 0
+    ex_depth = None
+    for t in toks:
+        if not t:
+            continue
+        if t.startswith("<"):
+            m = re.match(r"<(/?)(\w+)", t)
+            if m and m.group(2).lower() not in VOID and not t.endswith("/>"):
+                if m.group(1):
+                    depth -= 1
+                    if ex_depth is not None and depth < ex_depth:
+                        ex_depth = None
+                else:
+                    if ex_depth is None and 'class="ex"' in t:
+                        ex_depth = depth + 1
+                    depth += 1
+            out.append(t)
+            continue
+        vis = html.unescape(t)
+        if ex_depth is not None:           # 풀이(.ex) 글자는 위치 계산에서 제외
+            out.append(t)
+            continue
+        if depth == 0:
+            buf, i = [], 0
+            while i < len(t):
+                if paren == 0 and t.startswith(" / ", i):
+                    rest = plain[pos + len(html.unescape(t[:i])) + 3:]
+                    nxt = re.split(r" / ", rest, maxsplit=1)[0]
+                    if len(nxt.strip()) >= 16 or ":" in nxt:
+                        buf.append(SB); i += 3; n += 1
+                        continue
+                if is_def and paren == 0 and t.startswith(" → ", i) and len(plain) >= 70:
+                    here = pos + len(html.unescape(t[:i]))
+                    before = re.split(r" → | — |: ", plain[:here])[-1]
+                    after = re.split(r" → ", plain[here + 3:], maxsplit=1)[0]
+                    if len(before.strip()) >= 12 and len(after.strip()) >= 16:
+                        buf.append(SB + "→ "); i += 3; n += 1
+                        continue
+                c = t[i]
+                paren += (c in "([") - (c in ")]")
+                buf.append(c); i += 1
+            out.append("".join(buf))
+        else:
+            paren += sum(c in "([" for c in vis) - sum(c in ")]" for c in vis)
+            out.append(t)
+        pos += len(vis)
+    return "".join(out), n
+
+
+def soft_breaks(cols_html: str) -> tuple[str, int]:
+    total = 0
+
+    def sub(m: re.Match) -> str:
+        nonlocal total
+        body, n = _soft_break_line(m.group(2), m.group(1) == '<div class="def">')
+        total += n
+        return m.group(1) + body + m.group(3)
+
+    return LINE_RE.sub(sub, cols_html), total
+
+
 def render_fused(entry: dict, tips: list[tuple[str, str]], toggle_def: bool = False) -> str:
     parts = [
         f'<div class="fz def"><div class="fz-hd">{H_DEF}</div><p class="fz-txt">{safe_inline(entry["intro"])}</p></div>',
-        f'<div class="fz body"><div class="fz-hd">{H_BODY}</div><div class="cols">{entry["colsHtml"]}</div></div>',
+        f'<div class="fz body"><div class="fz-hd">{H_BODY}</div><div class="cols">{soft_breaks(entry["colsHtml"])[0]}</div></div>',
     ]
     if tips:
         parts.append(render_tip(tips))
@@ -302,6 +381,7 @@ def build(args) -> tuple[str, dict]:
         "tip_omitted": [i for i in fused_ids if not tips_by_id[i]],
         "tip_items": sum(len(tips_by_id[i]) for i in fused_ids),
         "ex_count": doc.count('class="ex"'),
+        "soft_breaks": doc.count(SB),
         "marks_before": marks_src,
         "marks_after": len(re.findall(r"<mark>", doc)),
         "marks_body": sum(len(re.findall(r"<mark>", merged[i]["colsHtml"])) for i in fused_ids),

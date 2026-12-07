@@ -60,6 +60,7 @@ def head_block(root: str) -> str:
         f'<link rel="stylesheet" href="{PRETENDARD_CSS}">\n'
         f'<link rel="stylesheet" href="{root}assets/switcher.css">\n'
         f'<link rel="stylesheet" href="{root}assets/theme.css">\n'
+        f'<link rel="stylesheet" href="{root}assets/readability.css">\n'
         f"{END}\n"
     )
 
