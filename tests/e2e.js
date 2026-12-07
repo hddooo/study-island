@@ -170,6 +170,21 @@ async function run(vp, ctxOpts) {
   ok(rv[1] && rv[0] === 'rgb(255, 107, 107)', `암기모드 빈칸 공개 → 빨간 글씨 (${rv[0]})`);
   await shot('study-p2-1');
 
+  // 개념 단위 배치: 한 개념의 제목·그림·표가 같은 묶음 안에 (데스크톱: 왼쪽 그림 | 오른쪽 표, 모바일: 제목→그림→표)
+  await go('/#p1-2'); await p.waitForFunction(() => document.body.classList.contains('v-rd')); await settle();
+  const lay = await p.evaluate(() => {
+    const h = [...document.querySelectorAll('.sec.on h4')].find(x => x.textContent.includes('정보 흐름 기준'));
+    const u = h.closest('.u'), f = u.querySelector('.fig'), t = u.querySelector('table');
+    const R = e => e.getBoundingClientRect();
+    return { same: !!(u && f && t), hb: R(h).bottom, fL: R(f).left, fR: R(f).right, fT: R(f).top, tL: R(t).left, tT: R(t).top,
+      multi: [...document.querySelectorAll('.sec .cols')].filter(c => getComputedStyle(c).columnCount !== 'auto').length,
+      grids: document.querySelectorAll('.sec .cols.u-grid').length };
+  });
+  ok(lay.same && lay.multi === 0 && lay.grids === 53, `개념 단위 배치: 53개 소단원 그리드 · 다단(신문식) 0 · '정보 흐름 기준' 제목·그림·표 한 묶음`);
+  ok(mobile ? (lay.hb <= lay.fT && lay.fT < lay.tT) : (lay.hb <= lay.fT && lay.fR <= lay.tL && Math.abs(lay.fT - lay.tT) < 40),
+    mobile ? '모바일: 제목 → 그림 → 표 순서' : '데스크톱: 제목 아래 왼쪽 그림 | 오른쪽 표 (같은 줄)');
+  await shot('study-p1-2-layout');
+
   // 풀이 툴팁: .ex 인라인 숨김 → 앵커 클릭 시 커서 옆 툴팁, 다시 클릭하면 닫힘
   console.log('--- 풀이 툴팁');
   const g = await p.evaluate(() => {

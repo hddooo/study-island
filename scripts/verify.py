@@ -119,6 +119,8 @@ def main() -> int:
     rd = read("assets/readability.css")
     check(idx.find("assets/theme.css") < idx.find("assets/readability.css") and "color: var(--si-imp)" in rd
           and "background: none" in rd, "중요 정보 빨간 글씨 (readability.css, theme.css 뒤 로드)")
+    n_grid = idx.count('<div class="cols u-grid">')
+    check(n_grid == 53 and sum(report["units"].values()) > 53, f"개념 단위 배치: 53개 소단원 모두 그리드 · 단위 {report['units']}")
     n_sb = idx.count('<br class="sb">')
     in_mark = len(re.findall(r'<mark>(?:(?!</mark>).)*<br class="sb">', idx, flags=re.S))
     check(n_sb == report["soft_breaks"] > 0 and in_mark == 0, f"의미 단위 줄바꿈 {n_sb}곳 (빈칸 안 0곳)")

@@ -237,10 +237,118 @@ def soft_breaks(cols_html: str) -> tuple[str, int]:
     return LINE_RE.sub(sub, cols_html), total
 
 
+# ---------------------------------------------------------------- 개념 단위 배치
+# 기존 .cols 는 CSS 다단(신문식)이라 한 개념의 제목·그림·표가 좌우 단으로 갈라졌다.
+# 최상위 블록을 '개념 단위'로 묶어 2열 그리드에 배치한다 (글자·순서 변경 없음, 감싸는 <div> 만 추가).
+#   u-fig   : 그림이 있는 개념 — 한 줄 전체, 왼쪽 그림 · 오른쪽 글/표   (넓은 표가 함께 있으면 u-stack)
+#   u-stack : 넓은 표(4열 이상)가 있는 개념 — 한 줄 전체, 위→아래
+#   u-defs  : 제목 없는 정의 묶음 — 한 줄 전체, 정의 하나씩 칸 나눠 좌우 짝
+#   u-half  : 제목 있는 일반 개념 — 이웃 개념과 좌/우로 짝 (짝 없으면 u-solo 로 한 줄 전체)
+TAG_RE = re.compile(r"<(/?)([a-zA-Z][\w-]*)\b[^>]*?(/?)>")
+
+
+def top_blocks(h: str) -> list[str]:
+    out, depth, start, last = [], 0, 0, 0
+    for m in TAG_RE.finditer(h):
+        closing, tag, selfclose = m.group(1), m.group(2).lower(), m.group(3)
+        if tag in VOID or selfclose:
+            continue
+        if not closing:
+            if depth == 0:
+                if h[last:m.start()].strip():
+                    raise BuildError(f"최상위 텍스트 노드: {h[last:m.start()][:40]!r}")
+                start = m.start()
+            depth += 1
+        else:
+            depth -= 1
+            if depth == 0:
+                out.append(h[start:m.end()])
+                last = m.end()
+    if depth != 0 or h[last:].strip():
+        raise BuildError("colsHtml 최상위 블록 분리 실패")
+    return out
+
+
+def _kind(b: str) -> str:
+    head = b[:80]
+    if head.startswith("<figure"):
+        return "F"
+    if head.startswith("<table"):
+        return "T"
+    if head.startswith('<div class="g">'):
+        return "H" if re.match(r'<div class="g">\s*<h4', b) else "g"
+    if head.startswith('<div class="dim') or head.startswith('<div class="tip'):
+        return "aside"
+    return "x"
+
+
+def _wide(b: str) -> bool:
+    rows = re.findall(r"<tr>(.*?)</tr>", b, flags=re.S)
+    return any(len(re.findall(r"<t[hd][\s>]", r)) >= 4 for r in rows)
+
+
+def unitize(cols_html: str) -> tuple[str, dict]:
+    blocks = top_blocks(cols_html)
+    segs: list[list[str]] = []
+    for b in blocks:
+        k = _kind(b)
+        if not segs or k == "H":
+            segs.append([b])
+        elif k == "aside":
+            segs[-1].append(b)                      # 참고·주의 문구는 앞 개념에 붙임
+        else:
+            segs[-1].append(b)
+    units: list[tuple[str, list[str]]] = []
+    for seg in segs:
+        kinds = [_kind(b) for b in seg]
+        if "F" in kinds:
+            units.append(("u-stack" if any(_kind(b) == "T" and _wide(b) for b in seg) else "u-fig", seg))
+        elif any(k == "T" and _wide(b) for k, b in zip(kinds, seg)):
+            units.append(("u-stack", seg))
+        elif kinds[0] != "H" and all(k in ("g", "aside") for k in kinds) and kinds.count("g") >= 2:
+            units.append(("u-defs", seg))
+        else:
+            units.append(("u-half", seg))
+    # 짝 없는 u-half → u-solo
+    out_cls = [u[0] for u in units]
+    i = 0
+    while i < len(units):
+        if out_cls[i] == "u-half":
+            if i + 1 < len(units) and out_cls[i + 1] == "u-half":
+                i += 2
+                continue
+            out_cls[i] = "u-solo"
+        i += 1
+    parts = []
+    for cls, (_, seg) in zip(out_cls, units):
+        if cls == "u-fig":
+            media = [b for b in seg if _kind(b) == "F"]
+            text = [b for b in seg if _kind(b) != "F"]
+            head = ""
+            # 개념 제목(h4)은 묶음 맨 위로: 데스크톱은 두 칸 위 제목, 모바일은 제목 → 그림 → 글 순서
+            m = re.match(r'<div class="g">\s*(<h4>.*?</h4>)', text[0], flags=re.S) if text else None
+            if m:
+                head = '<div class="u-head">' + m.group(1) + "</div>"
+                rest = '<div class="g">' + text[0][m.end():]
+                text[0:1] = [] if re.fullmatch(r'<div class="g">\s*</div>', rest) else [rest]
+            inner = head + '<div class="u-media">' + "".join(media) + "</div>"
+            if text:
+                inner += '<div class="u-text">' + "".join(text) + "</div>"
+            else:
+                cls = "u-fig u-only"
+        elif cls == "u-defs":
+            inner = '<div class="u-cells">' + "".join(seg) + "</div>"
+        else:
+            inner = "".join(seg)
+        parts.append(f'<div class="u {cls}">{inner}</div>')
+    stats = {c: out_cls.count(c) for c in ("u-fig", "u-stack", "u-defs", "u-half", "u-solo")}
+    return "".join(parts), stats
+
+
 def render_fused(entry: dict, tips: list[tuple[str, str]], toggle_def: bool = False) -> str:
     parts = [
         f'<div class="fz def"><div class="fz-hd">{H_DEF}</div><p class="fz-txt">{safe_inline(entry["intro"])}</p></div>',
-        f'<div class="fz body"><div class="fz-hd">{H_BODY}</div><div class="cols">{soft_breaks(entry["colsHtml"])[0]}</div></div>',
+        f'<div class="fz body"><div class="fz-hd">{H_BODY}</div><div class="cols u-grid">{unitize(soft_breaks(entry["colsHtml"])[0])[0]}</div></div>',
     ]
     if tips:
         parts.append(render_tip(tips))
@@ -382,6 +490,7 @@ def build(args) -> tuple[str, dict]:
         "tip_items": sum(len(tips_by_id[i]) for i in fused_ids),
         "ex_count": doc.count('class="ex"'),
         "soft_breaks": doc.count(SB),
+        "units": {c: len(re.findall(r'<div class="u ' + c + r'[ "]', doc)) for c in ("u-fig", "u-stack", "u-defs", "u-half", "u-solo")},
         "marks_before": marks_src,
         "marks_after": len(re.findall(r"<mark>", doc)),
         "marks_body": sum(len(re.findall(r"<mark>", merged[i]["colsHtml"])) for i in fused_ids),
