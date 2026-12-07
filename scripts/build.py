@@ -34,7 +34,7 @@ SUBJECTS: dict[str, tuple[str, str, str]] = {
 
 DESCRIPTION = "정보보호론 통합학습 — 정의 · 인라인 풀이 · 빈칸 암기 · 퀴즈 · 실전 기출 (경찰 사이버 경채 대비)"
 
-# 디자인 시스템 (찍찍 리디자인 v1.0): Pretendard Variable + assets/theme.css + assets/theme-toggle.js
+# 디자인 시스템 (찍찍 리디자인 v1.0): Pretendard Variable + assets/theme.css (다크 단일 테마)
 PRETENDARD_CSS = "https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css"
 
 
@@ -49,7 +49,7 @@ def head_block(root: str) -> str:
         f"{BEGIN}\n"
         f'<meta name="description" content="{DESCRIPTION}">\n'
         '<meta name="theme-color" content="#111318">\n'
-        '<meta name="color-scheme" content="dark light">\n'
+        '<meta name="color-scheme" content="dark">\n'
         '<meta name="apple-mobile-web-app-capable" content="yes">\n'
         '<meta name="mobile-web-app-capable" content="yes">\n'
         '<meta name="apple-mobile-web-app-title" content="study-island">\n'
@@ -70,7 +70,6 @@ def body_block(subject_id: str, root: str) -> str:
         f'<nav id="subj-bar" aria-label="과목 선택" data-current="{subject_id}" data-root="{root}"></nav>\n'
         f'<script src="{root}assets/subjects.js"></script>\n'
         f'<script src="{root}assets/switcher.js"></script>\n'
-        f'<script src="{root}assets/theme-toggle.js"></script>\n'
         f"{END}\n"
     )
 

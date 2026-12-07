@@ -27,3 +27,4 @@ preview/
 
 # E2E 스크린샷
 tests/screenshots/
+.vercel

@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#070707">
+  <title>데이터베이스론 — 준비 중 | study-island</title>
+  <link rel="icon" href="../assets/icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="../assets/icons/apple-touch-icon.png">
+  <link rel="manifest" href="../manifest.json">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+  <link rel="stylesheet" href="../assets/switcher.css">
+  <style>
+    :root {
+      --bg: #070707;
+      --surface: #121212;
+      --surface-2: #171717;
+      --line: #262626;
+      --line-hi: #3a3a3a;
+      --ink: #bdbdbd;
+      --hi: #f2f2f2;
+      --dim: #7a7a7a;
+      --gold: #ffe9a8;
+      --gold-bd: #c9a83c;
+      --gold-bg: #2d2510;
+      --sb-h: 34px;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; background: var(--bg); color: var(--ink); }
+    body {
+      font: 14.5px/1.6 'Nanum Gothic Coding', 'D2Coding', 'Noto Sans Mono CJK KR', Menlo, Consolas, monospace;
+      word-break: keep-all;
+      overflow-wrap: anywhere;
+      padding-top: var(--sb-h) !important;
+    }
+    a { color: inherit; text-decoration: none; -webkit-tap-highlight-color: transparent; }
+    :focus-visible { outline: 1px solid #ddd; outline-offset: 2px; }
+
+    #subj-bar {
+      position: fixed; inset: 0 0 auto 0; height: var(--sb-h); z-index: 6;
+      display: flex; align-items: center; gap: 10px; padding: 0 14px;
+      background: #070707; border-bottom: 1px solid #262626;
+      font-size: 13px; line-height: 1; color: #8a8a8a;
+    }
+    #subj-bar .sb-brand { display: inline-flex; align-items: center; gap: 6px; flex: none; color: #e0e0e0; font-weight: 700; }
+    #subj-bar .sb-list { display: flex; align-items: center; gap: 6px; min-width: 0; flex: 1; overflow-x: auto; scrollbar-width: none; }
+    #subj-bar .sb-list::-webkit-scrollbar { display: none; }
+    #subj-bar .sb-item {
+      flex: none; display: inline-flex; align-items: center; gap: 6px;
+      height: 24px; padding: 0 10px; border: 1px solid #2c2c2c; border-radius: 3px;
+      background: #121212; color: #b5b5b5; white-space: nowrap;
+    }
+    #subj-bar a.sb-item:hover { border-color: #777; color: #fff; }
+    #subj-bar .sb-item.on { background: #2d2510; color: #ffe9a8; border-color: #c9a83c; font-weight: 700; }
+    #subj-bar .sb-item.off { color: #5e5e5e; border-style: dashed; }
+    #subj-bar .sb-soon { font-size: .78em; color: #6b6b6b; border: 1px solid #333; border-radius: 2px; padding: 1px 4px; }
+    #subj-bar .sb-short { display: none; }
+
+    main {
+      max-width: 680px;
+      margin: 0 auto;
+      padding: 28px max(16px, env(safe-area-inset-right)) calc(56px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+    }
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-top: 2px solid var(--gold-bd);
+      border-radius: 6px;
+      padding: 22px 20px;
+    }
+    .tag {
+      display: inline-block;
+      font-size: 11.5px;
+      padding: 2px 8px;
+      border-radius: 3px;
+      border: 1px solid var(--line-hi);
+      background: var(--surface-2);
+      color: var(--gold);
+      margin-bottom: 10px;
+    }
+    h1 { margin: 0 0 8px; font-size: clamp(20px, 5vw, 25px); color: var(--hi); line-height: 1.3; }
+    .lead { margin: 0 0 18px; font-size: 13.5px; color: var(--ink); line-height: 1.65; }
+    .plan {
+      background: #0b0b0b;
+      border: 1px solid var(--line);
+      border-radius: 4px;
+      padding: 14px 16px;
+      margin-bottom: 20px;
+    }
+    .plan h2 { margin: 0 0 10px; font-size: 13.5px; color: var(--hi); }
+    .plan ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--ink); }
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; }
+    .btn {
+      flex: 1 1 200px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 44px;
+      padding: 8px 14px;
+      border-radius: 4px;
+      border: 1px solid var(--line-hi);
+      background: var(--surface-2);
+      color: var(--hi);
+      font-weight: 700;
+      font-size: 13.5px;
+      text-align: center;
+    }
+    .btn:hover { border-color: #777; color: #fff; }
+    .btn.primary { background: var(--gold-bg); border-color: var(--gold-bd); color: var(--gold); }
+    .btn.primary:hover { background: #382e14; }
+
+    @media (max-width: 640px) {
+      #subj-bar { gap: 8px; padding: 0 8px; }
+      #subj-bar .sb-brand-t, #subj-bar .sb-full { display: none; }
+      #subj-bar .sb-short { display: inline; }
+      main { padding: 16px 12px calc(48px + env(safe-area-inset-bottom)); }
+      .panel { padding: 18px 14px; }
+      .actions { flex-direction: column; }
+      .btn { flex: none; width: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <nav id="subj-bar" data-current="db" data-root="../" aria-label="과목 전환"></nav>
+  <script src="../assets/subjects.js"></script>
+  <script src="../assets/switcher.js"></script>
+
+  <main>
+    <section class="panel" aria-label="데이터베이스론 준비 중 안내">
+      <div class="tag">COMING SOON · db/</div>
+      <h1>데이터베이스론</h1>
+      <p class="lead">핵심 정의·인라인 풀이·빈칸 암기·실전 기출 모듈을 준비하고 있습니다. 오픈되면 기존 정보보호론과 동일한 다크 노트 환경에서 바로 학습할 수 있습니다.</p>
+
+      <div class="plan">
+        <h2>수록 예정 단원</h2>
+        <ul>
+          <li>데이터 모델링 — ER 모델, 관계형 모델, 키와 무결성 제약조건</li>
+          <li>정규화와 SQL — 함수적 종속성(1NF~BCNF), 조인·서브쿼리·뷰·권한 제어</li>
+          <li>트랜잭션과 회복 — ACID, 2PL·MVCC 동시성 제어, 로그 기반 회복</li>
+          <li>물리 설계와 보안 — B+트리 인덱스, 질의 최적화, DB 암호화 및 접근통제</li>
+        </ul>
+      </div>
+
+      <div class="actions">
+        <a class="btn primary" href="../">← 정보보호론으로 돌아가기</a>
+        <a class="btn" href="../overview/">3과목 전체 현황 보기</a>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    (function () {
+      var bar = document.getElementById('subj-bar');
+      if (bar && !bar.children.length) {
+        bar.innerHTML =
+          '<a class="sb-brand" href="../overview/"><span class="sb-brand-t">study-island</span></a>' +
+          '<div class="sb-list" role="list">' +
+            '<a class="sb-item" role="listitem" href="../"><span class="sb-full">정보보호론</span><span class="sb-short">정보보호</span></a>' +
+            '<a class="sb-item" role="listitem" href="../netsec/"><span class="sb-full">시스템네트워크보안</span><span class="sb-short">시스템·네트워크</span><span class="sb-soon">준비중</span></a>' +
+            '<a class="sb-item on" role="listitem" href="../db/" aria-current="page"><span class="sb-full">데이터베이스론</span><span class="sb-short">DB론</span></a>' +
+          '</div>';
+      }
+    })();
+  </script>
+</body>
+</html>

@@ -4,8 +4,8 @@
 //   python3 scripts/build_fused.py --dry-run --report /tmp/si-report.json
 //   node tests/e2e.js http://127.0.0.1:8765 tests/screenshots /tmp/si-report.json
 //
-// 뷰포트 1366 / 375 각각: 4경로(/, /overview/, /netsec/, /db/) × 다크/라이트, 스위처·로고 이동,
-// '풀이:표시' 토글, 암기모드 857 빈칸, 퀴즈 74, 실전 260, 2024 정답 20/20, #mode 760px,
+// 뷰포트 1366 / 375 각각: 4경로(/, /overview/, /netsec/, /db/) 다크 단일 테마, 스위처·로고 이동,
+// overview(진도율·이어서 학습하기·단원 바로가기), '풀이:표시' 토글, 암기모드 857 빈칸, 퀴즈 74, 실전 260, 2024 정답 20/20, #mode 760px,
 // CSP 위반·콘솔/JS 오류·HTTP 4xx/5xx·가로 넘침 0건.
 'use strict';
 const fs = require('fs');
@@ -19,7 +19,7 @@ fs.mkdirSync(SHOTS, { recursive: true });
 const CHROME = process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const PATHS = ['/', '/overview/', '/netsec/', '/db/'];
 const CH = ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7'];
-const BG = { dark: 'rgb(17, 19, 24)', light: 'rgb(247, 246, 242)' };
+const BG_DARK = 'rgb(17, 19, 24)';
 const ANS24 = { '2024-01': 3, '2024-02': 2, '2024-03': 2, '2024-04': 2, '2024-05': 4, '2024-06': 1, '2024-07': 3, '2024-08': 1, '2024-09': 3, '2024-10': 4,
   '2024-11': 4, '2024-12': 1, '2024-13': 2, '2024-14': 3, '2024-15': 3, '2024-16': 2, '2024-17': 4, '2024-18': 2, '2024-19': 3, '2024-20': 2 };
 
@@ -52,55 +52,83 @@ async function run(vp, ctxOpts) {
   const pageState = () => p.evaluate(() => ({
     theme: document.documentElement.getAttribute('data-theme'),
     bg: getComputedStyle(document.body).backgroundColor,
-    meta: (document.querySelector('meta[name="theme-color"]') || {}).content,
     btn: !!document.getElementById('si-theme-toggle'),
     brand: new URL(document.querySelector('#subj-bar .sb-brand').href).pathname,
     tabs: [...document.querySelectorAll('#subj-bar .sb-item')].map(a => [new URL(a.href).pathname, a.className]),
     pret: document.fonts.check("16px 'Pretendard Variable'"),
     font: getComputedStyle(document.body).fontFamily.split(',')[0],
-    stored: localStorage.getItem('si_theme'),
   }));
 
-  // ---------- A. 4경로 × 다크/라이트
-  for (const theme of ['dark', 'light']) {
-    console.log(`--- [${theme}] 4경로`);
-    if (theme === 'light') {
-      await go('/');
-      await p.click('#si-theme-toggle'); await settle();
-      const t = await pageState();
-      ok(t.theme === 'light' && t.stored === 'light' && t.bg === BG.light && t.meta === '#f7f6f2',
-        `테마 토글 → 라이트 (data-theme ${t.theme}, si_theme=${t.stored}, theme-color ${t.meta})`);
-    }
-    for (const u of PATHS) {
-      const resp = await go(u);
-      await p.evaluate(() => document.fonts.ready);
-      const s = await pageState();
-      const finalPath = new URL(p.url()).pathname;
-      ok(resp.status() === 200 && !!resp.headers()['content-security-policy'],
-        `${u} → ${finalPath} 200 · CSP 헤더`);
-      ok(s.theme === theme && s.bg === BG[theme] && s.btn, `${u} 테마 ${s.theme} (배경 ${s.bg}) · 토글 버튼`);
-      ok(s.pret && /Pretendard/.test(s.font), `${u} Pretendard 로드 (${s.font})`);
-      const tabsOk = s.brand === '/overview/' && s.tabs.map(x => x[0]).join(',') === '/,/netsec/,/db/'
-        && s.tabs[1][1].includes('off') && s.tabs[2][1].includes('off');
-      ok(tabsOk, `${u} 스위처: 로고→${s.brand} · 탭 ${s.tabs.map(x => x[0]).join(' ')}`);
-      await overflow(`${u} ${theme}`);
-      await shot(`${theme}-${slug(u)}`);
-    }
-    if (theme === 'light') {
-      await go('/overview/');
-      await p.click('#si-theme-toggle'); await settle();
-      const t = await pageState();
-      ok(t.theme === 'dark' && t.stored === 'dark' && t.bg === BG.dark, '서브페이지(overview)에서 다크로 복귀 · 저장');
-      await go('/db/');
-      ok((await pageState()).theme === 'dark', '다른 페이지 이동 후에도 다크 유지');
-    }
+  // ---------- A. 4경로 (다크 단일 테마)
+  console.log('--- 4경로');
+  for (const u of PATHS) {
+    const resp = await go(u);
+    await p.evaluate(() => document.fonts.ready);
+    const st = await pageState();
+    const finalPath = new URL(p.url()).pathname;
+    ok(resp.status() === 200 && !!resp.headers()['content-security-policy'], `${u} → ${finalPath} 200 · CSP 헤더`);
+    ok(!st.theme && st.bg === BG_DARK && !st.btn, `${u} 다크 단일 (배경 ${st.bg}) · 테마 토글 없음`);
+    ok(st.pret && /Pretendard/.test(st.font), `${u} Pretendard 로드 (${st.font})`);
+    const tabsOk = st.brand === '/overview/' && st.tabs.map(x => x[0]).join(',') === '/,/netsec/,/db/'
+      && st.tabs[1][1].includes('off') && st.tabs[2][1].includes('off');
+    ok(tabsOk, `${u} 스위처: 로고→${st.brand} · 탭 ${st.tabs.map(x => x[0]).join(' ')}`);
+    await overflow(u);
+    await shot(slug(u));
   }
+  // 예전에 라이트로 저장했던 사용자도 다크로 보이는지
+  await p.evaluate(() => localStorage.setItem('si_theme', 'light'));
+  await go('/');
+  ok((await pageState()).bg === BG_DARK, '예전 si_theme=light 저장값이 있어도 다크 유지');
+
+  // ---------- A2. overview (학습 현황)
+  console.log('--- overview');
+  await go('/overview/');
+  const o0 = await p.evaluate(() => ({
+    pct: document.getElementById('ov-pct').textContent, meta: document.getElementById('ov-meta').textContent,
+    resume: [document.getElementById('ov-resume').textContent, new URL(document.getElementById('ov-resume').href).pathname],
+    parts: [...document.querySelectorAll('#ov-parts a')].map(a => a.getAttribute('href')),
+    soon: [...document.querySelectorAll('.ov-soon a')].map(a => new URL(a.href).pathname),
+    clutter: ['.kpi-grid', '.parts-list', '.store-key', '.chips', 'footer'].filter(q => document.querySelector(q)),
+  }));
+  ok(o0.pct === '0%' && o0.meta === '완료 0 / 53' && o0.resume[0] === '학습 시작하기 →' && o0.resume[1] === '/',
+    `기록 없음: 진도율 ${o0.pct} · '${o0.meta}' · '${o0.resume[0]}'`);
+  ok(o0.parts.join(',') === [1, 2, 3, 4, 5, 6, 7].map(i => '../#hub-p' + i).join(',') && o0.soon.join(',') === '/netsec/,/db/',
+    `단원 7개 → #hub-p1~p7 · 준비 중 과목 2개`);
+  ok(o0.clutter.length === 0, `단원별 진도 카운터·KPI·저장소 키·푸터 제거 (${o0.clutter.join(',') || '없음'})`);
+  await overflow('overview (기록 없음)');
+  // 학습 기록이 있을 때 (완료 12개, 오답 3개, 마지막 위치 p2-3)
+  await p.evaluate(() => {
+    const done = {}; ['p1-1', 'p1-2', 'p1-3', 'p1-4', 'p1-5', 'p2-1', 'p2-2', 'p2-3', 'p2-4', 'p2-5', 'p2-6', 'p2-7'].forEach(k => done[k] = true);
+    localStorage.setItem('srv5', JSON.stringify({ done, wrongQ: { 'q1-01': 1 }, wrongE: { '2024-01': 1, '2024-02': 1 }, last: 'p2-3' }));
+  });
+  await go('/overview/');
+  const o1 = await p.evaluate(() => ({
+    pct: document.getElementById('ov-pct').textContent, w: document.getElementById('ov-fill').style.width,
+    meta: document.getElementById('ov-meta').textContent,
+    resume: [document.getElementById('ov-resume').textContent, document.getElementById('ov-resume').getAttribute('href')],
+  }));
+  ok(o1.pct === '23%' && o1.w === '23%' && o1.meta === '완료 12 / 53 · 오답 3문항', `기록 있음: 진도율 ${o1.pct} · '${o1.meta}'`);
+  ok(o1.resume[1] === '../#p2-3' && o1.resume[0] === '이어서 학습하기 · Part 2. 암호학 →', `이어서 학습하기: '${o1.resume[0]}' → ${o1.resume[1]}`);
+  await shot('overview-progress');
+  await Promise.all([p.waitForURL(/#p2-3$/), p.click('#ov-resume')]);
+  await p.waitForFunction(() => document.body.classList.contains('v-rd'));
+  ok(await p.evaluate(() => document.querySelector('.sec.on').id === 'p2-3'), '이어서 학습하기 클릭 → 마지막 소단원(p2-3) 열림');
+  await go('/overview/');
+  await Promise.all([p.waitForURL(/#hub-p4$/), p.click('#ov-parts a[href$="hub-p4"]')]);
+  await p.waitForFunction(() => document.body.classList.contains('v-hub'));
+  ok((await p.textContent('#hub .hub-title')).includes('Part 4'), 'Part 4 클릭 → 단원 메뉴(학습·퀴즈·실전·하위 목차)');
+  // 조작된 last 값은 무시
+  await p.evaluate(() => localStorage.setItem('srv5', JSON.stringify({ last: 'p1-1" onmouseover="alert(1)' })));
+  await go('/overview/');
+  ok(await p.evaluate(() => document.getElementById('ov-resume').getAttribute('href') === '../' && !document.querySelector('[onmouseover]')),
+    '조작된 srv5.last 무시 (기본 링크 유지)');
+  await p.evaluate(() => localStorage.removeItem('srv5'));
 
   // ---------- B. 내비게이션 (클릭 이동)
   console.log('--- 내비게이션');
   await go('/');
   await Promise.all([p.waitForURL(/\/overview$/), p.click('#subj-bar .sb-brand')]);
-  ok(/STUDY-ISLAND · OVERVIEW/.test(await p.textContent('.ov-kicker')), `로고 클릭 → ${new URL(p.url()).pathname} (3과목 학습 현황)`);
+  ok((await p.textContent('h1')) === '학습 현황', `로고 클릭 → ${new URL(p.url()).pathname} (학습 현황)`);
   await Promise.all([p.waitForURL(/\/netsec$/), p.click('#subj-bar .sb-item[href$="netsec/"]')]);
   ok((await p.textContent('h1')).includes('시스템네트워크보안'), `netsec 탭 → ${new URL(p.url()).pathname} (준비 중 안내)`);
   await Promise.all([p.waitForURL(/\/db$/), p.click('#subj-bar .sb-item[href$="db/"]')]);
@@ -133,7 +161,7 @@ async function run(vp, ctxOpts) {
   await p.click('#ezb'); const e2 = await exVis(), l2 = await lbl();
   ok(l0 === '풀이:표시' && e0 > 0 && l1 === '풀이:숨김' && e1 === 0 && defShown && l2 === '풀이:표시' && e2 === e0,
     `'풀이:표시' 토글: ${l0}(.ex ${e0}) → ${l1}(.ex ${e1}, 정의 유지) → ${l2}(.ex ${e2})`);
-  await shot('dark-study-p1-1');
+  await shot('study-p1-1');
 
   // #mode 760px
   const modeAt = async w => { await p.setViewportSize({ width: w, height: ctxOpts.viewport.height }); await p.waitForTimeout(40);
@@ -159,7 +187,7 @@ async function run(vp, ctxOpts) {
     });
     totalMarks += r[0]; hidden += r[1]; revealed += r[2];
     if (mobile) await overflow('학습 ' + c);
-    if (c === 'p2') await shot('dark-study-p2-cloze');
+    if (c === 'p2') await shot('study-p2-cloze');
   }
   await p.click('#qz');
   ok(totalMarks === 857 && hidden === 857 && revealed === 857, `암기모드: 빈칸 ${totalMarks} · 가려짐 ${hidden} · 전체 열기 ${revealed}`);
@@ -189,8 +217,8 @@ async function run(vp, ctxOpts) {
       }, { items: store[c], ANS24 });
       if (kind === 'quiz') { qCards += r.n; qOk += r.ok; } else { eCards += r.n; eOk += r.ok; ok24 += r.ok24; ans24 += r.a24; imgN += r.imgN; imgOk += r.imgOk; }
       if (mobile) await overflow(`${kind} ${c}`);
-      if (kind === 'exam' && c === 'p2') await shot('dark-exam-p2');
-      if (kind === 'quiz' && c === 'p1') await shot('dark-quiz-p1');
+      if (kind === 'exam' && c === 'p2') await shot('exam-p2');
+      if (kind === 'quiz' && c === 'p1') await shot('quiz-p1');
     }
   }
   ok(qCards === 74 && qOk === 74, `퀴즈 ${qCards}문항 렌더 · 정답 채점 ${qOk}/74`);
@@ -198,12 +226,6 @@ async function run(vp, ctxOpts) {
   ok(ans24 === 20 && ok24 === 20, `2024 정답 ${ans24}/20 데이터 일치 · UI 채점 ${ok24}/20`);
   ok(imgN === 5 && imgOk === 5, `기출 그림(data: PNG, CSP img-src data:) 로드 ${imgOk}/${imgN}`);
 
-  // 라이트 본문 스크린샷 (학습·실전)
-  await go('/#p1-1'); await p.click('#si-theme-toggle'); await settle(); await shot('light-study-p1-1');
-  await go('/#exam-p2'); await p.waitForSelector('.qcard'); await settle(); await shot('light-exam-p2');
-  await go('/#study-p2'); await p.waitForFunction(() => document.body.classList.contains('v-rd'));
-  await p.click('#qz'); await settle(); await shot('light-study-p2-cloze'); await p.click('#qz');
-  await p.click('#si-theme-toggle');
 
   // ---------- D. CSP 양성 대조 + 오류 집계
   const blocked = await p.evaluate(() => new Promise(res => {

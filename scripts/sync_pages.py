@@ -1,15 +1,14 @@
 #!/usr/bin/env python3
 """
-서브페이지(overview/ · netsec/ · db/) 동기화: QA 산출물 원본을 사이트 루트로 복사하면서
-다크/라이트 테마 통일용 블록만 '추가'한다 (원본 내용은 수정하지 않음).
+서브페이지(overview/ · netsec/ · db/) 빌드: source/pages/<name>/index.html 원본을 사이트 루트로 복사하면서
+다크 테마 통일용 블록만 '추가'한다 (원본 내용은 수정하지 않음).
 
   <head> 끝(페이지 인라인 <style> 뒤)  : color-scheme 메타 · Pretendard Variable · ../assets/theme.css
-  switcher.js <script> 바로 뒤          : ../assets/theme-toggle.js
 
 주입 블록은 <!-- study-island:begin --> ... <!-- study-island:end --> 로 감싸므로 제거하면 원본과 같아야 한다.
 
 사용법:
-  python3 scripts/sync_pages.py [--src ../_work/qa_and_pages] [--check]
+  python3 scripts/sync_pages.py [--src source/pages] [--check]
     --check : 파일을 쓰지 않고 현재 루트 페이지가 원본 + 주입과 일치하는지만 검사 (불일치 시 exit 1)
 """
 from __future__ import annotations
@@ -23,29 +22,26 @@ from build import BEGIN, END, PRETENDARD_CSS  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 PAGES = ("overview", "netsec", "db")
-SWITCHER_TAG = '<script src="../assets/switcher.js"></script>'
 
 
 def inject_page(src: str) -> str:
     if BEGIN in src:
         raise ValueError("이미 주입 블록이 있습니다")
-    if src.count("</head>") != 1 or src.count(SWITCHER_TAG) != 1:
-        raise ValueError("</head> 또는 switcher.js 태그를 정확히 1개 찾지 못했습니다")
+    if src.count("</head>") != 1 or 'id="subj-bar"' not in src:
+        raise ValueError("</head> 1개와 #subj-bar 가 필요합니다")
     head = (
         f"{BEGIN}\n"
-        '<meta name="color-scheme" content="dark light">\n'
+        '<meta name="color-scheme" content="dark">\n'
         f'<link rel="stylesheet" href="{PRETENDARD_CSS}">\n'
         '<link rel="stylesheet" href="../assets/theme.css">\n'
         f"{END}\n"
     )
-    out = src.replace("</head>", head + "</head>", 1)
-    tail = f"\n{BEGIN}\n" + '<script src="../assets/theme-toggle.js"></script>\n' + END
-    return out.replace(SWITCHER_TAG, SWITCHER_TAG + tail, 1)
+    return src.replace("</head>", head + "</head>", 1)
 
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="서브페이지 동기화 + 테마 주입")
-    ap.add_argument("--src", default=str(ROOT.parent / "_work/qa_and_pages"))
+    ap.add_argument("--src", default=str(ROOT / "source/pages"))
     ap.add_argument("--check", action="store_true")
     args = ap.parse_args(argv)
     src_dir = Path(args.src)

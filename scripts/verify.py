@@ -9,7 +9,7 @@ study-island 정적 검증 — 정식 index.html(3단 융합본) 기준
   4. 패치·토글: resume-esc(esc) · '풀이:표시' 라벨 · 760px #mode 숨김 · .hide-ez .fused .ex 규칙
   5. JS 구문: 인라인 <script> 전부(4개 페이지) + assets/*.js + tests/*.js (node --check)
   6. 배포 설정: manifest · vercel.json CSP(jsdelivr 포함)/HSTS/캐시
-  7. 4개 페이지 공통: theme.css · theme-toggle.js · Pretendard · 스위처 / 로컬 참조 파일 전부 존재 (404 0)
+  7. 4개 페이지 공통: 다크 단일 theme.css · Pretendard · 스위처 / 로컬 참조 파일 전부 존재 (404 0) / overview 구성
 
 사용법: python3 scripts/verify.py   (실패 시 exit 1)
 """
@@ -78,12 +78,8 @@ def main() -> int:
     v5 = inject(src, "infosec", "./")
     check(v5.count(BEGIN) == 2 and re.sub(re.escape(BEGIN) + r".*?" + re.escape(END) + r"\n", "", v5, flags=re.S) == src,
           "inject() 무손실: 주입 블록 제거 시 v5 원본과 동일")
-    qa = ROOT.parent / "_work/qa_and_pages"
-    if qa.is_dir():
-        r = subprocess.run([sys.executable, str(ROOT / "scripts/sync_pages.py"), "--check"], capture_output=True, text=True)
-        check(r.returncode == 0, "서브페이지 3종 = QA 원본 + 테마 주입 (sync_pages --check)")
-    else:
-        print("  SKIP 서브페이지 원본(_work/qa_and_pages) 없음")
+    r = subprocess.run([sys.executable, str(ROOT / "scripts/sync_pages.py"), "--check"], capture_output=True, text=True)
+    check(r.returncode == 0, "서브페이지 3종 = source/pages 원본 + 테마 주입 (sync_pages --check)")
 
     print("[2] 콘텐츠 수량 (index.html)")
     js = idx[idx.find("<script>\n{") + len("<script>"):]
@@ -159,11 +155,10 @@ def main() -> int:
     for path, rel in PAGES.items():
         html = read(rel)
         root = "./" if rel == "index.html" else "../"
-        need = [PRETENDARD_CSS, f'{root}assets/theme.css', f'{root}assets/theme-toggle.js',
-                f'{root}assets/switcher.js', 'id="subj-bar"']
+        need = [PRETENDARD_CSS, f'{root}assets/theme.css', f'{root}assets/switcher.js', 'id="subj-bar"']
         miss = [n for n in need if n not in html]
-        order_ok = html.find(f'{root}assets/switcher.js') < html.find(f'{root}assets/theme-toggle.js')
-        check(not miss and order_ok, f"{path}: 테마·폰트·스위처 연결" + (f" — 누락 {miss}" if miss else "") + ("" if order_ok else " — 순서 오류"))
+        check(not miss, f"{path}: 다크 테마·폰트·스위처 연결" + (f" — 누락 {miss}" if miss else ""))
+        check("theme-toggle" not in html and 'data-theme="light"' not in html, f"{path}: 라이트 모드/토글 없음 (다크 단일)")
         refs = set(re.findall(r'(?:href|src)="([^"#][^"]*)"', html))
         missing = []
         for ref in refs:
@@ -174,8 +169,11 @@ def main() -> int:
             if not (f.is_file() or (f / "index.html").is_file() or Path(str(f).rstrip("/") + ".html").is_file()):
                 missing.append(ref)
         check(not missing, f"{path}: 로컬 참조 {len(refs)}개 모두 존재" + (f" — 없음 {missing}" if missing else ""))
-    for t in ("assets/theme.css", "assets/theme-toggle.js"):
-        check((ROOT / t).is_file(), f"{t} 존재")
+    check((ROOT / "assets/theme.css").is_file() and not (ROOT / "assets/theme-toggle.js").exists(), "assets/theme.css 존재 · theme-toggle.js 제거")
+    ov = read("overview/index.html")
+    hubs = re.findall(r'href="\.\./#hub-(p[1-7])"', ov)
+    check(hubs == [f"p{i}" for i in range(1, 8)], f"overview: 단원 7개 → 단원 메뉴(#hub-p1~p7) 링크")
+    check(all(k not in ov for k in ("kpi-grid", "parts-list", "store-key", "localStorage: srv")), "overview: 단원별 진도 카운터·KPI·저장소 키 표기 제거")
 
     print()
     if fails:
