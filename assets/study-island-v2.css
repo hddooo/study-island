@@ -1,0 +1,1801 @@
+/* ==========================================================================
+ * Study Island v2 — 단일 통합 다크 CSS (Midnight Slate · Single-Axis 840px)
+ * --------------------------------------------------------------------------
+ * 기존 switcher.css + theme.css + readability.css 3개 파일을 이 파일 1개로 통합.
+ * - 라이트 모드 제거 → 야간 장시간 학습용 다크 단일 완성도에 집중
+ * - 전 페이지/전 모드 max-width: 840px 단일 정렬 축 통일 (2단·5종 핑퐁 폐기)
+ * - <mark> 빨강(#ff6b6b) 폐기 → 저채도 웜 앰버 강조 / .ex-a 스카이블루 밑선 분리
+ * - 대상: index.html (학습·목차·허브·퀴즈·실전), overview/, netsec/, db/
+ * ========================================================================== */
+
+/* --------------------------------------------------------------------------
+ * 1. 디자인 토큰 (Dark Only · WCAG AA~AAA 실측 검증)
+ * -------------------------------------------------------------------------- */
+:root {
+  color-scheme: dark;
+
+  /* 레이아웃 치수 — 단일 읽기 축 */
+  --page-w: 840px;
+  --sb-h: 42px;
+  --hd-h: 48px;
+  --r-xs: 5px;
+  --r-sm: 8px;
+  --r-md: 12px;
+  --r-lg: 14px;
+  --r-pill: 999px;
+
+  /* 타이포그래피 */
+  --font-sans: 'Pretendard Variable', 'Pretendard', -apple-system, BlinkMacSystemFont,
+    'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', 'Nanum Gothic Coding', 'D2Coding', ui-monospace,
+    SFMono-Regular, Menlo, Consolas, monospace;
+  --fs: 15.5px;
+
+  /* 3단계 다크 서피스 (순흑 배제 → 할레이션 억제) */
+  --bg: #0f1117;
+  --surface: #161922;
+  --surface-2: #1e222e;
+  --surface-3: #232836;
+  --bar-bg: rgba(15, 17, 23, 0.88);
+  --header-bg: rgba(22, 25, 34, 0.90);
+
+  /* 보더 & 그림자 */
+  --line: #252a36;
+  --line-hi: #343b4c;
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.26);
+  --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.42);
+
+  /* 텍스트 3단계 */
+  --ink-strong: #edf1f7;   /* 15.49:1 on surface */
+  --ink: #b9c2d0;          /*  9.77:1 on surface */
+  --ink-muted: #828d9f;    /*  5.23:1 on surface */
+  --ink-faint: #626c7e;
+
+  /* 브랜드 강조 — Warm Amber */
+  --accent: #e5bd5e;
+  --accent-strong: #f6df9e;
+  --accent-bg: rgba(229, 189, 94, 0.12);
+  --accent-bg-hi: rgba(229, 189, 94, 0.20);
+  --accent-bd: rgba(229, 189, 94, 0.40);
+
+  /* 1단 정의 (.fz.def) & 툴팁 앵커 (.ex-a) — Sky-Blue 채널 */
+  --sky: #38bdf8;
+  --def-bg: #131b27;
+  --def-bd: #24364d;
+  --def-hd: #7ac2f8;
+  --def-ink: #dce6f2;
+  --ex-line: rgba(56, 189, 248, 0.38);
+  --ex-hover-bg: rgba(56, 189, 248, 0.10);
+
+  /* 3단 시험 Tip (.fz.tip) — Warm Amber Callout */
+  --tip-bg: #1c1912;
+  --tip-bd: #39311e;
+  --tip-stripe: #d4a742;
+  --tip-hd: #ebc463;
+  --tip-ink: #dfd5ba;
+  --tip-src-bg: rgba(229, 189, 94, 0.11);
+  --tip-src-ink: #b39f72;
+
+  /* <mark> 강조 & 암기모드 빈칸 — 빨강 폐기, 차분한 웜 앰버 */
+  --mark-ink: #f0ca72;     /* 10.28:1 on mark-bg */
+  --mark-bg: rgba(234, 179, 8, 0.11);
+  --mark-dim-ink: #c9ae6e; /*  8.16:1 on surface */
+  --mark-dim-bg: rgba(234, 179, 8, 0.06);
+  --cloze-bg: #221f17;
+  --cloze-hover: #2d281c;
+  --cloze-bd: rgba(234, 179, 8, 0.42);
+
+  /* 시맨틱 피드백 — 정답(에메랄드) / 오답(소프트 코랄) */
+  --ok-bg: #12241a;
+  --ok-bd: #2e6b46;
+  --ok-ink: #86dfa1;
+  --ng-bg: #281518;
+  --ng-bd: #78353b;
+  --ng-ink: #f59e9e;
+
+  /* 코드 & SVG 도식 */
+  --code-bg: #1f2431;
+  --code-ink: #d8e1f0;
+  --dg-box: #1a1e28;
+  --dg-box-bd: #485266;
+  --dg-box-hi: #272113;
+  --dg-box-hi-bd: #cda343;
+  --dg-text: #d4dbe6;
+  --dg-text-sub: #8f9bb0;
+  --dg-accent: #ebc463;
+  --dg-line: #737e92;
+
+  /* 하위 페이지 인라인 스타일 호환 별칭 (overview / netsec / db) */
+  --si-bg: var(--bg);
+  --si-surface: var(--surface);
+  --si-surface-2: var(--surface-2);
+  --si-surface-3: var(--surface-3);
+  --si-line: var(--line);
+  --si-line-strong: var(--line-hi);
+  --si-ink-strong: var(--ink-strong);
+  --si-ink: var(--ink);
+  --si-ink-muted: var(--ink-muted);
+  --si-ink-faint: var(--ink-faint);
+  --si-accent: var(--accent);
+  --si-accent-strong: var(--accent-strong);
+  --si-accent-bg: var(--accent-bg);
+  --si-accent-bg-hi: var(--accent-bg-hi);
+  --si-accent-bd: var(--accent-bd);
+  --hi: var(--ink-strong);
+  --dim: var(--ink-muted);
+  --gold: var(--accent-strong);
+  --gold-bd: var(--accent-bd);
+  --gold-bg: var(--accent-bg);
+}
+
+/* --------------------------------------------------------------------------
+ * 2. 전역 베이스 & 타이포그래피
+ * -------------------------------------------------------------------------- */
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+html {
+  margin: 0;
+  background: var(--bg);
+  scroll-padding-top: calc(var(--sb-h) + var(--hd-h) + 16px);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: var(--fs);
+  line-height: 1.75;
+  letter-spacing: -0.012em;
+  font-variant-numeric: tabular-nums;
+  word-break: keep-all;
+  overflow-wrap: break-word;
+  padding-top: calc(var(--sb-h) + var(--hd-h));
+}
+
+/* overview / netsec / db 처럼 별도 <header>가 없는 페이지 보정 */
+body:not(:has(> header)) {
+  padding-top: var(--sb-h) !important;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+code, pre, .store-key {
+  font-family: var(--font-mono);
+}
+
+code {
+  font-size: 0.87em;
+  padding: 1px 6px;
+  border-radius: var(--r-xs);
+  background: var(--code-bg);
+  color: var(--code-ink);
+  border: 1px solid var(--line);
+}
+
+::selection {
+  background: var(--accent-bg-hi);
+  color: var(--ink-strong);
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+main {
+  padding: 28px clamp(16px, 3.2vw, 32px) calc(88px + env(safe-area-inset-bottom));
+}
+
+/* 문단·제목 자연스러운 줄바꿈 */
+h3, h4, .fz-hd { text-wrap: balance; }
+.def, .li, .li2, .fz-txt, td, th, .tip-list li, .qstem, .qexp { text-wrap: pretty; }
+
+/* 강제 줄바꿈(br.sb)의 문장 토막 간격 제거 */
+br.sb {
+  content: normal;
+  display: inline;
+  margin: 0;
+}
+
+/* --------------------------------------------------------------------------
+ * 3. 상단 3과목 스위처 바 (#subj-bar)
+ * -------------------------------------------------------------------------- */
+#subj-bar {
+  position: fixed;
+  inset: 0 0 auto 0;
+  height: var(--sb-h);
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 16px;
+  background: var(--bar-bg);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--line);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 1;
+  color: var(--ink-muted);
+}
+
+#subj-bar .sb-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  color: var(--ink-strong);
+  font-weight: 700;
+  font-size: 13.5px;
+  letter-spacing: -0.02em;
+  padding-right: 4px;
+}
+
+#subj-bar .sb-brand img {
+  display: block;
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+}
+
+#subj-bar .sb-list {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex: 1;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+#subj-bar .sb-list::-webkit-scrollbar { display: none; }
+
+#subj-bar .sb-item {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 12px;
+  border-radius: var(--r-pill);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ink-muted);
+  font-weight: 500;
+  font-size: 13px;
+  white-space: nowrap;
+  transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+#subj-bar a.sb-item:hover {
+  background: var(--surface-2);
+  color: var(--ink-strong);
+  border-color: var(--line);
+}
+
+#subj-bar .sb-item.on {
+  background: var(--accent-bg);
+  color: var(--accent-strong);
+  border-color: var(--accent-bd);
+  font-weight: 700;
+}
+
+#subj-bar .sb-item.off {
+  color: var(--ink-faint);
+  border: 1px dashed var(--line);
+  opacity: 0.8;
+}
+
+#subj-bar .sb-soon {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--ink-faint);
+  background: var(--surface-2);
+  border: none;
+  border-radius: var(--r-pill);
+  padding: 2px 6px;
+}
+
+#subj-bar .sb-short { display: none; }
+
+/* --------------------------------------------------------------------------
+ * 4. 학습 앱 헤더 (header) — 터미널 프롬프트 & 2단 토글 제거
+ * -------------------------------------------------------------------------- */
+header {
+  position: fixed;
+  inset: var(--sb-h) 0 auto 0;
+  height: var(--hd-h);
+  z-index: 15;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 16px;
+  background: var(--header-bg);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--line);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 1;
+  color: var(--ink-muted);
+}
+
+/* 개발자 터미널 프롬프트 숨김 & 2단 토글 폐기 */
+header .pr .p1,
+header #mode {
+  display: none !important;
+}
+
+header .pr {
+  flex: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink-strong);
+  letter-spacing: -0.02em;
+}
+
+header .pr b {
+  color: var(--ink-strong);
+  font-weight: 700;
+}
+
+header button {
+  height: 32px;
+  padding: 0 11px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+header button:hover {
+  background: var(--surface-2);
+  border-color: var(--line-hi);
+  color: var(--ink-strong);
+}
+
+header button.act {
+  background: var(--accent-bg);
+  color: var(--accent-strong);
+  border-color: var(--accent-bd);
+}
+
+header #pv,
+header #nx,
+header #fm,
+header #fp {
+  min-width: 32px;
+  padding: 0 8px;
+}
+
+/* --------------------------------------------------------------------------
+ * 5. 단일 정렬 축 공통 컨테이너 (전 화면 max-width: 840px 통일)
+ * -------------------------------------------------------------------------- */
+#resume,
+#tools,
+#toc,
+#mtabs,
+#hub,
+#qe,
+.chh,
+.quiz-hint,
+.sec,
+.nav2,
+.ov {
+  max-width: var(--page-w);
+  margin-left: auto;
+  margin-right: auto;
+}
+
+/* --------------------------------------------------------------------------
+ * 6. 목차 (#toc), 필터 (#tools), 이어하기 (#resume)
+ * -------------------------------------------------------------------------- */
+#resume {
+  margin-bottom: 14px;
+  font-size: 13.5px;
+  color: var(--ink-muted);
+}
+
+#resume:not(:empty) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-radius: var(--r-md);
+  background: var(--accent-bg);
+  border: 1px solid var(--accent-bd);
+  color: var(--accent-strong);
+}
+
+#resume a {
+  color: var(--accent-strong);
+  font-weight: 700;
+  border-bottom: 1px solid var(--accent-bd);
+}
+
+#tools {
+  margin-bottom: 18px;
+  padding: 12px 14px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  font-size: 13px;
+  color: var(--ink-muted);
+}
+
+#tools #prog {
+  font-weight: 600;
+  color: var(--ink);
+  margin-right: 4px;
+}
+
+#tools button {
+  height: 32px;
+  padding: 0 12px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+#tools button:hover {
+  border-color: var(--line-hi);
+  color: var(--ink-strong);
+}
+
+#tools button.act {
+  background: var(--accent-bg);
+  color: var(--accent-strong);
+  border-color: var(--accent-bd);
+}
+
+#tools input {
+  height: 34px;
+  margin-left: auto;
+  width: 240px;
+  padding: 0 12px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--ink-strong);
+  font-family: var(--font-sans);
+  font-size: 13.5px;
+}
+
+#tools input::placeholder { color: var(--ink-faint); }
+#tools input:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-bg);
+}
+
+#toc {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+#toc .ch {
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  padding: 16px 18px;
+  background: var(--surface);
+  transition: border-color 0.15s ease;
+}
+
+#toc .ch:hover { border-color: var(--line-hi); }
+
+.ch-head { display: flex; align-items: center; gap: 8px; }
+.ch-head .ct {
+  flex: 1;
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  color: var(--ink-strong);
+  font-size: 1.03em;
+  font-weight: 700;
+  padding: 4px 8px;
+  margin: -4px -8px;
+  border-radius: var(--r-sm);
+}
+.ch-head .ct:hover { background: var(--surface-2); }
+.cn { color: var(--accent); font-size: 0.84em; font-weight: 700; }
+
+.ch-tgl {
+  height: 28px;
+  padding: 0 10px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  color: var(--ink-muted);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.ch-tgl:hover { border-color: var(--line-hi); color: var(--ink-strong); }
+.ch-tgl .cc { color: var(--ink-faint); margin-left: 3px; }
+.ch.open .ch-tgl {
+  background: var(--accent-bg);
+  color: var(--accent-strong);
+  border-color: var(--accent-bd);
+}
+
+.ch-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  margin-top: 12px;
+  padding-left: 0;
+}
+
+.pill {
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  color: var(--ink);
+}
+.pill:hover {
+  border-color: var(--accent-bd);
+  background: var(--accent-bg);
+  color: var(--accent-strong);
+}
+
+.ch-stat { margin-left: auto; font-size: 12px; color: var(--ink-muted); }
+
+.ch-sub {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+
+#toc li a {
+  display: block;
+  padding: 6px 8px;
+  margin: 0 -4px;
+  border-radius: var(--r-sm);
+  color: var(--ink);
+  font-size: 0.93em;
+}
+#toc a:hover, #toc a:focus-visible { background: var(--surface-2); color: var(--ink-strong); }
+.tr { color: var(--ink-faint); font-family: var(--font-mono); font-size: 0.85em; margin-right: 4px; }
+.st-done { color: var(--ok-ink); font-weight: 700; }
+.st-hard { color: var(--accent); font-weight: 700; }
+
+/* --------------------------------------------------------------------------
+ * 7. 상단 3모드 탭바 (#mtabs) & 단원 허브 (#hub)
+ * -------------------------------------------------------------------------- */
+#mtabs {
+  margin-bottom: 18px;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.mt-ch {
+  color: var(--ink-strong);
+  font-size: 0.96em;
+  font-weight: 700;
+  margin-right: 6px;
+}
+
+.mt-btn {
+  padding: 6px 14px;
+  border-radius: var(--r-pill);
+  border: 1px solid transparent;
+  background: var(--surface-2);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+.mt-btn:hover { border-color: var(--line-hi); color: var(--ink-strong); }
+.mt-btn.on {
+  background: var(--accent-bg);
+  color: var(--accent-strong);
+  border-color: var(--accent-bd);
+  font-weight: 700;
+}
+
+.mt-hub {
+  margin-left: auto;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink-muted);
+  border: 1px solid var(--line);
+  padding: 5px 11px;
+  border-radius: var(--r-pill);
+  background: transparent;
+}
+.mt-hub:hover { color: var(--ink-strong); border-color: var(--line-hi); background: var(--surface-2); }
+
+.hub-title {
+  font-size: clamp(20px, 3vw, 25px);
+  color: var(--ink-strong);
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  margin: 0 0 6px;
+}
+.hub-sub { color: var(--ink-muted); font-size: 14px; margin: 0 0 20px; }
+
+.hub-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 20px;
+}
+
+.hub-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 18px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  transition: border-color 0.15s ease, transform 0.15s ease;
+}
+.hub-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--accent-bd);
+  background: var(--surface);
+}
+.hub-card .hc-num {
+  display: inline-flex;
+  align-self: flex-start;
+  padding: 2px 9px;
+  border-radius: var(--r-pill);
+  background: var(--accent-bg);
+  color: var(--accent-strong);
+  font-size: 11.5px;
+  font-weight: 700;
+}
+.hub-card .hc-name { font-size: 1.08em; color: var(--ink-strong); font-weight: 700; }
+.hub-card .hc-desc { font-size: 13.5px; color: var(--ink-muted); line-height: 1.6; }
+.hub-card .hc-meta {
+  margin-top: auto;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.hub-subs {
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  padding: 14px 16px;
+  background: var(--surface);
+}
+.hub-subs summary { color: var(--ink-strong); font-weight: 700; font-size: 14px; cursor: pointer; }
+.hub-subs ul { list-style: none; margin: 10px 0 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 16px; }
+.hub-subs li a { display: block; padding: 6px 8px; border-radius: var(--r-sm); color: var(--ink); }
+.hub-subs li a:hover { background: var(--surface-2); color: var(--ink-strong); }
+
+/* --------------------------------------------------------------------------
+ * 8. 본문 학습 영역 — 단일 컬럼 강제 평탄화 (5종 혼합 그리드 완전 폐기)
+ * -------------------------------------------------------------------------- */
+.chh {
+  margin-bottom: 10px;
+  color: var(--ink-muted);
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.sec + .sec.on {
+  margin-top: 38px;
+}
+
+/* 소단원 헤더 바 */
+.sec-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+  margin: 0 0 16px;
+  padding: 14px 18px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--accent);
+  border-radius: var(--r-md);
+}
+
+.sec-bar h3,
+h3 {
+  font-size: 1.18em;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.35;
+  color: var(--ink-strong);
+}
+
+.sec-bar h3 {
+  background: none;
+  border: none;
+  padding: 0;
+  margin: 0;
+  flex: 1 1 200px;
+}
+
+.sec-bar button {
+  height: 30px;
+  padding: 0 12px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  color: var(--ink-muted);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.sec-bar button:hover { border-color: var(--line-hi); color: var(--ink-strong); }
+.sec-bar button.done-on { background: var(--ok-bg); color: var(--ok-ink); border-color: var(--ok-bd); }
+.sec-bar button.hard-on { background: var(--accent-bg); color: var(--accent-strong); border-color: var(--accent-bd); }
+
+/* ===== 3단 융합 구조 (.fused) ===== */
+.fused {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.fused > .fz {
+  border-radius: var(--r-lg);
+  min-width: 0;
+  max-width: 100%;
+}
+
+.fused > .fz > .fz-hd {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0 0 10px;
+  font-size: 12.5px;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  line-height: 1.3;
+}
+
+.fused > .fz > .fz-hd::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 99px;
+  background: currentColor;
+  flex: none;
+}
+
+/* 1. 정의 (.fz.def) — Sky-Blue 큰 그림 앵커 */
+.fused > .fz.def {
+  margin: 0;
+  padding: 18px 22px;
+  background: var(--def-bg);
+  border: 1px solid var(--def-bd);
+  border-left: 4px solid var(--sky);
+  color: var(--def-ink);
+}
+.fused > .fz.def > .fz-hd { color: var(--def-hd); }
+.fused > .fz.def > .fz-txt {
+  margin: 0;
+  font-size: 1.03em;
+  font-weight: 500;
+  line-height: 1.75;
+  color: var(--def-ink);
+}
+
+/* 2. 내용 (.fz.body) — 단일 컬럼 암기 캔버스 */
+.fused > .fz.body {
+  padding: 22px 26px 26px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+.fused > .fz.body > .fz-hd {
+  display: flex;
+  width: 100%;
+  margin: 0 0 18px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+  color: var(--ink-muted);
+}
+.fused > .fz.body > .fz-hd::before { background: var(--ink-muted); }
+
+/* 3. (Tip) 시험에는 이렇게 나와요 (.fz.tip) — Warm Amber 경보 */
+.fused > .fz.tip {
+  margin: 0;
+  padding: 18px 22px;
+  background: var(--tip-bg);
+  border: 1px solid var(--tip-bd);
+  border-left: 4px solid var(--tip-stripe);
+  color: var(--tip-ink);
+}
+.fused > .fz.tip > .fz-hd { color: var(--tip-hd); }
+.fused > .fz.tip .tip-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 0.95em;
+  line-height: 1.7;
+}
+.fused > .fz.tip .tip-list li {
+  position: relative;
+  padding-left: 18px;
+}
+.fused > .fz.tip .tip-list li::before {
+  content: '◆';
+  position: absolute;
+  left: 0;
+  top: 0.44em;
+  font-size: 0.58em;
+  color: var(--tip-stripe);
+}
+.fused > .fz.tip .tip-src {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 7px;
+  border-radius: var(--r-pill);
+  background: var(--tip-src-bg);
+  color: var(--tip-src-ink);
+  font-size: 0.8em;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* ★ 5종 혼합 그리드(unitize) & 2단 칼럼 전면 단일화 ★ */
+.cols,
+.one .cols,
+.fused .cols.u-grid,
+.one .fused .cols.u-grid,
+.u-fig,
+.u-fig.u-only,
+.u-defs > .u-cells,
+.u-stack,
+.u-solo,
+.u-half {
+  display: block !important;
+  column-count: 1 !important;
+  columns: auto !important;
+  column-rule: none !important;
+  max-width: none !important;
+}
+
+.u-fig > .u-media {
+  position: static !important;
+  top: auto !important;
+}
+
+.u-fig > .u-head {
+  margin-bottom: 0 !important;
+}
+
+/* 개념 블록(.u) 간 균일한 수직 리듬 */
+.u + .u {
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+}
+
+.u > :first-child,
+.u-text > :first-child,
+.u-cells > :first-child,
+.u-media > :first-child,
+.cols > .g:first-child {
+  margin-top: 0;
+}
+
+/* v5 호환(비융합 .sec > .cols 및 .ez) */
+.sec > .cols {
+  padding: 22px 26px 26px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+}
+.ez {
+  margin: 0 0 16px;
+  padding: 18px 22px;
+  background: var(--def-bg);
+  border: 1px solid var(--def-bd);
+  border-left: 4px solid var(--sky);
+  border-radius: var(--r-lg);
+  color: var(--def-ink);
+  line-height: 1.72;
+}
+.ez-hd { font-size: 13px; font-weight: 800; color: var(--def-hd); margin-bottom: 8px; }
+.ez-what { margin: 0 0 10px; color: var(--def-ink); }
+.ez-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; font-size: 0.94em; }
+.ez-list li { position: relative; padding-left: 16px; color: var(--def-ink); }
+.ez-list li::before { content: '▸'; position: absolute; left: 0; color: var(--sky); }
+.ez-list b { color: var(--ink-strong); }
+
+/* --------------------------------------------------------------------------
+ * 9. 본문 타이포 · 문단 간격 · 표 · SVG 도식 (왼쪽 단일 축 엄수)
+ * -------------------------------------------------------------------------- */
+.g {
+  margin: 16px 0 0;
+  break-inside: avoid;
+}
+.g:first-child { margin-top: 0; }
+
+h4 {
+  color: var(--ink-strong);
+  font-size: 0.98em;
+  font-weight: 800;
+  letter-spacing: -0.015em;
+  line-height: 1.4;
+  margin: 24px 0 10px;
+  padding: 0 0 7px;
+  border-bottom: 1px solid var(--line);
+}
+.g:first-child > h4:first-child,
+.u-head > h4:first-child {
+  margin-top: 0;
+}
+
+/* 정의 줄 — 내어쓰기(-1.1em) 폐기 → 왼쪽 정렬 축 일관 유지 */
+.def,
+.cols .def {
+  margin: 8px 0;
+  padding-left: 0;
+  text-indent: 0;
+  color: var(--ink);
+}
+
+.dt, .dk, .sub {
+  color: var(--ink-strong);
+  font-weight: 700;
+}
+
+.sep, .eq {
+  color: var(--ink-faint);
+  margin: 0 3px;
+}
+
+.num { color: var(--ink-strong); font-weight: 700; }
+.n { color: var(--ink-muted); }
+
+.li {
+  position: relative;
+  padding-left: 16px;
+  margin: 7px 0;
+  color: var(--ink);
+}
+.li::before {
+  content: '•';
+  position: absolute;
+  left: 3px;
+  color: var(--ink-faint);
+}
+
+.li2 {
+  position: relative;
+  padding-left: 30px;
+  margin: 5px 0;
+  color: var(--ink-muted);
+}
+.li2::before {
+  content: '–';
+  position: absolute;
+  left: 16px;
+  color: var(--ink-faint);
+}
+
+.li b, .def b { color: var(--ink-strong); font-weight: 700; }
+
+/* 본문 내 소형 주의 .tip */
+.cols .tip {
+  border-left: 3px solid var(--tip-stripe);
+  background: var(--tip-bg);
+  border-radius: 0 var(--r-sm) var(--r-sm) 0;
+  padding: 9px 14px;
+  margin: 12px 0;
+  color: var(--tip-ink);
+  font-size: 0.94em;
+}
+
+/* 참고/심화 .dim */
+.dim {
+  color: var(--ink-muted);
+  font-size: 0.9em;
+  line-height: 1.68;
+  margin: 10px 0;
+  padding: 2px 0 2px 12px;
+  border-left: 2px solid var(--line-hi);
+}
+.hide-dim .dim { display: none; }
+
+/* 표 — 항상 본문 폭 100%, 가로 구분 중심 모던 테이블 */
+table {
+  border-collapse: separate;
+  border-spacing: 0;
+  width: 100%;
+  margin: 12px 0 18px;
+  font-size: 0.91em;
+  line-height: 1.6;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  overflow: hidden;
+  background: var(--bg);
+}
+
+th, td {
+  border: none;
+  border-bottom: 1px solid var(--line);
+  border-right: 1px solid rgba(255, 255, 255, 0.04);
+  padding: 10px 13px;
+  color: var(--ink);
+  text-align: left;
+  vertical-align: top;
+}
+th:last-child, td:last-child { border-right: none; }
+tr:last-child td { border-bottom: none; }
+
+th {
+  color: var(--ink-strong);
+  background: var(--surface-2);
+  font-weight: 700;
+  font-size: 0.92em;
+}
+tr:hover td { background: rgba(255, 255, 255, 0.02); }
+
+/* SVG 도식 — 단일 축 프레임 + 중앙 정렬 SVG */
+.fig {
+  margin: 12px 0 18px;
+  padding: 16px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+}
+.u-fig > .u-media > .fig { margin: 12px 0 18px; }
+
+svg.dg {
+  width: 100%;
+  max-width: 560px;
+  height: auto;
+  display: block;
+  margin: 0 auto;
+  font-family: var(--font-sans);
+}
+.dg .bx { fill: var(--dg-box); stroke: var(--dg-box-bd); stroke-width: 1.2; }
+.dg .bx.h { fill: var(--dg-box-hi); stroke: var(--dg-box-hi-bd); stroke-width: 1.4; }
+.dg .t { fill: var(--dg-text); font-weight: 500; }
+.dg .t.th { fill: var(--dg-accent); font-weight: 700; }
+.dg .ts { fill: var(--dg-text-sub); }
+.dg .ts.th { fill: var(--dg-accent); font-weight: 600; }
+.dg .ln { stroke: var(--dg-line); }
+.dg .ln.h { stroke: var(--dg-accent); }
+.dg .dot { fill: var(--dg-accent); }
+#ar path { fill: var(--dg-line); }
+#arh path { fill: var(--dg-accent); }
+
+/* 하단 이전/다음 내비게이션 */
+.nav2 {
+  margin-top: 32px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.nav2 a {
+  display: inline-flex;
+  align-items: center;
+  padding: 9px 15px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.nav2 a:hover {
+  border-color: var(--accent-bd);
+  background: var(--accent-bg);
+  color: var(--accent-strong);
+}
+
+/* --------------------------------------------------------------------------
+ * 10. <mark> 강조 · 암기모드 빈칸 · .ex-a 툴팁 앵커 (채널 완전 분리)
+ * -------------------------------------------------------------------------- */
+
+/* 10-1. 일반 학습 모드 <mark>: 웜 앰버 소프트 하이라이트 (빨강 전면 폐기) */
+mark {
+  background: var(--mark-bg);
+  color: var(--mark-ink);
+  padding: 1px 4px;
+  border-radius: 4px;
+  font-weight: 600;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+body:not(.quiz) .dim mark {
+  background: var(--mark-dim-bg);
+  color: var(--mark-dim-ink);
+  opacity: 1;
+}
+
+td mark, th mark {
+  padding: 1px 4px;
+}
+
+/* 10-2. 암기모드 ON (.quiz mark): 단정한 클로즈 빈칸 칩 (가릴 땐 즉시, 열 땐 부드럽게) */
+.quiz mark {
+  background: var(--cloze-bg);
+  color: transparent;
+  border: 1px solid var(--cloze-bd);
+  border-radius: 5px;
+  padding: 0 6px;
+  cursor: pointer;
+  user-select: none;
+  transition: background-color 0.12s ease, border-color 0.12s ease;
+}
+
+.quiz mark:hover {
+  background: var(--cloze-hover);
+  border-color: var(--accent);
+}
+
+.quiz mark.ex-a:not(.rev) {
+  border-bottom-color: var(--cloze-bd);
+}
+
+.quiz mark.rev {
+  background: var(--mark-bg);
+  color: var(--mark-ink);
+  border-color: transparent;
+  transition: color 0.15s ease, background-color 0.15s ease;
+}
+
+.quiz .dim mark.rev {
+  background: var(--mark-dim-bg);
+  color: var(--mark-dim-ink);
+}
+
+/* 암기모드 안내 배너 */
+.quiz-hint {
+  margin-bottom: 16px;
+  padding: 10px 14px;
+  border-radius: var(--r-md);
+  background: var(--accent-bg);
+  border: 1px solid var(--accent-bd);
+  color: var(--accent-strong);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.quiz-hint #rev-all {
+  display: inline-block;
+  margin: 0 4px;
+  padding: 2px 9px;
+  border-radius: var(--r-pill);
+  background: var(--surface);
+  color: var(--accent-strong);
+  border: 1px solid var(--accent-bd) !important;
+  font-weight: 700;
+  font-size: 12px;
+}
+.quiz-hint #rev-all:hover { background: var(--accent-bg-hi); }
+
+/* 10-3. 쉬운 풀이 클릭 툴팁 (assets/ex-tooltip.js 연동) — 스카이블루 채널 */
+body .fused .ex { display: none; }
+
+.ex-a {
+  cursor: help;
+  text-decoration: none;
+  border-bottom: 1px solid var(--ex-line);
+  padding-bottom: 1px;
+  border-radius: 2px;
+  transition: border-color 0.14s ease, background-color 0.14s ease;
+}
+
+.ex-a:hover,
+.ex-a:focus-visible,
+.ex-a[aria-expanded="true"] {
+  border-bottom-color: var(--sky);
+  background: var(--ex-hover-bg);
+}
+
+/* <mark> 자체가 .ex-a 인 경우에도 앰버 글자 + 스카이블루 밑선 깔끔히 공존 */
+mark.ex-a {
+  border-bottom-left-radius: 2px;
+  border-bottom-right-radius: 2px;
+}
+mark.ex-a:hover,
+mark.ex-a[aria-expanded="true"] {
+  background: var(--mark-bg);
+  border-bottom-color: var(--sky);
+}
+
+/* '풀이:숨김' 토글 */
+.hide-ez .ex-a {
+  cursor: inherit;
+  border-bottom-color: transparent;
+  background: transparent;
+}
+.hide-ez .fused.ez-def > .fz.def { display: none; }
+
+/* 툴팁 팝오버 (#ex-tip) */
+#ex-tip {
+  position: absolute;
+  z-index: 30;
+  max-width: min(340px, calc(100vw - 20px));
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--surface-3);
+  border: 1px solid var(--line-hi);
+  border-left: 3px solid var(--sky);
+  color: var(--ink-strong);
+  font-family: var(--font-sans);
+  font-size: 13.5px;
+  line-height: 1.6;
+  letter-spacing: -0.01em;
+  box-shadow: var(--shadow-md);
+  word-break: keep-all;
+}
+#ex-tip[hidden] { display: none; }
+
+/* --------------------------------------------------------------------------
+ * 11. 퀴즈 / 실전 풀이 (#qe, .qcard, .qch, .qexp)
+ * -------------------------------------------------------------------------- */
+.qe-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  padding: 12px 14px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  margin-bottom: 18px;
+  font-size: 13px;
+}
+
+.qe-bar button {
+  height: 32px;
+  padding: 0 12px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.qe-bar button:hover { border-color: var(--line-hi); color: var(--ink-strong); }
+.qe-bar button.act { background: var(--accent-bg); color: var(--accent-strong); border-color: var(--accent-bd); }
+
+.qe-score {
+  margin-left: auto;
+  color: var(--accent-strong);
+  background: var(--accent-bg);
+  border: 1px solid var(--accent-bd);
+  padding: 4px 11px;
+  border-radius: var(--r-pill);
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.qcard {
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  padding: 22px 24px;
+  margin-bottom: 16px;
+  background: var(--surface);
+}
+.qcard.ok { border-color: var(--ok-bd); }
+.qcard.ng { border-color: var(--ng-bd); }
+
+.qmeta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  margin-bottom: 12px;
+  font-size: 12px;
+}
+
+.qnum {
+  color: var(--accent-strong);
+  background: var(--accent-bg);
+  padding: 2px 9px;
+  border-radius: var(--r-pill);
+  font-weight: 700;
+}
+
+.qtag {
+  background: var(--surface-2);
+  color: var(--ink-muted);
+  border: 1px solid var(--line);
+  padding: 2px 8px;
+  border-radius: var(--r-pill);
+  font-weight: 600;
+}
+.qtag.diff { background: var(--ok-bg); color: var(--ok-ink); border-color: var(--ok-bd); }
+.qtag.wrong-prev { background: var(--ng-bg); color: var(--ng-ink); border-color: var(--ng-bd); }
+
+.qstem {
+  color: var(--ink-strong);
+  font-size: 1.03em;
+  font-weight: 600;
+  line-height: 1.72;
+  white-space: pre-line;
+  margin-bottom: 16px;
+}
+
+.qimg {
+  margin: 12px 0;
+  background: #ffffff;
+  padding: 10px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--line);
+  display: inline-block;
+  max-width: 100%;
+}
+.qimg img { max-width: 100%; height: auto; display: block; }
+
+.qchoices {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.qch {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  text-align: left;
+  width: 100%;
+  min-height: 48px;
+  padding: 11px 14px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 0.96em;
+  line-height: 1.58;
+  cursor: pointer;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+.qch:hover:not(:disabled) {
+  border-color: var(--accent-bd);
+  background: var(--surface-2);
+  color: var(--ink-strong);
+}
+.qch:disabled { cursor: default; }
+
+.qch .cno {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 99px;
+  background: var(--surface-2);
+  color: var(--ink-muted);
+  font-size: 0.9em;
+  font-weight: 700;
+  flex: none;
+}
+
+.qch.pick-ok,
+.qch.ans-show {
+  background: var(--ok-bg);
+  border-color: var(--ok-bd);
+  color: var(--ok-ink);
+  font-weight: 600;
+}
+.qch.pick-ok .cno,
+.qch.ans-show .cno {
+  background: var(--ok-bd);
+  color: #ffffff;
+}
+
+.qch.pick-ng {
+  background: var(--ng-bg);
+  border-color: var(--ng-bd);
+  color: var(--ng-ink);
+  font-weight: 600;
+}
+.qch.pick-ng .cno {
+  background: var(--ng-bd);
+  color: #ffffff;
+}
+
+.qexp {
+  margin-top: 14px;
+  padding: 14px 16px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--tip-bd);
+  border-left: 4px solid var(--tip-stripe);
+  background: var(--tip-bg);
+  color: var(--tip-ink);
+  font-size: 0.93em;
+  line-height: 1.68;
+  display: none;
+}
+.qexp.on { display: block; }
+.qexp b { color: var(--ink-strong); }
+.qexp span[style] { color: var(--ink-muted) !important; }
+
+.qexp-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 8px;
+  padding: 4px 11px;
+  border-radius: var(--r-pill);
+  background: var(--def-bg);
+  border: 1px solid var(--def-bd);
+  color: var(--def-hd);
+  font-size: 0.9em;
+  font-weight: 700;
+}
+.qexp-link:hover { border-color: var(--sky); color: var(--ink-strong); }
+
+.qe-empty {
+  padding: 44px 20px;
+  text-align: center;
+  border-radius: var(--r-lg);
+  border: 1px dashed var(--line-hi);
+  background: var(--surface);
+  color: var(--ink-muted);
+}
+
+/* --------------------------------------------------------------------------
+ * 12. 서브페이지 통일 — overview/index.html & netsec/ · db/ (동일 840px 축)
+ * -------------------------------------------------------------------------- */
+
+/* overview/index.html */
+.ov h1 {
+  margin: 4px 0 18px;
+  font-size: 22px;
+  font-weight: 800;
+  color: var(--ink-strong);
+  letter-spacing: -0.025em;
+}
+.ov-card {
+  padding: 20px 22px;
+  margin-bottom: 14px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+}
+.ov-title { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.ov-title h2 { margin: 0; font-size: 18px; font-weight: 700; color: var(--ink-strong); }
+.ov-pct { font-size: 15px; font-weight: 700; color: var(--accent-strong); }
+.ov-bar { height: 7px; border-radius: var(--r-pill); background: var(--surface-3); overflow: hidden; }
+.ov-bar > i { display: block; height: 100%; border-radius: inherit; background: var(--accent); transition: width 0.3s ease; }
+.ov-meta { margin: 8px 0 16px; font-size: 13px; color: var(--ink-muted); }
+.ov-resume {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 46px;
+  padding: 10px 14px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--accent-bd);
+  background: var(--accent-bg);
+  color: var(--accent-strong);
+  font-size: 15px;
+  font-weight: 700;
+}
+.ov-resume:hover { background: var(--accent-bg-hi); }
+
+.ov-card.ov-list { padding: 4px 22px; }
+.ov-parts { list-style: none; margin: 0; padding: 0; }
+.ov-parts a {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 10px 4px;
+  border-top: 1px solid var(--line);
+  color: var(--ink);
+}
+.ov-parts li:first-child a { border-top: 0; }
+.ov-parts a:hover { color: var(--ink-strong); }
+.ov-parts .no { flex: none; width: 54px; font-size: 13px; color: var(--ink-faint); font-weight: 600; }
+.ov-parts .nm { flex: 1; font-size: 15px; }
+.ov-parts .go { color: var(--ink-faint); }
+.ov-parts a:hover .go { color: var(--accent); }
+
+.ov-soon { padding: 0; }
+.ov-soon a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 52px;
+  padding: 12px 22px;
+  color: var(--ink-muted);
+  font-size: 15px;
+}
+.ov-soon a + a { border-top: 1px solid var(--line); }
+.ov-soon a:hover { color: var(--ink-strong); }
+.ov-soon small { font-size: 12px; color: var(--ink-faint); }
+
+/* netsec/ & db/ 준비 중 페이지 */
+body:has(.panel) main {
+  max-width: var(--page-w);
+  margin: 0 auto;
+}
+.panel {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-top: 3px solid var(--accent);
+  border-radius: var(--r-lg);
+  padding: 24px 26px;
+}
+.panel .tag {
+  display: inline-block;
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--accent-bd);
+  background: var(--accent-bg);
+  color: var(--accent-strong);
+  margin-bottom: 12px;
+}
+.panel h1 { margin: 0 0 8px; font-size: clamp(20px, 4vw, 24px); color: var(--ink-strong); line-height: 1.35; }
+.panel .lead { margin: 0 0 18px; font-size: 14.5px; color: var(--ink); line-height: 1.7; }
+.panel .plan {
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  padding: 16px 18px;
+  margin-bottom: 20px;
+}
+.panel .plan h2 { margin: 0 0 10px; font-size: 14px; font-weight: 700; color: var(--ink-strong); }
+.panel .plan ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 7px; font-size: 13.5px; color: var(--ink); }
+.panel .actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.panel .btn {
+  flex: 1 1 200px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 46px;
+  padding: 10px 16px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--line-hi);
+  background: var(--surface-2);
+  color: var(--ink-strong);
+  font-weight: 700;
+  font-size: 14px;
+}
+.panel .btn:hover { border-color: var(--accent-bd); color: var(--accent-strong); }
+.panel .btn.primary { background: var(--accent-bg); border-color: var(--accent-bd); color: var(--accent-strong); }
+.panel .btn.primary:hover { background: var(--accent-bg-hi); }
+
+/* --------------------------------------------------------------------------
+ * 13. 반응형 — 모바일 375px 최적화 (<= 640px)
+ * -------------------------------------------------------------------------- */
+@media (max-width: 640px) {
+  :root {
+    --sb-h: 40px;
+    --hd-h: 46px;
+  }
+
+  #subj-bar { gap: 8px; padding: 0 10px; }
+  #subj-bar .sb-brand-t,
+  #subj-bar .sb-full { display: none; }
+  #subj-bar .sb-short { display: inline; }
+  #subj-bar .sb-item { padding: 0 10px; font-size: 12.5px; }
+
+  header {
+    gap: 6px;
+    padding: 0 10px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  header::-webkit-scrollbar { display: none; }
+  header .pr { flex: 1 0 108px; min-width: 108px; font-size: 13px; }
+  header button { flex: none; height: 30px; padding: 0 9px; font-size: 12px; }
+
+  main {
+    padding: 16px 14px calc(72px + env(safe-area-inset-bottom));
+  }
+
+  #toc,
+  .hub-grid,
+  .hub-subs ul {
+    grid-template-columns: 1fr;
+  }
+
+  #tools { padding: 12px; }
+  #tools input { margin-left: 0; width: 100%; height: 40px; font-size: 16px; }
+
+  #mtabs { padding: 10px 12px; gap: 6px; }
+  .mt-ch { width: 100%; margin-bottom: 2px; }
+  .mt-btn { padding: 6px 11px; font-size: 12.5px; }
+
+  .sec-bar { padding: 12px 14px; }
+  .sec-bar h3 { flex-basis: 100%; font-size: 1.08em; }
+
+  .fused { gap: 12px; }
+  .fused > .fz.def,
+  .fused > .fz.tip,
+  .ez { padding: 14px 16px; }
+  .fused > .fz.body,
+  .sec > .cols { padding: 16px 15px 18px; }
+
+  .u + .u { margin-top: 20px; padding-top: 16px; }
+
+  table {
+    display: block;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    font-size: 0.87em;
+  }
+  th, td { padding: 8px 10px; }
+
+  .fig {
+    padding: 10px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    -webkit-overflow-scrolling: touch;
+  }
+  .fig svg.dg { min-width: 440px; }
+
+  .qcard { padding: 16px 15px; }
+  .qch { min-height: 48px; padding: 10px 12px; font-size: 0.94em; }
+  .qe-score { margin-left: 0; width: 100%; text-align: center; }
+
+  .nav2 { flex-direction: column; gap: 8px; }
+  .nav2 a { justify-content: center; min-height: 44px; }
+
+  .ov-card, .panel { padding: 16px; }
+  .ov-card.ov-list { padding: 2px 16px; }
+  .ov-soon a { padding: 12px 16px; }
+  .panel .actions { flex-direction: column; }
+  .panel .btn { flex: none; width: 100%; }
+}
+
+/* --------------------------------------------------------------------------
+ * 14. 인쇄 최적화 (@media print)
+ * -------------------------------------------------------------------------- */
+@media print {
+  #subj-bar, header, #mtabs, #tools, .nav2, .quiz-hint, .sec-bar button { display: none !important; }
+  body { padding-top: 0 !important; background: #fff !important; color: #111 !important; }
+  .fused > .fz, .sec > .cols, .qcard { border-color: #ccc !important; background: #fff !important; color: #111 !important; }
+}
+
+
+/* === v2_final_polish.css === */
+/* ==========================================================================
+ * Study Island v2 Final Polish CSS — study-island-v2.css 끝에 바로 덧붙이는 최소 보정
+ * --------------------------------------------------------------------------
+ * 비주얼 QA(1366px / 375px 실측)에서 발견된 4가지 CSS 보정 사항만 최소한으로 반영:
+ *   1) 서브페이지 3종(overview / netsec / db) 840px 정렬 축 일치 (776px → 840px)
+ *   2) 준비중 과목 페이지(#subj-bar .sb-item.on.off) 활성 탭 대비 복원
+ *   3) 공식 기출 PNG(.qimg) 야간 눈부심 완화(소프트 페이퍼) + 375px 가로 스와이프 판독성
+ *   4) 375px 학습 헤더 '암기:OFF' 우측 잘림 완화
+ * ========================================================================== */
+
+/* 1) overview / netsec / db: border-box 패딩(최대 32px×2)을 보정해 본문 카드 폭을 정확히 840px 축에 맞춤 */
+main.ov,
+body:has(.panel) main {
+  max-width: calc(var(--page-w) + clamp(32px, 6.4vw, 64px));
+}
+
+/* 2) 준비중 서브페이지(netsec/, db/)에서 현재 활성 탭(.on.off)이 흐려지는 명시도/순서 충돌 보정 */
+#subj-bar .sb-item.on.off {
+  color: var(--accent-strong);
+  border: 1px solid var(--accent-bd);
+  opacity: 1;
+}
+#subj-bar .sb-item.on.off .sb-soon {
+  color: var(--accent-strong);
+  background: rgba(229, 189, 94, 0.18);
+}
+
+/* 3) 공식 기출 PNG(.qimg): 다크 카드 위 순백(#fff) 눈부심 완화 + 내부 스크롤 안전 프레임 */
+.qimg {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  margin: 14px 0 16px;
+  padding: 12px;
+  background: #e4e7ec;
+  border: 1px solid var(--line-hi);
+  border-radius: var(--r-md);
+  box-shadow: inset 0 0 0 1px rgba(15, 17, 23, 0.08);
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+}
+
+.qimg img {
+  display: block;
+  margin: 0 auto;
+  max-width: 100%;
+  height: auto;
+  border-radius: 4px;
+  filter: brightness(0.92) contrast(1.05);
+}
+
+/* 4) 모바일 375px: 넓은 기출 표(S-Box 933px 등) 판독성 확보 + 학습 헤더 버튼 잘림 완화 */
+@media (max-width: 640px) {
+  .qimg {
+    padding: 8px;
+  }
+
+  .qimg img {
+    width: auto;
+    max-width: 540px;
+    height: auto;
+    margin: 0;
+  }
+
+  header {
+    gap: 4px;
+    padding: 0 8px;
+  }
+
+  header .pr {
+    flex: 1 0 80px;
+    min-width: 80px;
+    font-size: 12.5px;
+  }
+
+  header button {
+    padding: 0 7px;
+    font-size: 11.5px;
+  }
+
+  header #pv,
+  header #nx,
+  header #fm,
+  header #fp {
+    min-width: 28px;
+    padding: 0 6px;
+  }
+}

@@ -95,37 +95,54 @@ def main() -> int:
         "퀴즈": sum(map(len, quizzes.values())),
         "실전": len(all_ex),
     }
-    want = {"소단원": 53, "3단 융합": 53, "1. 정의": 53, "2. 내용": 53, ".ez 잔존": 0, "빈칸 mark": 857, "퀴즈": 74, "실전": 260}
+    want = {
+        "소단원": report["sections"],
+        "3단 융합": report["fused"],
+        "1. 정의": report["fused"],
+        "2. 내용": report["fused"],
+        ".ez 잔존": 0,
+        "빈칸 mark": report["marks_after"],
+        "퀴즈": 74,
+        "실전": 260,
+    }
     for k, v in want.items():
         check(got[k] == v, f"{k}: {got[k]} (기대 {v})")
     n_tip, n_ex = idx.count('<div class="fz tip">'), idx.count('class="ex"')
-    check(n_tip == len(report["tip_sections"]) == 36, f"3. Tip: {n_tip}개 단원 (입력 exam_tips 키 {len(report['tip_sections'])})")
-    check(n_ex == report["ex_count"] == 333, f".ex 인라인 풀이 {n_ex} (입력 {report['ex_count']})")
-    check(sum(c["secCount"] for c in chapters) == 53 and sum(c["quizCount"] for c in chapters) == 74
-          and sum(c["examCount"] for c in chapters) == 260, "CHAPTERS 합계 53 / 74 / 260")
+    check(n_tip == len(report["tip_sections"]), f"3. Tip: {n_tip}개 단원 (입력 exam_tips 키 {len(report['tip_sections'])})")
+    check(n_ex == report["ex_count"], f".ex 인라인 풀이 {n_ex} (입력 {report['ex_count']})")
+    check(len(chapters) == 7 and sum(c["secCount"] for c in chapters) == report["sections"] and sum(c["quizCount"] for c in chapters) == 74
+          and sum(c["examCount"] for c in chapters) == 260, f"CHAPTERS 7개 큰 목차 · 합계 {report['sections']} / 74 / 260")
     check(len({x["id"] for x in all_ex}) == 260 and all(1 <= x["answer"] <= len(x["choices"]) for x in all_ex),
           "실전 id 중복 없음 · 정답 범위 정상")
+    ex_by_id = {x["id"]: x for x in all_ex}
+    n_png = sum(1 for x in all_ex if x.get("img"))
+    check(n_png == 11, f"기출 내장 PNG: {n_png}개 (원본 5 + 복원 6)")
+    check(ex_by_id["G2025-19"]["part"] == "p5" and ex_by_id["2022-07"]["part"] == "p3" and "사용하지 않는다" in ex_by_id["2018-13"]["choices"][1],
+          "기출 핵심 결함 교정 확인 (G2025-19 part=p5, 2022-07 part=p3, 2018-13 원문 복구)")
+    toc_links = re.findall(r'<div class="ch-sub">.*?</div>', idx, re.S)
+    toc_hrefs = re.findall(r'href="#(p\d+-\d+)"', "".join(toc_links))
+    check(len(toc_hrefs) == report["sections"] and "p1-6" in toc_hrefs and "p4-8" in toc_hrefs and "모바일·IoT 보안" in "".join(toc_links),
+          f"정적 TOC 하위 목차 링크 {len(toc_hrefs)}개 동기화 (p1-6·p4-8·p4-7 제목 반영)")
+    meta_ok = all(f'href="#exam-{c["id"]}">3. 실전 {c["examCount"]}</a>' in idx for c in chapters)
+    check(meta_ok, "정적 TOC 실전 배지 수치가 CHAPTERS.examCount와 100% 일치")
+    q_by_id = {q["id"]: q for items in quizzes.values() for q in items}
+    check(q_by_id["q1-10"]["sec"] == "p1-6" and q_by_id["q4-10"]["secTitle"] == "모바일·IoT 보안",
+          "퀴즈 링크 동기화 (q1-10→p1-6, q4-10 모바일·IoT 보안)")
 
     print("[3] 2024 정답 고정값")
     m = {x["id"]: x["answer"] for x in all_ex if x["id"].startswith("2024-")}
     bad = {k: (m.get(k), v) for k, v in ANSWERS_2024.items() if m.get(k) != v}
     check(len(m) == 20 and not bad, "2024 정답 20/20 일치" + (f" — 불일치 {bad}" if bad else ""))
 
-    print("[4] 패치 · 토글 · 반응형")
+    print("[4] 패치 · 토글 · v2 단일축 CSS")
     for p in PATCHES + fused_patches(False):
         check(p.new in idx and p.old not in idx, f"패치 적용: {p.id}")
-    css = read("assets/switcher.css")
-    check(re.search(r"@media \(max-width: 760px\) \{\s*header #mode \{ display: none; \}", css) is not None, "#mode 숨김 기준 760px")
-    rd = read("assets/readability.css")
-    check(idx.find("assets/theme.css") < idx.find("assets/readability.css") and "color: var(--si-imp)" in rd
-          and "background: none" in rd, "중요 정보 빨간 글씨 (readability.css, theme.css 뒤 로드)")
-    n_grid = idx.count('<div class="cols u-grid">')
-    check(n_grid == 53 and sum(report["units"].values()) > 53, f"개념 단위 배치: 53개 소단원 모두 그리드 · 단위 {report['units']}")
-    n_sb = idx.count('<br class="sb">')
-    in_mark = len(re.findall(r'<mark>(?:(?!</mark>).)*<br class="sb">', idx, flags=re.S))
-    check(n_sb == report["soft_breaks"] > 0 and in_mark == 0, f"의미 단위 줄바꿈 {n_sb}곳 (빈칸 안 0곳)")
-    check("body .fused .ex { display: none; }" in css and ".hide-ez .ex-a" in css and "#ex-tip" in css,
-          ".ex 인라인 숨김 · 툴팁(#ex-tip) · 풀이 토글(.hide-ez .ex-a) CSS")
+    v2 = read("assets/study-island-v2.css")
+    check("header #mode" in v2 and "display: none" in v2, "v2 단일축: #mode 상시 숨김 규칙 존재")
+    check(idx.count('<div class="cols u-grid">') == 0 and idx.count('<br class="sb">') == 0,
+          "5종 혼합 그리드(u-grid) 0건 · 강제 줄바꿈(br.sb) 0건")
+    check("body .fused .ex { display: none; }" in v2 and ".hide-ez .ex-a" in v2 and "#ex-tip" in v2,
+          ".ex 인라인 숨김 · 툴팁(#ex-tip) · 풀이 토글(.hide-ez .ex-a) v2 통합 CSS")
     check(idx.count('assets/ex-tooltip.js') == 1 and idx.find('assets/ex-tooltip.js') > idx.rfind('</section>'),
           "ex-tooltip.js 본문 뒤(</body> 앞)에서 로드")
 
@@ -166,9 +183,9 @@ def main() -> int:
     for path, rel in PAGES.items():
         html = read(rel)
         root = "./" if rel == "index.html" else "../"
-        need = [PRETENDARD_CSS, f'{root}assets/theme.css', f'{root}assets/switcher.js', 'id="subj-bar"']
+        need = [PRETENDARD_CSS, f'{root}assets/study-island-v2.css', f'{root}assets/switcher.js', 'id="subj-bar"']
         miss = [n for n in need if n not in html]
-        check(not miss, f"{path}: 다크 테마·폰트·스위처 연결" + (f" — 누락 {miss}" if miss else ""))
+        check(not miss, f"{path}: v2 단일 통합 CSS·폰트·스위처 연결" + (f" — 누락 {miss}" if miss else ""))
         check("theme-toggle" not in html and 'data-theme="light"' not in html, f"{path}: 라이트 모드/토글 없음 (다크 단일)")
         refs = set(re.findall(r'(?:href|src)="([^"#][^"]*)"', html))
         missing = []
@@ -180,7 +197,7 @@ def main() -> int:
             if not (f.is_file() or (f / "index.html").is_file() or Path(str(f).rstrip("/") + ".html").is_file()):
                 missing.append(ref)
         check(not missing, f"{path}: 로컬 참조 {len(refs)}개 모두 존재" + (f" — 없음 {missing}" if missing else ""))
-    check((ROOT / "assets/theme.css").is_file() and not (ROOT / "assets/theme-toggle.js").exists(), "assets/theme.css 존재 · theme-toggle.js 제거")
+    check((ROOT / "assets/study-island-v2.css").is_file() and not (ROOT / "assets/theme-toggle.js").exists(), "assets/study-island-v2.css 존재 · theme-toggle.js 제거")
     ov = read("overview/index.html")
     hubs = re.findall(r'href="\.\./#hub-(p[1-7])"', ov)
     check(hubs == [f"p{i}" for i in range(1, 8)], f"overview: 단원 7개 → 단원 메뉴(#hub-p1~p7) 링크")

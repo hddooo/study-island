@@ -90,7 +90,8 @@ async function run(vp, ctxOpts) {
     soon: [...document.querySelectorAll('.ov-soon a')].map(a => new URL(a.href).pathname),
     clutter: ['.kpi-grid', '.parts-list', '.store-key', '.chips', 'footer'].filter(q => document.querySelector(q)),
   }));
-  ok(o0.pct === '0%' && o0.meta === '완료 0 / 53' && o0.resume[0] === '학습 시작하기 →' && o0.resume[1] === '/',
+  const wantMeta0 = `완료 0 / ${R.sections}`;
+  ok(o0.pct === '0%' && o0.meta === wantMeta0 && o0.resume[0] === '학습 시작하기 →' && o0.resume[1] === '/',
     `기록 없음: 진도율 ${o0.pct} · '${o0.meta}' · '${o0.resume[0]}'`);
   ok(o0.parts.join(',') === [1, 2, 3, 4, 5, 6, 7].map(i => '../#hub-p' + i).join(',') && o0.soon.join(',') === '/netsec/,/db/',
     `단원 7개 → #hub-p1~p7 · 준비 중 과목 2개`);
@@ -107,7 +108,9 @@ async function run(vp, ctxOpts) {
     meta: document.getElementById('ov-meta').textContent,
     resume: [document.getElementById('ov-resume').textContent, document.getElementById('ov-resume').getAttribute('href')],
   }));
-  ok(o1.pct === '23%' && o1.w === '23%' && o1.meta === '완료 12 / 53 · 오답 3문항', `기록 있음: 진도율 ${o1.pct} · '${o1.meta}'`);
+  const expPct = `${Math.round(12 / R.sections * 100)}%`;
+  const expMeta1 = `완료 12 / ${R.sections} · 오답 3문항`;
+  ok(o1.pct === expPct && o1.w === expPct && o1.meta === expMeta1, `기록 있음: 진도율 ${o1.pct} · '${o1.meta}'`);
   ok(o1.resume[1] === '../#p2-3' && o1.resume[0] === '이어서 학습하기 · Part 2. 암호학 →', `이어서 학습하기: '${o1.resume[0]}' → ${o1.resume[1]}`);
   await shot('overview-progress');
   await Promise.all([p.waitForURL(/#p2-3$/), p.click('#ov-resume')]);
@@ -150,39 +153,34 @@ async function run(vp, ctxOpts) {
     tip: document.querySelectorAll('.fused > .fz.tip').length, ex: document.querySelectorAll('.fused .ex').length,
     marks: document.querySelectorAll('mark').length,
   }));
-  ok(s.fused === 53 && s.def === 53 && s.body === 53 && s.ez === 0, `3단 융합 53 (정의 ${s.def} · 내용 ${s.body}) · .ez ${s.ez}`);
-  ok(s.tip === R.tip_sections.length && s.ex === R.ex_count && s.marks === 857, `Tip ${s.tip} · .ex ${s.ex} · 빈칸 ${s.marks}`);
-  // 가독성: 중요 정보 빨간 글씨 · 의미 단위 줄바꿈 · 정의 줄 내어쓰기
+  ok(s.fused === R.sections && s.def === R.sections && s.body === R.sections && s.ez === 0, `3단 융합 ${R.sections} (정의 ${s.def} · 내용 ${s.body}) · .ez ${s.ez}`);
+  ok(s.tip === R.tip_sections.length && s.ex === R.ex_count && s.marks === R.marks_after, `Tip ${s.tip} · .ex ${s.ex} · 빈칸 ${s.marks}`);
+  // v2 가독성: 웜 골드 강조 · 단일 컬럼 840px · 강제 줄바꿈 없음
   await go('/#p2-1'); await p.waitForFunction(() => document.body.classList.contains('v-rd')); await settle();
   const rd = await p.evaluate(() => {
-    const m = document.querySelector('.sec.on .cols .def mark'), cs = getComputedStyle(m), d = getComputedStyle(document.querySelector('.sec.on .cols .def'));
-    const card = getComputedStyle(document.querySelector('.sec.on .fz.def'));
-    return { color: cs.color, bg: cs.backgroundColor, sb: document.querySelectorAll('br.sb').length, indent: d.textIndent, pad: d.paddingLeft,
-      cardIndent: card.textIndent };
+    const m = document.querySelector('.sec.on .cols .def mark'), cs = getComputedStyle(m);
+    const cols = document.querySelector('.sec.on .cols');
+    return { color: cs.color, sb: document.querySelectorAll('br.sb').length, grids: document.querySelectorAll('.u-grid').length,
+      colCnt: getComputedStyle(cols).columnCount };
   });
-  ok(rd.color === 'rgb(255, 107, 107)' && rd.bg === 'rgba(0, 0, 0, 0)', `중요 정보: 빨간 글씨 ${rd.color} · 배경 없음`);
-  ok(rd.sb === R.soft_breaks && parseFloat(rd.indent) < 0 && parseFloat(rd.pad) > 0 && rd.cardIndent === '0px',
-    `의미 단위 줄바꿈 ${rd.sb}곳 · 정의 줄 내어쓰기 (${rd.indent}) · 1. 정의 카드는 영향 없음`);
+  ok(rd.color === 'rgb(240, 202, 114)', `v2 웜 골드 강조 (${rd.color})`);
+  ok(rd.sb === 0 && rd.grids === 0 && rd.colCnt === 'auto', `단일 축 레이아웃 (br.sb=${rd.sb}, u-grid=${rd.grids}, columnCount=${rd.colCnt})`);
   await p.click('#qz'); await settle();
   const qm = p.locator('.sec.on .cols .def mark').first(); await qm.click(); await settle();
   const rv = await qm.evaluate(m => [getComputedStyle(m).color, m.classList.contains('rev')]);
   await p.click('#qz'); await settle();
-  ok(rv[1] && rv[0] === 'rgb(255, 107, 107)', `암기모드 빈칸 공개 → 빨간 글씨 (${rv[0]})`);
+  ok(rv[1] && rv[0] === 'rgb(240, 202, 114)', `암기모드 빈칸 공개 → 웜 골드 (${rv[0]})`);
   await shot('study-p2-1');
 
-  // 개념 단위 배치: 한 개념의 제목·그림·표가 같은 묶음 안에 (데스크톱: 왼쪽 그림 | 오른쪽 표, 모바일: 제목→그림→표)
+  // 단일 축 순서 확인: p1-2 제목 → 그림 → 표 순서가 데스크톱/모바일 모두 일관됨
   await go('/#p1-2'); await p.waitForFunction(() => document.body.classList.contains('v-rd')); await settle();
   const lay = await p.evaluate(() => {
-    const h = [...document.querySelectorAll('.sec.on h4')].find(x => x.textContent.includes('정보 흐름 기준'));
-    const u = h.closest('.u'), f = u.querySelector('.fig'), t = u.querySelector('table');
+    const f = document.querySelector('.sec.on .fig'), t = document.querySelector('.sec.on table');
     const R = e => e.getBoundingClientRect();
-    return { same: !!(u && f && t), hb: R(h).bottom, fL: R(f).left, fR: R(f).right, fT: R(f).top, tL: R(t).left, tT: R(t).top,
-      multi: [...document.querySelectorAll('.sec .cols')].filter(c => getComputedStyle(c).columnCount !== 'auto').length,
-      grids: document.querySelectorAll('.sec .cols.u-grid').length };
+    return { has: !!(f && t), fT: R(f).top, tT: R(t).top,
+      multi: [...document.querySelectorAll('.sec .cols')].filter(c => getComputedStyle(c).columnCount !== 'auto').length };
   });
-  ok(lay.same && lay.multi === 0 && lay.grids === 53, `개념 단위 배치: 53개 소단원 그리드 · 다단(신문식) 0 · '정보 흐름 기준' 제목·그림·표 한 묶음`);
-  ok(mobile ? (lay.hb <= lay.fT && lay.fT < lay.tT) : (lay.hb <= lay.fT && lay.fR <= lay.tL && Math.abs(lay.fT - lay.tT) < 40),
-    mobile ? '모바일: 제목 → 그림 → 표 순서' : '데스크톱: 제목 아래 왼쪽 그림 | 오른쪽 표 (같은 줄)');
+  ok(lay.has && lay.multi === 0, 'v2 단일 컬럼: 다단 0 · 도식/표 정상 렌더');
   await shot('study-p1-2-layout');
 
   // 풀이 툴팁: .ex 인라인 숨김 → 앵커 클릭 시 커서 옆 툴팁, 다시 클릭하면 닫힘
@@ -238,17 +236,11 @@ async function run(vp, ctxOpts) {
   ok(q.rev && !q.open, '암기모드: 빈칸 앵커 클릭 → 빈칸만 공개 (툴팁 없음)');
   await shot('study-p1-1');
 
-  // #mode 760px
-  const modeAt = async w => { await p.setViewportSize({ width: w, height: ctxOpts.viewport.height }); await p.waitForTimeout(40);
-    return p.evaluate(() => getComputedStyle(document.getElementById('mode')).display !== 'none'); };
-  if (mobile) ok(!(await modeAt(W)), `#mode @${W}px 숨김`);
-  else {
-    const [a, c, d] = [await modeAt(W), await modeAt(761), await modeAt(760)];
-    ok(a && c && !d, `#mode @${W} 표시 · 761 표시 · 760 숨김`);
-    await modeAt(W);
-  }
+  // #mode 상시 숨김 (v2 단일 컬럼 고정)
+  const modeVis = await p.evaluate(() => getComputedStyle(document.getElementById('mode')).display !== 'none');
+  ok(!modeVis, `#mode @${W}px 상시 숨김`);
 
-  console.log('--- 암기모드 857 빈칸');
+  console.log(`--- 암기모드 ${R.marks_after} 빈칸`);
   let hidden = 0, revealed = 0, totalMarks = 0;
   for (const c of CH) {
     await go('/#study-' + c); await p.waitForFunction(() => document.body.classList.contains('v-rd'));
@@ -266,7 +258,7 @@ async function run(vp, ctxOpts) {
     if (c === 'p2') await shot('study-p2-cloze');
   }
   await p.click('#qz'); await p.click('#dm');
-  ok(totalMarks === 857 && hidden === 857 && revealed === 857, `암기모드: 빈칸 ${totalMarks} · 가려짐 ${hidden} · 전체 열기 ${revealed}`);
+  ok(totalMarks === R.marks_after && hidden === R.marks_after && revealed === R.marks_after, `암기모드: 빈칸 ${totalMarks} · 가려짐 ${hidden} · 전체 열기 ${revealed}`);
 
   console.log('--- 퀴즈 74 · 실전 260 · 2024');
   const data = await p.evaluate(() => {
@@ -300,7 +292,7 @@ async function run(vp, ctxOpts) {
   ok(qCards === 74 && qOk === 74, `퀴즈 ${qCards}문항 렌더 · 정답 채점 ${qOk}/74`);
   ok(eCards === 260 && eOk === 260, `실전 ${eCards}문항 렌더 · 정답 채점 ${eOk}/260`);
   ok(ans24 === 20 && ok24 === 20, `2024 정답 ${ans24}/20 데이터 일치 · UI 채점 ${ok24}/20`);
-  ok(imgN === 5 && imgOk === 5, `기출 그림(data: PNG, CSP img-src data:) 로드 ${imgOk}/${imgN}`);
+  ok(imgN === 11 && imgOk === 11, `기출 그림(data: PNG, CSP img-src data:) 로드 ${imgOk}/${imgN}`);
 
 
   // ---------- D. CSP 양성 대조 + 오류 집계

@@ -29,14 +29,16 @@ def inject_page(src: str) -> str:
         raise ValueError("이미 주입 블록이 있습니다")
     if src.count("</head>") != 1 or 'id="subj-bar"' not in src:
         raise ValueError("</head> 1개와 #subj-bar 가 필요합니다")
+    # 구 switcher.css 링크가 있으면 v2 통합 CSS 1줄로 대체
+    cleaned = src.replace('  <link rel="stylesheet" href="../assets/switcher.css">\n', '')
     head = (
         f"{BEGIN}\n"
         '<meta name="color-scheme" content="dark">\n'
         f'<link rel="stylesheet" href="{PRETENDARD_CSS}">\n'
-        '<link rel="stylesheet" href="../assets/theme.css">\n'
+        '<link rel="stylesheet" href="../assets/study-island-v2.css">\n'
         f"{END}\n"
     )
-    return src.replace("</head>", head + "</head>", 1)
+    return cleaned.replace("</head>", head + "</head>", 1)
 
 
 def main(argv: list[str] | None = None) -> int:

@@ -3,12 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#111318">
+  <meta name="theme-color" content="#0f1117">
   <title>study-island — 학습 현황</title>
   <link rel="icon" href="../assets/icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="../assets/icons/apple-touch-icon.png">
   <link rel="manifest" href="../manifest.json">
-  <link rel="stylesheet" href="../assets/switcher.css">
   <style>
     /* 3과목 학습 현황 — 진도율 · 이어서 학습하기 · 단원 바로가기만 남긴 단순 구성 (색상은 theme.css 토큰) */
     a { color: inherit; text-decoration: none; }
@@ -64,7 +63,7 @@
 <!-- study-island:begin -->
 <meta name="color-scheme" content="dark">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-<link rel="stylesheet" href="../assets/theme.css">
+<link rel="stylesheet" href="../assets/study-island-v2.css">
 <!-- study-island:end -->
 </head>
 <body>
@@ -78,7 +77,7 @@
     <section class="ov-card" aria-label="정보보호론 진도">
       <div class="ov-title"><h2>정보보호론</h2><span class="ov-pct" id="ov-pct">0%</span></div>
       <div class="ov-bar" role="progressbar" aria-label="정보보호론 진도율" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="ov-bar"><i id="ov-fill"></i></div>
-      <p class="ov-meta" id="ov-meta">완료 0 / 53</p>
+      <p class="ov-meta" id="ov-meta">완료 0 / 55</p>
       <a class="ov-resume" id="ov-resume" href="../">학습 시작하기 →</a>
     </section>
 
@@ -103,7 +102,7 @@
   <script>
     (function () {
       'use strict';
-      var TOTAL = 53;
+      var TOTAL = 55;
       var PARTS = { p1: 'Part 1. 정보보호 개요', p2: 'Part 2. 암호학', p3: 'Part 3. 접근통제', p4: 'Part 4. 시스템 보안',
         p5: 'Part 5. 네트워크 보안', p6: 'Part 6. 애플리케이션 보안', p7: 'Part 7. 정보보호 관리 및 법규' };
 

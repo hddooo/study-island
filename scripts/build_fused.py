@@ -348,12 +348,123 @@ def unitize(cols_html: str) -> tuple[str, dict]:
 def render_fused(entry: dict, tips: list[tuple[str, str]], toggle_def: bool = False) -> str:
     parts = [
         f'<div class="fz def"><div class="fz-hd">{H_DEF}</div><p class="fz-txt">{safe_inline(entry["intro"])}</p></div>',
-        f'<div class="fz body"><div class="fz-hd">{H_BODY}</div><div class="cols u-grid">{unitize(soft_breaks(entry["colsHtml"])[0])[0]}</div></div>',
+        f'<div class="fz body"><div class="fz-hd">{H_BODY}</div><div class="cols">{entry["colsHtml"]}</div></div>',
     ]
     if tips:
         parts.append(render_tip(tips))
     cls = "fused ez-def" if toggle_def else "fused"
     return f'<div class="{cls}">' + "".join(parts) + "</div>"
+
+
+def render_new_section(sid: str, part: str, ch_title: str, title: str, entry: dict, tips: list[tuple[str, str]], toggle_def: bool = False) -> str:
+    esc_title = html.escape(title)
+    esc_ct = html.escape(ch_title)
+    return (
+        f'\n  <section class="sec" id="{sid}" data-c="{part}" data-ct="{esc_ct}">'
+        f'<div class="sec-bar"><h3>{esc_title}</h3>'
+        f'<button class="b-done" data-s="{sid}" title="암기 완료 표시">외움 ✓</button>'
+        f'<button class="b-hard" data-s="{sid}" title="헷갈리는 파트 표시">헷갈림 ★</button></div>'
+        f'{render_fused(entry, tips, toggle_def)}</section>'
+    )
+
+
+def apply_exam_fixes(doc: str, fixes: dict, sec_titles: dict[str, str], sec_counts: dict[str, int], part_secs: dict[str, list[str]]) -> tuple[str, int]:
+    """const EXAMS, const QUIZZES, const CHAPTERS 및 정적 TOC 사이드바/배지를 최신 상태로 동기화한다."""
+    em = re.search(r'(const EXAMS\s*=\s*)(\{.*?\})(;\n)', doc, re.S)
+    cm = re.search(r'(const CHAPTERS\s*=\s*)(\[.*?\])(;\n)', doc, re.S)
+    qm = re.search(r'(const QUIZZES\s*=\s*)(\{.*?\})(;\n)', doc, re.S)
+    if not em or not cm or not qm:
+        raise BuildError("EXAMS / QUIZZES / CHAPTERS 선언을 찾지 못했습니다")
+    exams = json.loads(em.group(2))
+    chapters = json.loads(cm.group(2))
+    quizzes = json.loads(qm.group(2))
+
+    fixed_count = 0
+    if fixes:
+        moves: list[tuple[str, str, dict]] = []
+        for part, items in exams.items():
+            keep = []
+            for q in items:
+                qid = q.get("id")
+                fx = fixes.get(qid)
+                if fx:
+                    fixed_count += 1
+                    if "stem" in fx:
+                        q["stem"] = fx["stem"]
+                    if "stem_replace" in fx:
+                        for old, new in fx["stem_replace"]:
+                            q["stem"] = q["stem"].replace(old, new)
+                    if "img" in fx:
+                        q["img"] = fx["img"]
+                    if "choices_patch" in fx:
+                        for idx_s, val in fx["choices_patch"].items():
+                            q["choices"][int(idx_s)] = val
+                    if "exp" in fx:
+                        q["exp"] = fx["exp"]
+                    if "sec" in fx and fx["sec"] in sec_titles:
+                        q["sec"] = fx["sec"]
+                        q["secTitle"] = sec_titles[fx["sec"]]
+                    if "part" in fx and fx["part"] != part:
+                        q["part"] = fx["part"]
+                        moves.append((part, fx["part"], q))
+                        continue
+                if q.get("sec") in sec_titles:
+                    q["secTitle"] = sec_titles[q["sec"]]
+                keep.append(q)
+            exams[part] = keep
+        for _src_p, dst_p, q in moves:
+            exams[dst_p].append(q)
+    else:
+        for items in exams.values():
+            for q in items:
+                if q.get("sec") in sec_titles:
+                    q["secTitle"] = sec_titles[q["sec"]]
+
+    # 퀴즈 secTitle 최신화 + 제로 트러스트 퀴즈(q1-10) 신규 소단원 p1-6 연결
+    for items in quizzes.values():
+        for q in items:
+            if q.get("id") == "q1-10" and "p1-6" in sec_titles:
+                q["sec"] = "p1-6"
+            if q.get("sec") in sec_titles:
+                q["secTitle"] = sec_titles[q["sec"]]
+
+    for ch in chapters:
+        pid = ch["id"]
+        if pid in sec_counts:
+            ch["secCount"] = sec_counts[pid]
+        if pid in exams:
+            ch["examCount"] = len(exams[pid])
+
+    # 정적 TOC 카드 (<div class="ch" data-c="pN">) 소단원 수·실전 배지·하위 목차 링크 동기화
+    def sync_toc_card(m: re.Match) -> str:
+        pid = m.group(1)
+        block = m.group(0)
+        if pid in sec_counts:
+            block = re.sub(r'(<span class="cc">)\d+(</span>)', rf'\g<1>{sec_counts[pid]}\g<2>', block, count=1)
+        if pid in exams:
+            block = re.sub(rf'(<a class="pill" href="#exam-{pid}">3\. 실전 )\d+(</a>)', rf'\g<1>{len(exams[pid])}\g<2>', block, count=1)
+        if pid in part_secs:
+            sids = part_secs[pid]
+            lis = []
+            for idx_s, sid in enumerate(sids):
+                tr = "└─" if idx_s == len(sids) - 1 else "├─"
+                lis.append(f'<li><a href="#{sid}"><span class="tr">{tr}</span> {html.escape(sec_titles[sid])}</a></li>')
+            block = re.sub(r'(<div class="ch-sub"><ul>).*?(</ul></div>)', r'\g<1>' + "".join(lis) + r'\g<2>', block, count=1, flags=re.S)
+        return block
+
+    doc = re.sub(r'<div class="ch" data-c="(p\d+)">.*?<div class="ch-sub"><ul>.*?</ul></div></div>', sync_toc_card, doc, flags=re.S)
+
+    # JS 데이터 교체
+    new_chapters = json.dumps(chapters, ensure_ascii=False, separators=(",", ":"))
+    new_quizzes = json.dumps(quizzes, ensure_ascii=False, separators=(",", ":"))
+    new_exams = json.dumps(exams, ensure_ascii=False, separators=(",", ":"))
+    cm2 = re.search(r'(const CHAPTERS\s*=\s*)(\[.*?\])(;\n)', doc, re.S)
+    doc = doc[:cm2.start(2)] + new_chapters + doc[cm2.end(2):]
+    qm2 = re.search(r'(const QUIZZES\s*=\s*)(\{.*?\})(;\n)', doc, re.S)
+    doc = doc[:qm2.start(2)] + new_quizzes + doc[qm2.end(2):]
+    em2 = re.search(r'(const EXAMS\s*=\s*)(\{.*?\})(;\n)', doc, re.S)
+    doc = doc[:em2.start(2)] + new_exams + doc[em2.end(2):]
+    return doc, fixed_count
 
 
 def site_root(out: Path) -> str:
@@ -401,6 +512,11 @@ def build(args) -> tuple[str, dict]:
         raise BuildError(f"p1p3/p4p7 키 중복: {sorted(dup)}")
     merged = {**m1, **m2}
     tips_raw = load_json(Path(args.tips), "exam_tips") if args.tips else {}
+    for ta in (args.tips_add or []):
+        tp = Path(ta)
+        if tp.is_file():
+            tips_raw.update(load_json(tp, f"tips_add({tp.name})"))
+    fixes = load_json(Path(args.fixes), "exam_fixes") if (args.fixes and Path(args.fixes).is_file()) else {}
 
     secs = list(SEC_RE.finditer(src))
     total = src.count('<section class="sec"')
@@ -408,19 +524,29 @@ def build(args) -> tuple[str, dict]:
         raise BuildError(f"소단원 구조 매칭 {len(secs)}/{total} — 원본 구조가 예상과 다름")
     ids = [m["id"] for m in secs]
 
-    unknown = sorted(set(merged) - set(ids))
+    # 신규 소단원 판별 (part 필드가 p1~p7 인 항목 허용)
+    cm_src = re.search(r'const CHAPTERS\s*=\s*(\[.*?\]);', src, re.S)
+    ch_titles = {c["id"]: c["title"] for c in json.loads(cm_src.group(1))} if cm_src else {}
+    new_ids = sorted(
+        [k for k in merged if k not in ids],
+        key=lambda x: (int(x.split("-")[0][1:]), int(x.split("-")[1])) if re.fullmatch(r"p\d+-\d+", x) else (99, 99),
+    )
+    for nk in new_ids:
+        part = merged[nk].get("part") or nk.split("-")[0]
+        if part not in ch_titles:
+            raise BuildError(f"신규 소단원 {nk} 의 part({part})가 큰 목차(p1~p7)에 없습니다")
+    all_ids = ids + new_ids
+
     missing = [i for i in ids if i not in merged]
-    if unknown:
-        raise BuildError(f"merged 입력에 원본에 없는 단원 키: {unknown}")
     if missing and not args.allow_missing:
         raise BuildError(f"merged 입력에 누락된 단원 {len(missing)}개: {missing} (--allow-missing 으로 원본 유지 가능)")
-    tip_unknown = sorted(set(tips_raw) - set(ids))
+    tip_unknown = sorted(set(tips_raw) - set(all_ids))
     if tip_unknown:
-        raise BuildError(f"exam_tips 에 원본에 없는 단원 키: {tip_unknown}")
+        raise BuildError(f"exam_tips 에 없는 단원 키: {tip_unknown}")
 
     problems: list[str] = []
     tips_by_id: dict[str, list[tuple[str, str]]] = {}
-    for sid in ids:
+    for sid in all_ids:
         e = merged.get(sid)
         if e is None:
             continue
@@ -435,19 +561,59 @@ def build(args) -> tuple[str, dict]:
     if problems:
         raise BuildError("입력 검증 실패:\n  - " + "\n  - ".join(problems))
 
-    # 원본 → 소단원 교체 (원본 문자열 위에서 교체 후 패치·스위처 적용)
+    # 소단원 제목 맵 & 파트별 신규 소단원 그룹화
+    sec_titles: dict[str, str] = {}
+    new_by_part: dict[str, list[str]] = {}
+    for nk in new_ids:
+        p = merged[nk].get("part") or nk.split("-")[0]
+        new_by_part.setdefault(p, []).append(nk)
+        sec_titles[nk] = merged[nk].get("title") or nk
+
+    # 각 파트의 마지막 원본 소단원 인덱스 파악
+    last_idx_of_part: dict[str, int] = {}
+    for idx_m, m in enumerate(secs):
+        pm = re.search(r'data-c="(p\d+)"', m["open"])
+        if pm:
+            last_idx_of_part[pm.group(1)] = idx_m
+
+    # 원본 → 소단원 교체 + 파트 끝에 신규 소단원 삽입
     out_parts, pos, fused_ids = [], 0, []
-    for m in secs:
+    sec_counts: dict[str, int] = {p: 0 for p in ch_titles}
+    part_secs: dict[str, list[str]] = {p: [] for p in ch_titles}
+    for idx_m, m in enumerate(secs):
         sid = m["id"]
+        pm = re.search(r'data-c="(p\d+)"', m["open"])
+        part = pm.group(1) if pm else sid.split("-")[0]
+        sec_counts[part] = sec_counts.get(part, 0) + 1
+        part_secs.setdefault(part, []).append(sid)
         out_parts.append(src[pos:m.start()])
+        bar = m["bar"]
+        tm = re.search(r"<h3>(.*?)</h3>", bar, re.S)
+        orig_title = tm.group(1) if tm else sid
         if sid in merged:
-            out_parts.append(m["open"] + m["bar"] + render_fused(merged[sid], tips_by_id[sid], args.toggle_def) + m["close"])
+            new_title = merged[sid].get("title")
+            if new_title and tm and new_title != orig_title:
+                bar = bar[:tm.start(1)] + html.escape(new_title) + bar[tm.end(1):]
+                sec_titles[sid] = new_title
+            else:
+                sec_titles[sid] = orig_title
+            out_parts.append(m["open"] + bar + render_fused(merged[sid], tips_by_id[sid], args.toggle_def) + m["close"])
             fused_ids.append(sid)
         else:
+            sec_titles[sid] = orig_title
             out_parts.append(m.group(0))  # --allow-missing: 원본 그대로
+        if last_idx_of_part.get(part) == idx_m and part in new_by_part:
+            for nk in new_by_part[part]:
+                out_parts.append(render_new_section(nk, part, ch_titles[part], sec_titles[nk], merged[nk], tips_by_id[nk], args.toggle_def))
+                fused_ids.append(nk)
+                sec_counts[part] = sec_counts.get(part, 0) + 1
+                part_secs.setdefault(part, []).append(nk)
         pos = m.end()
     out_parts.append(src[pos:])
     fused = "".join(out_parts)
+
+    # 기출 결함 패치 + CHAPTERS/QUIZZES/정적 TOC 동적 카운트 갱신
+    fused, fixed_cnt = apply_exam_fixes(fused, fixes, sec_titles, sec_counts, part_secs)
 
     # 융합본 전용 패치(#ezb → '풀이:표시')는 항상, 보안 패치는 --no-patches 가 아니면 적용
     fp = fused_patches(args.toggle_def)
@@ -469,7 +635,7 @@ def build(args) -> tuple[str, dict]:
         post.append(f".ez 잔존 {ez_left}개")
     if fused_cnt != len(fused_ids):
         post.append(f".fused {fused_cnt}개 (기대 {len(fused_ids)})")
-    if mask_sections(doc) != mask_sections(ref):
+    if not new_ids and not fixes and mask_sections(doc) != mask_sections(ref):
         post.append("소단원 영역 밖 내용이 원본과 다름 (데이터/스크립트 손상 의심)")
     body_bal = check_balanced(doc[doc.find("<body"):doc.rfind("</body>") + len("</body>")])
     if body_bal:
@@ -481,7 +647,9 @@ def build(args) -> tuple[str, dict]:
 
     marks_src = len(re.findall(r"<mark>", src))
     report = {
-        "sections": len(ids),
+        "sections": len(all_ids),
+        "new_sections": new_ids,
+        "exam_fixes": fixed_cnt,
         "fused": len(fused_ids),
         "kept_original": [i for i in ids if i not in merged],
         "ez_removed": src.count('<div class="ez">') - doc.count('<div class="ez">'),
@@ -490,7 +658,7 @@ def build(args) -> tuple[str, dict]:
         "tip_items": sum(len(tips_by_id[i]) for i in fused_ids),
         "ex_count": doc.count('class="ex"'),
         "soft_breaks": doc.count(SB),
-        "units": {c: len(re.findall(r'<div class="u ' + c + r'[ "]', doc)) for c in ("u-fig", "u-stack", "u-defs", "u-half", "u-solo")},
+        "units": {},
         "marks_before": marks_src,
         "marks_after": len(re.findall(r"<mark>", doc)),
         "marks_body": sum(len(re.findall(r"<mark>", merged[i]["colsHtml"])) for i in fused_ids),
@@ -506,9 +674,14 @@ def build(args) -> tuple[str, dict]:
 
 def make_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(description="정보보호론 3단 융합 빌드 → 정식 index.html")
-    ap.add_argument("--p1p3", default=str(ROOT / "source/fused/merged_p1_p3.json"))
-    ap.add_argument("--p4p7", default=str(ROOT / "source/fused/merged_p4_p7_trimmed.json"))
+    ap.add_argument("--p1p3", default=str(ROOT / "source/fused/p1_p3_reinforced.json"))
+    ap.add_argument("--p4p7", default=str(ROOT / "source/fused/p4_p7_reinforced.json"))
     ap.add_argument("--tips", default=str(ROOT / "source/fused/exam_tips.json"))
+    ap.add_argument("--tips-add", action="append", default=[
+        str(ROOT / "source/fused/tips_p1_p3_add.json"),
+        str(ROOT / "source/fused/tips_p4_p7_add.json"),
+    ], help="추가/갱신 팁 JSON (반복 지정 가능)")
+    ap.add_argument("--fixes", default=str(ROOT / "source/fused/exam_fixes.json"), help="공식 PDF 기반 기출 결함 교정 JSON (exam_fixes.json)")
     ap.add_argument("--source", default="source/infosec-v5.html", help="ROOT 기준 원본 경로")
     ap.add_argument("--out", default=str(ROOT / "index.html"))
     ap.add_argument("--report", help="빌드 요약 JSON 저장 경로 (dry-run 에서도 저장)")

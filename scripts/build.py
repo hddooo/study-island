@@ -34,7 +34,7 @@ SUBJECTS: dict[str, tuple[str, str, str]] = {
 
 DESCRIPTION = "정보보호론 통합학습 — 정의 · 인라인 풀이 · 빈칸 암기 · 퀴즈 · 실전 기출 (경찰 사이버 경채 대비)"
 
-# 디자인 시스템 (찍찍 리디자인 v1.0): Pretendard Variable + assets/theme.css (다크 단일 테마)
+# 디자인 시스템 (찍찍 v2 단일축 통합 다크 CSS): Pretendard Variable + assets/study-island-v2.css
 PRETENDARD_CSS = "https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css"
 
 
@@ -48,7 +48,7 @@ def head_block(root: str) -> str:
     return (
         f"{BEGIN}\n"
         f'<meta name="description" content="{DESCRIPTION}">\n'
-        '<meta name="theme-color" content="#111318">\n'
+        '<meta name="theme-color" content="#0f1117">\n'
         '<meta name="color-scheme" content="dark">\n'
         '<meta name="apple-mobile-web-app-capable" content="yes">\n'
         '<meta name="mobile-web-app-capable" content="yes">\n'
@@ -58,9 +58,7 @@ def head_block(root: str) -> str:
         f'<link rel="apple-touch-icon" href="{root}assets/icons/apple-touch-icon.png">\n'
         f'<link rel="manifest" href="{root}manifest.json">\n'
         f'<link rel="stylesheet" href="{PRETENDARD_CSS}">\n'
-        f'<link rel="stylesheet" href="{root}assets/switcher.css">\n'
-        f'<link rel="stylesheet" href="{root}assets/theme.css">\n'
-        f'<link rel="stylesheet" href="{root}assets/readability.css">\n'
+        f'<link rel="stylesheet" href="{root}assets/study-island-v2.css">\n'
         f"{END}\n"
     )
 
