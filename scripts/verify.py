@@ -102,7 +102,7 @@ def main() -> int:
         "2. 내용": report["fused"],
         ".ez 잔존": 0,
         "빈칸 mark": report["marks_after"],
-        "퀴즈": 74,
+        "퀴즈": report["quizzes"],
         "실전": 260,
     }
     for k, v in want.items():
@@ -110,8 +110,12 @@ def main() -> int:
     n_tip, n_ex = idx.count('<div class="fz tip">'), idx.count('class="ex"')
     check(n_tip == len(report["tip_sections"]), f"3. Tip: {n_tip}개 단원 (입력 exam_tips 키 {len(report['tip_sections'])})")
     check(n_ex == report["ex_count"], f".ex 인라인 풀이 {n_ex} (입력 {report['ex_count']})")
-    check(len(chapters) == 7 and sum(c["secCount"] for c in chapters) == report["sections"] and sum(c["quizCount"] for c in chapters) == 74
-          and sum(c["examCount"] for c in chapters) == 260, f"CHAPTERS 7개 큰 목차 · 합계 {report['sections']} / 74 / 260")
+    ch_map = {c["id"]: c for c in chapters}
+    check(len(chapters) == 8 and sum(c["secCount"] for c in chapters) == report["sections"] and sum(c["quizCount"] for c in chapters) == report["quizzes"]
+          and sum(c["examCount"] for c in chapters) == 260, f"CHAPTERS 8개 큰 목차 · 합계 {report['sections']} / {report['quizzes']} / 260")
+    check(ch_map.get("p2", {}).get("secCount") == 6 and ch_map.get("p2", {}).get("examCount") == 38
+          and ch_map.get("p2b", {}).get("secCount") == 8 and ch_map.get("p2b", {}).get("examCount") == 59,
+          "암호학 1/2 분할 일치 (p2: 6단원/38기출 · p2b: 8단원/59기출)")
     check(len({x["id"] for x in all_ex}) == 260 and all(1 <= x["answer"] <= len(x["choices"]) for x in all_ex),
           "실전 id 중복 없음 · 정답 범위 정상")
     ex_by_id = {x["id"]: x for x in all_ex}
@@ -123,8 +127,8 @@ def main() -> int:
     toc_hrefs = re.findall(r'href="#(p\d+-\d+)"', "".join(toc_links))
     check(len(toc_hrefs) == report["sections"] and "p1-6" in toc_hrefs and "p4-8" in toc_hrefs and "모바일·IoT 보안" in "".join(toc_links),
           f"정적 TOC 하위 목차 링크 {len(toc_hrefs)}개 동기화 (p1-6·p4-8·p4-7 제목 반영)")
-    meta_ok = all(f'href="#exam-{c["id"]}">3. 실전 {c["examCount"]}</a>' in idx for c in chapters)
-    check(meta_ok, "정적 TOC 실전 배지 수치가 CHAPTERS.examCount와 100% 일치")
+    meta_ok = all(f'href="#quiz-{c["id"]}">2. 퀴즈 {c["quizCount"]}</a>' in idx and f'href="#exam-{c["id"]}">3. 실전 {c["examCount"]}</a>' in idx for c in chapters)
+    check(meta_ok, "정적 TOC 퀴즈·실전 배지 수치가 CHAPTERS와 100% 일치")
     q_by_id = {q["id"]: q for items in quizzes.values() for q in items}
     check(q_by_id["q1-10"]["sec"] == "p1-6" and q_by_id["q4-10"]["secTitle"] == "모바일·IoT 보안",
           "퀴즈 링크 동기화 (q1-10→p1-6, q4-10 모바일·IoT 보안)")
@@ -199,8 +203,8 @@ def main() -> int:
         check(not missing, f"{path}: 로컬 참조 {len(refs)}개 모두 존재" + (f" — 없음 {missing}" if missing else ""))
     check((ROOT / "assets/study-island-v2.css").is_file() and not (ROOT / "assets/theme-toggle.js").exists(), "assets/study-island-v2.css 존재 · theme-toggle.js 제거")
     ov = read("overview/index.html")
-    hubs = re.findall(r'href="\.\./#hub-(p[1-7])"', ov)
-    check(hubs == [f"p{i}" for i in range(1, 8)], f"overview: 단원 7개 → 단원 메뉴(#hub-p1~p7) 링크")
+    hubs = re.findall(r'href="\.\./#hub-(p(?:2b|[1-7]))"', ov)
+    check(hubs == ["p1", "p2", "p2b", "p3", "p4", "p5", "p6", "p7"], "overview: 단원 8개 → 단원 메뉴(#hub-p1~p7, p2b 포함) 링크")
     check(all(k not in ov for k in ("kpi-grid", "parts-list", "store-key", "localStorage: srv")), "overview: 단원별 진도 카운터·KPI·저장소 키 표기 제거")
 
     print()

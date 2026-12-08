@@ -368,7 +368,7 @@ def render_new_section(sid: str, part: str, ch_title: str, title: str, entry: di
     )
 
 
-def apply_exam_fixes(doc: str, fixes: dict, sec_titles: dict[str, str], sec_counts: dict[str, int], part_secs: dict[str, list[str]], exp_upgrade: dict | None = None) -> tuple[str, int]:
+def apply_exam_fixes(doc: str, fixes: dict, sec_titles: dict[str, str], sec_counts: dict[str, int], part_secs: dict[str, list[str]], exp_upgrade: dict | None = None, part_split: dict | None = None, quiz_add: list | None = None) -> tuple[str, int]:
     """const EXAMS, const QUIZZES, const CHAPTERS 및 정적 TOC 사이드바/배지를 최신 상태로 동기화한다."""
     em = re.search(r'(const EXAMS\s*=\s*)(\{.*?\})(;\n)', doc, re.S)
     cm = re.search(r'(const CHAPTERS\s*=\s*)(\[.*?\])(;\n)', doc, re.S)
@@ -433,6 +433,21 @@ def apply_exam_fixes(doc: str, fixes: dict, sec_titles: dict[str, str], sec_coun
                 if q.get("id") in qz_up:
                     q["exp"] = qz_up[q["id"]]
 
+    # 신규 퀴즈 보강 (source/fused/quiz_p2_add.json)
+    if quiz_add:
+        existing_qids = {q.get("id") for items in quizzes.values() for q in items}
+        for q in quiz_add:
+            qid = q.get("id")
+            sec = q.get("sec", "")
+            base_part = sec.split("-")[0] if "-" in sec else "p2"
+            if qid in existing_qids:
+                raise BuildError(f"중복 퀴즈 ID: {qid}")
+            existing_qids.add(qid)
+            q_copy = dict(q)
+            if sec in sec_titles:
+                q_copy["secTitle"] = sec_titles[sec]
+            quizzes.setdefault(base_part, []).append(q_copy)
+
     # 퀴즈 secTitle 최신화 + 제로 트러스트 퀴즈(q1-10) 신규 소단원 p1-6 연결
     for items in quizzes.values():
         for q in items:
@@ -441,21 +456,87 @@ def apply_exam_fixes(doc: str, fixes: dict, sec_titles: dict[str, str], sec_coun
             if q.get("sec") in sec_titles:
                 q["secTitle"] = sec_titles[q["sec"]]
 
+    # 큰 목차(Part) 분할 적용 (part_split.json)
+    split_parts = (part_split or {}).get("parts") or {}
+    ch_map = {c["id"]: c for c in chapters}
+    for pid, spec in split_parts.items():
+        num = spec["num"]
+        name = spec["name"]
+        title = f"{num}. {name}"
+        if "from" not in spec:
+            if pid in ch_map:
+                ch_map[pid]["num"] = num
+                ch_map[pid]["name"] = name
+                ch_map[pid]["title"] = title
+            continue
+        src_pid = spec["from"]
+        after_pid = spec.get("after", src_pid)
+        secs_set = set(spec["secs"])
+
+        # EXAMS / QUIZZES 이동
+        moved_ex, keep_ex = [], []
+        for q in exams.get(src_pid, []):
+            if q.get("sec") in secs_set:
+                q["part"] = pid
+                moved_ex.append(q)
+            else:
+                keep_ex.append(q)
+        exams[src_pid] = keep_ex
+        exams[pid] = moved_ex
+
+        moved_qz, keep_qz = [], []
+        for q in quizzes.get(src_pid, []):
+            if q.get("sec") in secs_set:
+                moved_qz.append(q)
+            else:
+                keep_qz.append(q)
+        quizzes[src_pid] = keep_qz
+        quizzes[pid] = moved_qz
+
+        # CHAPTERS 삽입 (이미 없을 때만)
+        if pid not in ch_map:
+            new_ch = {"id": pid, "num": num, "name": name, "title": title, "secCount": 0, "quizCount": 0, "examCount": 0}
+            ins_idx = next((i + 1 for i, c in enumerate(chapters) if c["id"] == after_pid), len(chapters))
+            chapters.insert(ins_idx, new_ch)
+            ch_map[pid] = new_ch
+
+        # 정적 TOC 카드 복제·삽입
+        if f'<div class="ch" data-c="{pid}"' not in doc:
+            src_toc_m = re.search(rf'<div class="ch" data-c="{re.escape(after_pid)}">.*?<div class="ch-sub"><ul>.*?</ul></div></div>', doc, flags=re.S)
+            if not src_toc_m:
+                raise BuildError(f"TOC에서 {after_pid} 카드를 찾지 못했습니다")
+            cloned = src_toc_m.group(0)
+            cloned = cloned.replace(f'data-c="{after_pid}"', f'data-c="{pid}"')
+            cloned = cloned.replace(f'href="#hub-{after_pid}"', f'href="#hub-{pid}"')
+            cloned = cloned.replace(f'id="meta-{after_pid}"', f'id="meta-{pid}"')
+            cloned = cloned.replace(f'href="#study-{after_pid}"', f'href="#study-{pid}"')
+            cloned = cloned.replace(f'href="#quiz-{after_pid}"', f'href="#quiz-{pid}"')
+            cloned = cloned.replace(f'href="#exam-{after_pid}"', f'href="#exam-{pid}"')
+            cloned = cloned.replace(f'data-stat="{after_pid}"', f'data-stat="{pid}"')
+            doc = doc[:src_toc_m.end()] + cloned + doc[src_toc_m.end():]
+
     for ch in chapters:
         pid = ch["id"]
         if pid in sec_counts:
             ch["secCount"] = sec_counts[pid]
+        if pid in quizzes:
+            ch["quizCount"] = len(quizzes[pid])
         if pid in exams:
             ch["examCount"] = len(exams[pid])
 
-    # 정적 TOC 카드 (<div class="ch" data-c="pN">) 소단원 수·실전 배지·하위 목차 링크 동기화
+    # 정적 TOC 카드 (<div class="ch" data-c="p...">) 제목·소단원 수·퀴즈/실전 배지·하위 목차 링크 동기화
     def sync_toc_card(m: re.Match) -> str:
         pid = m.group(1)
         block = m.group(0)
+        if pid in ch_map:
+            block = re.sub(r'(<span class="cn">).*?(</span>)', lambda _m: _m.group(1) + html.escape(ch_map[pid]["num"]) + _m.group(2), block, count=1)
+            block = re.sub(r'(<span class="cname">).*?(</span>)', lambda _m: _m.group(1) + html.escape(ch_map[pid]["name"]) + _m.group(2), block, count=1)
         if pid in sec_counts:
             block = re.sub(r'(<span class="cc">)\d+(</span>)', rf'\g<1>{sec_counts[pid]}\g<2>', block, count=1)
+        if pid in quizzes:
+            block = re.sub(rf'(<a class="pill" href="#quiz-{re.escape(pid)}">2\. 퀴즈 )\d+(</a>)', rf'\g<1>{len(quizzes[pid])}\g<2>', block, count=1)
         if pid in exams:
-            block = re.sub(rf'(<a class="pill" href="#exam-{pid}">3\. 실전 )\d+(</a>)', rf'\g<1>{len(exams[pid])}\g<2>', block, count=1)
+            block = re.sub(rf'(<a class="pill" href="#exam-{re.escape(pid)}">3\. 실전 )\d+(</a>)', rf'\g<1>{len(exams[pid])}\g<2>', block, count=1)
         if pid in part_secs:
             sids = part_secs[pid]
             lis = []
@@ -465,7 +546,7 @@ def apply_exam_fixes(doc: str, fixes: dict, sec_titles: dict[str, str], sec_coun
             block = re.sub(r'(<div class="ch-sub"><ul>).*?(</ul></div>)', r'\g<1>' + "".join(lis) + r'\g<2>', block, count=1, flags=re.S)
         return block
 
-    doc = re.sub(r'<div class="ch" data-c="(p\d+)">.*?<div class="ch-sub"><ul>.*?</ul></div></div>', sync_toc_card, doc, flags=re.S)
+    doc = re.sub(r'<div class="ch" data-c="(p[0-9a-z]+)">.*?<div class="ch-sub"><ul>.*?</ul></div></div>', sync_toc_card, doc, flags=re.S)
 
     # JS 데이터 교체
     new_chapters = json.dumps(chapters, ensure_ascii=False, separators=(",", ":"))
@@ -537,6 +618,17 @@ def build(args) -> tuple[str, dict]:
             tips_raw.update(load_json(tp, f"tips_add({tp.name})"))
     fixes = load_json(Path(args.fixes), "exam_fixes") if (args.fixes and Path(args.fixes).is_file()) else {}
     exp_upgrade = load_json(Path(args.exp_upgrade), "exp_upgrade") if (args.exp_upgrade and Path(args.exp_upgrade).is_file()) else {}
+    part_split = load_json(Path(args.part_split), "part_split") if (args.part_split and Path(args.part_split).is_file()) else {}
+    quiz_add_raw = load_json(Path(args.quiz_add), "quiz_add") if (args.quiz_add and Path(args.quiz_add).is_file()) else {}
+    quiz_add = quiz_add_raw.get("quizzes", []) if isinstance(quiz_add_raw, dict) else []
+
+    # 파트 분할 매핑 (part_split.json)
+    sec_to_new_part: dict[str, str] = {}
+    part_title_map: dict[str, str] = {}
+    for pid, spec in ((part_split.get("parts") or {}).items()):
+        part_title_map[pid] = f"{spec['num']}. {spec['name']}"
+        for s in spec.get("secs") or []:
+            sec_to_new_part[s] = pid
 
     secs = list(SEC_RE.finditer(src))
     total = src.count('<section class="sec"')
@@ -547,6 +639,7 @@ def build(args) -> tuple[str, dict]:
     # 신규 소단원 판별 (part 필드가 p1~p7 인 항목 허용)
     cm_src = re.search(r'const CHAPTERS\s*=\s*(\[.*?\]);', src, re.S)
     ch_titles = {c["id"]: c["title"] for c in json.loads(cm_src.group(1))} if cm_src else {}
+    ch_titles.update(part_title_map)
     new_ids = sorted(
         [k for k in merged if k not in ids],
         key=lambda x: (int(x.split("-")[0][1:]), int(x.split("-")[1])) if re.fullmatch(r"p\d+-\d+", x) else (99, 99),
@@ -603,10 +696,17 @@ def build(args) -> tuple[str, dict]:
     for idx_m, m in enumerate(secs):
         sid = m["id"]
         pm = re.search(r'data-c="(p\d+)"', m["open"])
-        part = pm.group(1) if pm else sid.split("-")[0]
+        orig_part = pm.group(1) if pm else sid.split("-")[0]
+        part = sec_to_new_part.get(sid, orig_part)
         sec_counts[part] = sec_counts.get(part, 0) + 1
         part_secs.setdefault(part, []).append(sid)
         out_parts.append(src[pos:m.start()])
+        sec_open = m["open"]
+        if part != orig_part:
+            sec_open = sec_open.replace(f'data-c="{orig_part}"', f'data-c="{part}"')
+        if part in part_title_map:
+            esc_ct = html.escape(part_title_map[part])
+            sec_open = re.sub(r'data-ct="[^"]*"', f'data-ct="{esc_ct}"', sec_open, count=1)
         bar = m["bar"]
         tm = re.search(r"<h3>(.*?)</h3>", bar, re.S)
         orig_title = tm.group(1) if tm else sid
@@ -617,23 +717,24 @@ def build(args) -> tuple[str, dict]:
                 sec_titles[sid] = new_title
             else:
                 sec_titles[sid] = orig_title
-            out_parts.append(m["open"] + bar + render_fused(merged[sid], tips_by_id[sid], args.toggle_def) + m["close"])
+            out_parts.append(sec_open + bar + render_fused(merged[sid], tips_by_id[sid], args.toggle_def) + m["close"])
             fused_ids.append(sid)
         else:
             sec_titles[sid] = orig_title
-            out_parts.append(m.group(0))  # --allow-missing: 원본 그대로
-        if last_idx_of_part.get(part) == idx_m and part in new_by_part:
-            for nk in new_by_part[part]:
-                out_parts.append(render_new_section(nk, part, ch_titles[part], sec_titles[nk], merged[nk], tips_by_id[nk], args.toggle_def))
+            out_parts.append(sec_open + m["bar"] + m["ez"] + '<div class="cols">' + m["cols"] + '</div>' + m["close"])  # --allow-missing: 원본 그대로
+        if last_idx_of_part.get(orig_part) == idx_m and orig_part in new_by_part:
+            for nk in new_by_part[orig_part]:
+                nk_part = sec_to_new_part.get(nk, orig_part)
+                out_parts.append(render_new_section(nk, nk_part, ch_titles[nk_part], sec_titles[nk], merged[nk], tips_by_id[nk], args.toggle_def))
                 fused_ids.append(nk)
-                sec_counts[part] = sec_counts.get(part, 0) + 1
-                part_secs.setdefault(part, []).append(nk)
+                sec_counts[nk_part] = sec_counts.get(nk_part, 0) + 1
+                part_secs.setdefault(nk_part, []).append(nk)
         pos = m.end()
     out_parts.append(src[pos:])
     fused = "".join(out_parts)
 
-    # 기출 결함 패치 + 단계별 해설 보강 + CHAPTERS/QUIZZES/정적 TOC 동적 카운트 갱신
-    fused, fixed_cnt = apply_exam_fixes(fused, fixes, sec_titles, sec_counts, part_secs, exp_upgrade)
+    # 기출 결함 패치 + 단계별 해설 보강 + 파트 분할 + 퀴즈 추가 + CHAPTERS/QUIZZES/정적 TOC 동적 카운트 갱신
+    fused, fixed_cnt = apply_exam_fixes(fused, fixes, sec_titles, sec_counts, part_secs, exp_upgrade, part_split, quiz_add)
 
     # 융합본 전용 패치(#ezb → '풀이:표시')는 항상, 보안 패치는 --no-patches 가 아니면 적용
     fp = fused_patches(args.toggle_def)
@@ -665,9 +766,13 @@ def build(args) -> tuple[str, dict]:
     if post:
         raise BuildError("결과 검증 실패:\n  - " + "\n  - ".join(post))
 
+    cm_out = re.search(r'const CHAPTERS\s*=\s*(\[.*?\]);\n', doc, re.S)
+    chapters_out = json.loads(cm_out.group(1)) if cm_out else []
     marks_src = len(re.findall(r"<mark>", src))
     report = {
         "sections": len(all_ids),
+        "chapters": len(chapters_out),
+        "quizzes": sum(c["quizCount"] for c in chapters_out),
         "new_sections": new_ids,
         "exam_fixes": fixed_cnt,
         "fused": len(fused_ids),
@@ -703,6 +808,8 @@ def make_parser() -> argparse.ArgumentParser:
     ], help="추가/갱신 팁 JSON (반복 지정 가능)")
     ap.add_argument("--fixes", default=str(ROOT / "source/fused/exam_fixes.json"), help="공식 PDF 기반 기출 결함 교정 JSON (exam_fixes.json)")
     ap.add_argument("--exp-upgrade", default=str(ROOT / "source/fused/p2_exp_upgrade.json"), help="단계별 풀이 해설 보강 JSON (exams/quizzes)")
+    ap.add_argument("--part-split", default=str(ROOT / "source/fused/part_split.json"), help="큰 목차 분할 설정 JSON (part_split.json)")
+    ap.add_argument("--quiz-add", default=str(ROOT / "source/fused/quiz_p2_add.json"), help="추가 퀴즈 JSON (quiz_p2_add.json)")
     ap.add_argument("--source", default="source/infosec-v5.html", help="ROOT 기준 원본 경로")
     ap.add_argument("--out", default=str(ROOT / "index.html"))
     ap.add_argument("--report", help="빌드 요약 JSON 저장 경로 (dry-run 에서도 저장)")

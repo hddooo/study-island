@@ -59,7 +59,7 @@
     }
     .ov-parts li:first-child a { border-top: 0; }
     .ov-parts a:hover { color: var(--si-ink-strong); background: rgba(255,255,255,.03); }
-    .ov-parts .no { flex: none; width: 52px; font-size: 13px; color: var(--si-ink-faint); }
+    .ov-parts .no { flex: none; width: 64px; font-size: 13px; color: var(--si-ink-faint); }
     .ov-parts .nm { flex: 1; font-size: 14.5px; }
     .ov-parts .go { color: var(--si-ink-faint); }
     .ov-parts a:hover .go { color: var(--si-accent); }
@@ -94,10 +94,11 @@
       <a class="ov-resume" id="ov-resume" href="../">학습 시작하기 →</a>
 
       <details class="ov-fold">
-        <summary><span>단원 목차 (7)</span><span class="chev" aria-hidden="true">▸</span></summary>
+        <summary><span>단원 목차 (8)</span><span class="chev" aria-hidden="true">▸</span></summary>
         <ul class="ov-parts" id="ov-parts">
           <li><a href="../#hub-p1"><span class="no">Part 1</span><span class="nm">정보보호 개요</span><span class="go">›</span></a></li>
-          <li><a href="../#hub-p2"><span class="no">Part 2</span><span class="nm">암호학</span><span class="go">›</span></a></li>
+          <li><a href="../#hub-p2"><span class="no">Part 2-1</span><span class="nm">암호학 1 (암호기초 · 대칭키)</span><span class="go">›</span></a></li>
+          <li><a href="../#hub-p2b"><span class="no">Part 2-2</span><span class="nm">암호학 2 (공개키 · 해시 · 전자서명 · PKI)</span><span class="go">›</span></a></li>
           <li><a href="../#hub-p3"><span class="no">Part 3</span><span class="nm">접근통제</span><span class="go">›</span></a></li>
           <li><a href="../#hub-p4"><span class="no">Part 4</span><span class="nm">시스템 보안</span><span class="go">›</span></a></li>
           <li><a href="../#hub-p5"><span class="no">Part 5</span><span class="nm">네트워크 보안</span><span class="go">›</span></a></li>
@@ -117,7 +118,7 @@
     (function () {
       'use strict';
       var TOTAL = 55;
-      var PARTS = { p1: 'Part 1. 정보보호 개요', p2: 'Part 2. 암호학', p3: 'Part 3. 접근통제', p4: 'Part 4. 시스템 보안',
+      var PARTS = { p1: 'Part 1. 정보보호 개요', p2: 'Part 2-1. 암호학 1 (암호기초 · 대칭키)', p2b: 'Part 2-2. 암호학 2 (공개키 · 해시 · 전자서명 · PKI)', p3: 'Part 3. 접근통제', p4: 'Part 4. 시스템 보안',
         p5: 'Part 5. 네트워크 보안', p6: 'Part 6. 애플리케이션 보안', p7: 'Part 7. 정보보호 관리 및 법규' };
 
       var st = {};
@@ -133,12 +134,12 @@
       document.getElementById('ov-bar').setAttribute('aria-valuenow', String(pct));
       document.getElementById('ov-meta').textContent = '완료 ' + done + ' / ' + TOTAL + (wrong ? ' · 오답 ' + wrong + '문항' : '');
 
-      // 이어서 학습하기: srv5.last 는 형식을 엄격히 검사한 뒤 사용 (예: p2-3, study-p2, quiz-p4, exam-p7, hub-p1)
-      var last = typeof st.last === 'string' && /^(?:(?:study|quiz|exam|hub)-)?p[1-7](?:-\d{1,2})?$/.test(st.last) ? st.last : '';
+      // 이어서 학습하기: srv5.last 는 형식을 엄격히 검사한 뒤 사용 (예: p2-3, study-p2b, quiz-p4, exam-p7, hub-p1)
+      var last = typeof st.last === 'string' && /^(?:(?:study|quiz|exam|hub)-)?p(?:2b|[1-7])(?:-\d{1,2})?$/.test(st.last) ? st.last : '';
       if (last) {
         var a = document.getElementById('ov-resume');
         a.setAttribute('href', '../#' + last);
-        a.textContent = '이어서 학습하기 · ' + PARTS[last.match(/p[1-7]/)[0]] + ' →';
+        a.textContent = '이어서 학습하기 · ' + PARTS[last.match(/p(?:2b|[1-7])/)[0]] + ' →';
       }
     })();
   </script>
