@@ -772,8 +772,36 @@ body:not(.quiz) .ux-cloze .hi.ex-a:has(> mark:not(.ux-rev)) { border-bottom-colo
   border-left: 2px solid rgba(148, 163, 184, 0.22);
 }
 .ux-detail .li {
-  margin-bottom: 7px;
-  line-height: 1.72;
+  margin-bottom: 8px;
+  line-height: 1.75;
+}
+
+/* 하단 시험 출제 · 암기 포인트 전용 박스 (.ux-memo) */
+.cols > .g.ux-memo {
+  margin-top: 22px;
+  padding: 14px 16px 12px;
+  border-radius: 10px;
+  background: rgba(240, 202, 114, 0.045);
+  border: 1px solid rgba(240, 202, 114, 0.24);
+}
+.cols > .g.ux-memo > h4 {
+  color: #f6d57a;
+}
+.ux-memo-tag {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  background: rgba(240, 202, 114, 0.16);
+  color: #f6d57a;
+  vertical-align: middle;
+}
+.ux-memo .li {
+  margin-top: 6px;
+  line-height: 1.68;
 }
 
 /* 쉬운 설명 인라인 펼침 (.ux-ex-notes) */
