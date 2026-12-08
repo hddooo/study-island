@@ -153,4 +153,22 @@ def fused_patches(include_def: bool = False) -> tuple[Patch, ...]:
             old="관련 학습 연동",
             new="관련 노트 연동",
         ),
+        Patch(
+            id="research-doctitle-hub",
+            desc="브라우저 탭 title(허브): Part N 만 표시",
+            old="document.title=chMap[pid].title+' — 선택';",
+            new="document.title=chMap[pid].num;",
+        ),
+        Patch(
+            id="research-doctitle-qe",
+            desc="브라우저 탭 title(퀴즈·실전): Part N 만 표시 (#loc 는 유지)",
+            old="    $('loc').textContent=label(h);\n    document.title=label(h);",
+            new="    $('loc').textContent=label(h);\n    document.title=chMap[pid].num;",
+        ),
+        Patch(
+            id="research-doctitle-rd",
+            desc="브라우저 탭 title(본문): Part N 만 표시 (#loc 는 유지)",
+            old="$('loc').textContent=label(cur);document.title=label(cur);",
+            new="$('loc').textContent=label(cur);document.title=chMap[pid].num;",
+        ),
     )
