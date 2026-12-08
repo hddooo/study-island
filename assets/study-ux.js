@@ -106,7 +106,7 @@
 
   function setupInlineExplain() {
     [].slice.call(doc.querySelectorAll('.fused .cols')).forEach(function (cols) {
-      [].slice.call(cols.querySelectorAll('.def, .li, .li2, .tip, .dim')).forEach(function (blk) {
+      [].slice.call(cols.querySelectorAll('.def, .li, .li2, .tip, .dim, .ux-4v')).forEach(function (blk) {
         if (closest(blk, 'table')) return;
         var exs = [].slice.call(blk.querySelectorAll('.ex'));
         if (!exs.length) return;

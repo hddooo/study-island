@@ -894,3 +894,164 @@ body:not(.quiz) .ux-cloze mark:not(.ux-rev) .gl-a {
   border-bottom-color: transparent;
   pointer-events: none;
 }
+
+/* ==========================================================================
+ * v17 사람 중심 가독성 타이포그래피 & 4단 블록 (.ux-tech / .ux-4s / .ux-4r)
+ * ========================================================================== */
+.fused .fz-txt,
+.fused .cols .def,
+.fused .cols .li,
+.fused .cols .li2,
+.fused .cols .dim,
+.fused .cols .ux-4v {
+  line-height: 1.78;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  letter-spacing: -0.005em;
+}
+
+.ux-detail:has(> .ux-tech) {
+  border-left: none;
+  padding-left: 0;
+  margin-top: 6px;
+}
+
+/* 독립 기술/개념 카드 (.ux-tech) */
+.ux-tech {
+  margin-top: 16px;
+  padding: 12px 14px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.026);
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  border-left: 2.5px solid rgba(56, 189, 248, 0.55);
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.ux-tech:first-child {
+  margin-top: 6px;
+}
+
+.ux-tech-hd {
+  margin: 0 0 10px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.12);
+  font-size: 0.96em;
+  font-weight: 700;
+  line-height: 1.45;
+  color: var(--ink-strong, #edf1f7);
+  word-break: keep-all;
+}
+
+.ux-tech > .li {
+  margin-top: 6px;
+  margin-bottom: 0;
+}
+
+.ux-tech > .li:first-of-type {
+  margin-top: 0;
+}
+
+/* 개념 · 배경 · 강점 · 약점 2열 정렬 그리드 (.ux-4s > .ux-4r) */
+.ux-4s {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.ux-detail > .ux-4s {
+  margin: 4px 0 6px;
+}
+
+.ux-4r {
+  display: grid;
+  grid-template-columns: 3.4rem minmax(0, 1fr);
+  column-gap: 10px;
+  row-gap: 4px;
+  align-items: start;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.ux-4k {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 3.4rem;
+  min-height: 22px;
+  margin-top: 3px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  border: 1px solid transparent;
+  box-sizing: border-box;
+}
+
+/* 라벨 배지 4색 구분: 개념=블루 · 배경=슬레이트 · 강점=에메랄드 · 약점=앰버 */
+.ux-4k.is-def {
+  background: rgba(56, 189, 248, 0.14);
+  border-color: rgba(56, 189, 248, 0.36);
+  color: #7dd3fc;
+}
+
+.ux-4k.is-bg {
+  background: rgba(148, 163, 184, 0.14);
+  border-color: rgba(148, 163, 184, 0.34);
+  color: #cbd5e1;
+}
+
+.ux-4k.is-pro {
+  background: rgba(52, 211, 153, 0.14);
+  border-color: rgba(52, 211, 153, 0.36);
+  color: #86dfa1;
+}
+
+.ux-4k.is-con {
+  background: rgba(245, 158, 11, 0.15);
+  border-color: rgba(245, 158, 11, 0.40);
+  color: #f6d57a;
+}
+
+.ux-4v {
+  min-width: 0;
+  color: var(--ink, #c4cddb);
+}
+
+.ux-4v b,
+.ux-4v strong {
+  color: var(--ink-strong, #edf1f7);
+}
+
+.ux-4r > .ux-ex-notes {
+  grid-column: 2;
+  margin: 2px 0 0;
+}
+
+.ux-detail > .dim {
+  margin-top: 12px;
+}
+
+@media (max-width: 640px) {
+  .ux-tech {
+    margin-top: 14px;
+    padding: 11px 12px;
+  }
+
+  .ux-4r {
+    grid-template-columns: 3.1rem minmax(0, 1fr);
+    column-gap: 8px;
+  }
+
+  .ux-4k {
+    width: 3.1rem;
+    font-size: 11px;
+    padding: 2px 4px;
+  }
+}
