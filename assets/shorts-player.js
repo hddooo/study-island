@@ -20,9 +20,39 @@
   var doc = global.document;
 
   /* =========================================================================
-   * 숏츠 카탈로그 (확장 시 여기에 항목 + assets/videos/<id>.mp4 만 추가)
+   * 숏츠 카탈로그 — Part 2 암호학 14/14 전 단원 (확장 시 항목 + assets/videos/<id>.mp4 추가)
    * ========================================================================= */
   var CATALOG = [
+    {
+      id: 'crypto-basics',
+      sec: 'p2-1',
+      part: 'p2',
+      title: '케르크호프스 · 정보 은닉 4형제 · 혼돈 vs 확산',
+      tier: 'A',
+      exams: 5,
+      dur: 35,
+      trap: '워터마킹은 저작권자(판매자) 정보, 핑거프린팅은 불법 유출자 추적용 구매자 정보를 삽입하며 키 공간은 충분히 크게 설계한다.'
+    },
+    {
+      id: 'classical',
+      sec: 'p2-2',
+      part: 'p2',
+      title: '고전 암호 — 전치 · 단일 치환 · 다중 치환 · 플레이페어',
+      tier: 'B',
+      exams: 2,
+      dur: 35,
+      trap: '시저·아핀(ax+b mod 26)은 단일 치환이라 빈도 분석에 취약하며, 비즈네르는 트리테미우스 표의 행을 키워드마다 바꾸는 다중 치환이다.'
+    },
+    {
+      id: 'sym-asym',
+      sec: 'p2-3',
+      part: 'p2',
+      title: '대칭키 vs 공개키 — 열쇠 개수 공식과 실전 역할 분담',
+      tier: 'B',
+      exams: 4,
+      dur: 35,
+      trap: 'n명 통신 시 대칭키는 n(n-1)/2개, 공개키는 2n개가 필요하며 대칭키는 본문 고속 암호화·공개키는 키 교환과 전자서명에 쓴다.'
+    },
     {
       id: 'feistel',
       sec: 'p2-4',
@@ -30,7 +60,7 @@
       title: '스트림 vs 블록 · Feistel 1라운드 vs SPN',
       tier: 'A',
       exams: 6,
-      dur: 35,
+      dur: 33,
       trap: 'RC4·A5/1·AES-CFB는 스트림, RC5·IDEA·Blowfish는 블록 암호이며 모든 블록 암호가 Feistel은 아니다(AES·ARIA는 SPN).'
     },
     {
@@ -50,7 +80,7 @@
       title: '블록 운용 모드 5종(ECB~CTR) + AEAD(GCM·CCM)',
       tier: 'S',
       exams: 10,
-      dur: 40,
+      dur: 37,
       trap: 'CFB·OFB·CTR은 복호화에도 복호 함수(DK)가 아닌 암호화 함수(EK)를 쓰며, CCM은 CTR+CBC-MAC에 동일한 키 1개를 사용한다.'
     },
     {
@@ -60,8 +90,28 @@
       title: '공개키 3대장(RSA·DH·ECC) & 경채 손계산 1컷',
       tier: 'S',
       exams: 19,
-      dur: 40,
+      dur: 38,
       trap: 'Diffie-Hellman은 키 교환 전용이라 전자서명 불가 + 상대 인증이 없어 MITM에 취약하다.'
+    },
+    {
+      id: 'hybrid-prng',
+      sec: 'p2-8',
+      part: 'p2b',
+      title: '하이브리드 암호 · PBE(KEK) · 종단 간 vs 링크 암호화',
+      tier: 'S',
+      exams: 9,
+      dur: 35,
+      trap: '종단 간 암호화는 라우팅을 위해 헤더는 평문·페이로드만 암호화하며, PBE는 KDF로 KEK를 생성해 세션키를 잠근다.'
+    },
+    {
+      id: 'cryptanalysis',
+      sec: 'p2-9',
+      part: 'p2b',
+      title: '암호 해독 4대 공격 모델(COA~CCA) & 차분 · 선형 해독',
+      tier: 'B',
+      exams: 4,
+      dur: 35,
+      trap: '선형 해독은 기지 평문 공격(KPA), 차분 해독은 선택 평문 공격(CPA)이며 재전송 공격은 타임스탬프·순서번호·비표(nonce)로 방어한다.'
     },
     {
       id: 'sha3',
@@ -70,8 +120,38 @@
       title: '해시 3대 저항성 · 생일 공격 · SHA-3 스펀지 구조',
       tier: 'S',
       exams: 7,
-      dur: 35,
+      dur: 39,
       trap: '생일 공격(2^(n/2))은 강한 충돌 저항성을 위협하며, SHA-1(80단계)·SHA-256(64단계)·SHA-512(80단계)와 SHA-3 입력 무제한을 구분한다.'
+    },
+    {
+      id: 'mac-hmac',
+      sec: 'p2-11',
+      part: 'p2b',
+      title: '해시 vs MAC vs 전자서명 3자 대조 & HMAC',
+      tier: 'A',
+      exams: 6,
+      dur: 35,
+      trap: 'MAC은 대칭키 공유로 부인방지가 불가능하며, HMAC(RFC 2104)은 SHA 계열뿐 아니라 MD5 등 어떤 반복 해시든 수정 없이 교체 가능하다.'
+    },
+    {
+      id: 'digital-sig',
+      sec: 'p2-12',
+      part: 'p2b',
+      title: '전자서명 원리(기밀성 X) & 특수 전자서명 5종',
+      tier: 'A',
+      exams: 6,
+      dur: 35,
+      trap: '전자서명은 송신자 개인키로 서명·송신자 공개키로 검증하며 기밀성은 제공하지 않는다(은닉=내용 미열람, 부인방지 서명=서명자 협조 필요).'
+    },
+    {
+      id: 'pki-x509',
+      sec: 'p2-13',
+      part: 'p2b',
+      title: 'PKI(CA·RA·LDAP) · X.509 인증서 · CRL vs OCSP',
+      tier: 'A',
+      exams: 6,
+      dur: 35,
+      trap: 'RA는 신원 확인만 하며 인증서·CRL을 직접 발행하지 않고, X.509 인증서에 개인키는 절대 없으며 한국거래소(KRX)는 CA가 아니다.'
     },
     {
       id: 'kerberos',
@@ -80,7 +160,7 @@
       title: '니덤-슈로더 → 커버로스(AS·TGT·TGS) 6단계 흐름',
       tier: 'B',
       exams: 2,
-      dur: 35,
+      dur: 39,
       trap: '커버로스는 공개키가 아닌 대칭키 기반 중앙집중 SSO(KDC=AS+TGS)이며, 시간 동기화가 필수이고 KDC는 단일 실패 지점(SPOF)이다.'
     }
   ];

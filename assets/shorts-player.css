@@ -12,6 +12,10 @@
   box-sizing: border-box;
 }
 
+.cols > .sp-slot {
+  margin: 18px 0 4px;
+}
+
 .sp-card,
 .sp-card * {
   box-sizing: border-box;
