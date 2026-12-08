@@ -20,9 +20,21 @@
   var doc = global.document;
 
   /* =========================================================================
-   * 숏츠 카탈로그 — Part 2 암호학 14/14 전 단원 (확장 시 항목 + assets/videos/<id>.mp4 추가)
+   * 숏츠 카탈로그 — Part 1~7 핵심 24편 (확장 시 항목 + assets/videos/<id>.mp4 추가)
    * ========================================================================= */
   var CATALOG = [
+    /* Part 1 */
+    {
+      id: 'cia-triad',
+      sec: 'p1-1',
+      part: 'p1',
+      title: '정보보호 3대 목표(CIA) + 위협 짝짓기 1초 컷',
+      tier: 'A',
+      exams: 5,
+      dur: 30,
+      trap: "'신뢰성'은 정보보호 3대 목표(CIA)가 아니며, 부인(Repudiation)과 재전송(Replaying)은 적극적 공격으로 무결성 위협에 포함된다."
+    },
+    /* Part 2 (14/14 전 단원) */
     {
       id: 'crypto-basics',
       sec: 'p2-1',
@@ -162,6 +174,101 @@
       exams: 2,
       dur: 39,
       trap: '커버로스는 공개키가 아닌 대칭키 기반 중앙집중 SSO(KDC=AS+TGS)이며, 시간 동기화가 필수이고 KDC는 단일 실패 지점(SPOF)이다.'
+    },
+    /* Part 3 */
+    {
+      id: 'user-auth',
+      sec: 'p3-2',
+      part: 'p3',
+      title: '사용자 인증 3요소 · 솔팅 · 생체 FAR/FRR/EER',
+      tier: 'S',
+      exams: 9,
+      dur: 35,
+      trap: '솔팅(Salting)은 레인보우·사전 공격은 막지만 단일 계정 전수(Brute-force) 공격까지 완전히 차단하진 못하며, 지문·망막·얼굴·정맥은 모두 생리학적 특성이다.'
+    },
+    {
+      id: 'security-models',
+      sec: 'p3-5',
+      part: 'p3',
+      title: '보안 모델 4대장 — BLP · Biba · Clark-Wilson · 만리장성',
+      tier: 'A',
+      exams: 5,
+      dur: 35,
+      trap: "BLP는 기밀성(No Read Up·No Write Down), Biba는 무결성(정반대)이며, 클락-윌슨도 상업용 '무결성' 모델이다."
+    },
+    /* Part 4 */
+    {
+      id: 'unix-linux',
+      sec: 'p4-3',
+      part: 'p4',
+      title: '리눅스 실무 3종 — chmod/SetUID · crontab · 5대 로그',
+      tier: 'A',
+      exams: 6,
+      dur: 40,
+      trap: "SetUID 실행 시 ruid는 실행자·euid는 파일 소유자이며, crontab 순서는 '분 시 일 월 요일(0=일)', utmp는 바이너리라 cat이 아닌 who/w로 조회한다."
+    },
+    {
+      id: 'cloud-container',
+      sec: 'p4-8',
+      part: 'p4',
+      title: '클라우드 IaaS·PaaS·SaaS · 가상화 vs 컨테이너(K8s)',
+      tier: 'A',
+      exams: 6,
+      dur: 35,
+      trap: 'Hyper-V는 리눅스가 아닌 MS 윈도우 하이퍼바이저이며, 컨테이너는 게스트 OS 없이 호스트 OS 커널을 공유해 오버헤드가 적다.'
+    },
+    /* Part 5 */
+    {
+      id: 'osi-tcpip',
+      sec: 'p5-1',
+      part: 'p5',
+      title: 'OSI 7계층별 보안 기술 & Well-Known 포트 1컷',
+      tier: 'A',
+      exams: 5,
+      dur: 35,
+      trap: 'IPSec은 3계층(네트워크), PPTP·L2TP는 2계층, SSL/TLS는 전송~응용, Kerberos·SET은 응용 계층이며 네트워크 장비 SW 가상화는 NFV다.'
+    },
+    /* Part 6 */
+    {
+      id: 'web-attacks',
+      sec: 'p6-2',
+      part: 'p6',
+      title: '웹 4대 공격 1초 구분 — SQLi · XSS · CSRF · 파일업로드',
+      tier: 'S',
+      exams: 7,
+      dur: 40,
+      trap: '< > & 특수문자 인코딩은 XSS 대책이고 SQL 인젝션 핵심 대책은 PreparedStatement(바인드 변수)이며, 로그인 세션을 악용한 위조 요청은 CSRF다.'
+    },
+    {
+      id: 'ssl-tls',
+      sec: 'p6-3',
+      part: 'p6',
+      title: 'SSL/TLS 4대 하위 프로토콜 & 핸드셰이크 순서',
+      tier: 'S',
+      exams: 7,
+      dur: 35,
+      trap: '데이터 단편화·압축·MAC(HMAC, CBC-MAC 아님)·암호화를 수행하는 것은 Record 프로토콜이며, 핸드셰이크에서 서버 인증이 클라이언트 인증보다 먼저다.'
+    },
+    {
+      id: 'ecommerce-set',
+      sec: 'p6-6',
+      part: 'p6',
+      title: 'SET 이중서명(OI·PI 분리) & 블록체인 합의(PoW·BFT)',
+      tier: 'S',
+      exams: 10,
+      dur: 35,
+      trap: "SET 이중서명은 카드사용자의 '개인키'로 서명하며, 절차가 복잡해 널리 보급되지 못했고 BFT 계열 합의는 분기(Fork)가 없다."
+    },
+    /* Part 7 */
+    {
+      id: 'law-privacy',
+      sec: 'p7-6',
+      part: 'p7',
+      title: '개보법 · 망법 · 클라우드법 핵심 숫자 7개 총정리',
+      tier: 'S',
+      exams: 15,
+      dur: 40,
+      trap: "개보법 유출 통지는 72시간(망법 침해사고 24시간)이며, 제3자 제공 고지에 '수집 출처'·유출 통지에 '운영 시스템 정보'는 포함되지 않는다."
     }
   ];
 
@@ -326,6 +433,7 @@
   function buildCard(meta, existingCaWrap) {
     var rootPath = assetRoot();
     var srcUrl = meta.src || (rootPath + 'assets/videos/' + meta.id + '.mp4');
+    var posterUrl = meta.poster !== undefined ? meta.poster : (rootPath + 'assets/videos/posters/' + meta.id + '.jpg');
 
     var card = el('div', 'sp-card' + (existingCaWrap ? ' has-ca' : ''));
     card.setAttribute('data-sp-mounted', '1');
@@ -394,7 +502,7 @@
     video.setAttribute('webkit-playsinline', '');
     video.preload = 'metadata';
     video.src = srcUrl;
-    if (meta.poster) video.poster = meta.poster;
+    if (posterUrl) video.poster = posterUrl;
     video.setAttribute('aria-label', (meta.title || meta.id) + ' 핵심 숏츠 영상');
 
     var fallback = el('div', 'sp-fallback');
