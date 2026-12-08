@@ -17,7 +17,7 @@
 (function (global) {
   'use strict';
 
-  var VERSION = '1.0.0';
+  var VERSION = '1.1.0';
   var UX_KEY = 'si_ux';
   var doc = global.document;
   var B = null;   // init() 에서 document.body 로 설정 (head 에서 로드돼도 안전)
@@ -29,6 +29,7 @@
   var ux = readJSON(UX_KEY);
   ux.fold = ux.fold || {};      // { '<sec>:<g>': 1 , '<sec>:<g>.<s>': 1 }
   ux.mode = ux.mode || 'hard';  // 복습 큐 모드
+  if (ux.exOpen === undefined) ux.exOpen = true;  // 기본 ON: 쉬운 설명 인라인 펼침
   function saveUx() { try { global.localStorage.setItem(UX_KEY, JSON.stringify(ux)); } catch (e) { /* 저장 불가 환경 무시 */ } }
   function appState() {
     var s = readJSON('srv5');
@@ -53,6 +54,84 @@
   function visible(e) { return !!(e && e.getClientRects().length); }
   function sections() { return [].slice.call(doc.querySelectorAll('section.sec')); }
   function onSections() { return [].slice.call(doc.querySelectorAll('section.sec.on')); }
+
+  // ------------------------------------------------------------------ 0) 쉬운 설명 인라인 펼침
+  var exBtns = [];
+
+  function exTermBefore(ex) {
+    var n = ex.previousSibling;
+    while (n && n.nodeType === 3 && !n.textContent.trim()) n = n.previousSibling;
+    if (!n) return '';
+    if (n.nodeType === 1 && n.classList && n.classList.contains('ex-a')) {
+      var t = n.textContent.replace(/\s+/g, ' ').trim();
+      return t.length > 24 ? t.slice(0, 22) + '…' : t;
+    }
+    if (ex.parentElement && ex.parentElement.classList && ex.parentElement.classList.contains('ex-a')) {
+      var pt = ex.parentElement.textContent.replace(ex.textContent, '').replace(/\s+/g, ' ').trim();
+      return pt.length > 24 ? pt.slice(0, 22) + '…' : pt;
+    }
+    return '';
+  }
+
+  function makeExNotes(exList, isTable) {
+    var box = el('div', 'ux-ex-notes' + (isTable ? ' is-table' : ''));
+    exList.forEach(function (ex) {
+      var txt = ex.textContent.replace(/\s+/g, ' ').trim();
+      if (!txt) return;
+      var row = el('div', 'ux-ex-row');
+      var term = exTermBefore(ex);
+      if (term) row.appendChild(el('span', 'ux-ex-term', term));
+      row.appendChild(doc.createTextNode(txt));
+      box.appendChild(row);
+    });
+    return box.children.length ? box : null;
+  }
+
+  function applyExState(showToast) {
+    B.classList.toggle('ux-ex-open', !!ux.exOpen);
+    exBtns.forEach(function (b) {
+      b.textContent = ux.exOpen ? '설명:펼침' : '설명:접힘';
+      b.setAttribute('aria-pressed', ux.exOpen ? 'true' : 'false');
+      b.classList.toggle('is-on', !!ux.exOpen);
+    });
+    if (showToast) toast(ux.exOpen ? '쉬운 설명을 본문 아래에 바로 펼칩니다' : '쉬운 설명을 클릭 툴팁으로 접습니다');
+  }
+
+  function toggleExOpen() {
+    ux.exOpen = !ux.exOpen;
+    saveUx();
+    applyExState(true);
+  }
+
+  function setupInlineExplain() {
+    [].slice.call(doc.querySelectorAll('.fused .cols')).forEach(function (cols) {
+      [].slice.call(cols.querySelectorAll('.def, .li, .li2, .tip, .dim')).forEach(function (blk) {
+        if (closest(blk, 'table')) return;
+        var exs = [].slice.call(blk.querySelectorAll('.ex'));
+        if (!exs.length) return;
+        var box = makeExNotes(exs, false);
+        if (box && blk.parentNode) blk.parentNode.insertBefore(box, blk.nextSibling);
+      });
+      [].slice.call(cols.querySelectorAll('table')).forEach(function (tbl) {
+        var exs = [].slice.call(tbl.querySelectorAll('.ex'));
+        if (!exs.length) return;
+        var box = makeExNotes(exs, true);
+        var host = closest(tbl, '.ux-cmp') || tbl;
+        if (box && host.parentNode) host.parentNode.insertBefore(box, host.nextSibling);
+      });
+    });
+
+    sections().forEach(function (sec) {
+      if (!sec.querySelector('.fused .ex')) return;
+      var bar = sec.querySelector('.sec-bar');
+      if (!bar) return;
+      var eb = btn('ux-ex-btn', '설명:펼침', '쉬운 설명 본문 펼침 ↔ 클릭 툴팁 (e)');
+      eb.addEventListener('click', toggleExOpen);
+      bar.appendChild(eb);
+      exBtns.push(eb);
+    });
+    applyExState(false);
+  }
 
   // ------------------------------------------------------------------ 1) 개념 계층 접기
   var groups = [];   // { sec, g, key, h4, btn, cloze }
@@ -358,6 +437,7 @@
   var KEYS = [
     ['j / k', '다음 / 이전 개념 제목으로 이동'],
     ['o', '이 소단원 개요 보기(제목만) ↔ 모두 펼치기'],
+    ['e', '쉬운 설명 본문 펼침 ↔ 클릭 툴팁'],
     ['c', '지금 읽는 개념의 빈칸만 가리기 ↔ 해제'],
     ['n / p', '복습 큐 다음 / 이전 단원'],
     ['d', '외움 ✓ 표시 ↔ 해제'],
@@ -434,6 +514,7 @@
       case 'j': jump(1); break;
       case 'k': jump(-1); break;
       case 'o': if (sec) toggleOutline(sec); break;
+      case 'e': toggleExOpen(); break;
       case 'c':
         info = groups.filter(function (x) { return x.g === currentGroup; })[0];
         if (info) toggleCloze(info); else toast('가릴 개념 그룹이 없습니다');
@@ -454,6 +535,7 @@
     started = true;
     B = doc.body;
     B.classList.add('ux-on');
+    setupInlineExplain();
     setupFold();
     setupTables();
     setupDock();
