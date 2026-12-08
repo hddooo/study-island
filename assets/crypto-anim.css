@@ -1,0 +1,800 @@
+/* ==========================================================================
+ * Study Island v9 — 암호학 6종 단계별 애니메이션 전용 다크 CSS (crypto-anim.css)
+ * --------------------------------------------------------------------------
+ * - study-island-v2.css 다크 팔레트(#111318 / --surface / --sky #38BDF8 /
+ *   --accent #F0CA72 / --ok-ink #34D399)와 100% 통일
+ * - 840px 단일 정렬 축 내장 · 375px 모바일 가로 오버플로우 0px
+ * - SVG 요소 및 HTML 블록(.ca-box, .ca-val, .ca-grid4) 양용 대응
+ * - prefers-reduced-motion: reduce 완전 대응
+ * ========================================================================== */
+
+/* --------------------------------------------------------------------------
+ * 1. 애니메이션 전용 로컬 토큰 (study-island-v2.css 변수 자동 상속 + 독립 폴백)
+ * -------------------------------------------------------------------------- */
+.ca-wrap {
+  --ca-canvas: #111318;
+  --ca-surface: var(--surface, #161922);
+  --ca-surface-2: var(--surface-2, #1e222e);
+  --ca-surface-3: var(--surface-3, #232836);
+  --ca-line: var(--line, #252a36);
+  --ca-line-hi: var(--line-hi, #343b4c);
+
+  --ca-ink-strong: var(--ink-strong, #edf1f7);
+  --ca-ink: var(--ink, #b9c2d0);
+  --ca-ink-muted: var(--ink-muted, #828d9f);
+
+  /* 3대 시맨틱 액센트 (WCAG AA~AAA 실측) */
+  --ca-sky: var(--sky, #38bdf8);
+  --ca-sky-ink: #7dd3fc;
+  --ca-sky-text: #e0f2fe;
+  --ca-sky-bg: #132638;
+  --ca-sky-bd: rgba(56, 189, 248, 0.56);
+  --ca-sky-glow: rgba(56, 189, 248, 0.34);
+
+  --ca-done: #34d399;
+  --ca-done-ink: #a7f3d0;
+  --ca-done-bg: #102820;
+  --ca-done-bd: rgba(52, 211, 153, 0.52);
+
+  --ca-gold: #f0ca72;
+  --ca-gold-ink: #f6df9e;
+  --ca-gold-bg: #282113;
+  --ca-gold-bd: rgba(240, 202, 114, 0.50);
+
+  --ca-box-bg: #1a1e28;
+  --ca-box-bd: #394154;
+  --ca-arrow-idle: #5d677c;
+
+  --ca-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --ca-mono: var(--font-mono, 'JetBrains Mono', 'Nanum Gothic Coding', 'D2Coding', ui-monospace, monospace);
+  --ca-sans: var(--font-sans, 'Pretendard Variable', 'Pretendard', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif);
+}
+
+/* --------------------------------------------------------------------------
+ * 2. 카드 래퍼 (.ca-wrap) & 상단 바 (.ca-top · .ca-title · .ca-tabs)
+ * -------------------------------------------------------------------------- */
+.ca-wrap {
+  margin: 14px 0 18px;
+  min-width: 0;
+  max-width: 100%;
+  background: var(--ca-surface);
+  border: 1px solid var(--ca-line-hi);
+  border-radius: 14px;
+  overflow: hidden;
+  font-family: var(--ca-sans);
+  color: var(--ca-ink);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.24);
+}
+
+.ca-wrap *,
+.ca-wrap *::before,
+.ca-wrap *::after {
+  box-sizing: border-box;
+}
+
+.ca-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 12px;
+  padding: 13px 16px;
+  background: rgba(255, 255, 255, 0.02);
+  border-bottom: 1px solid var(--ca-line);
+}
+
+.ca-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.35;
+  color: var(--ca-ink-strong);
+}
+
+.ca-title::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--ca-sky);
+  box-shadow: 0 0 8px var(--ca-sky-glow);
+  flex: none;
+}
+
+.ca-tabs {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.ca-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+button.ca-tab {
+  flex: none;
+  height: 30px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: 1px solid var(--ca-line);
+  background: var(--ca-surface-2);
+  color: #9ba6b8;
+  font-family: var(--ca-sans);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+}
+
+button.ca-tab:hover {
+  border-color: var(--ca-line-hi);
+  color: var(--ca-ink-strong);
+}
+
+button.ca-tab[aria-selected="true"] {
+  background: var(--ca-sky-bg);
+  border-color: var(--ca-sky-bd);
+  color: var(--ca-sky-ink);
+  font-weight: 700;
+}
+
+button.ca-tab:focus-visible,
+button.ca-btn:focus-visible {
+  outline: 2px solid var(--ca-sky);
+  outline-offset: 2px;
+}
+
+/* --------------------------------------------------------------------------
+ * 3. 애니메이션 무대 (.ca-stage)
+ * -------------------------------------------------------------------------- */
+.ca-stage {
+  position: relative;
+  padding: 18px 16px;
+  min-width: 0;
+  max-width: 100%;
+  background: var(--ca-canvas);
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+}
+
+.ca-stage svg {
+  display: block;
+  width: 100%;
+  max-width: 600px;
+  height: auto;
+  margin: 0 auto;
+  font-family: var(--ca-sans);
+  overflow: visible;
+}
+
+/* --------------------------------------------------------------------------
+ * 4. 무대 노드 (.ca-box) — HTML 블록 & SVG 요소 동시 대응 + 4종 상태
+ * -------------------------------------------------------------------------- */
+
+/* 4-1. HTML 블록 .ca-box */
+.ca-stage .ca-box {
+  background: var(--ca-box-bg);
+  border: 1.5px solid var(--ca-box-bd);
+  border-radius: 9px;
+  color: #dce3ee;
+  transition:
+    background-color 0.24s var(--ca-ease),
+    border-color 0.24s var(--ca-ease),
+    color 0.24s var(--ca-ease),
+    box-shadow 0.24s var(--ca-ease),
+    opacity 0.24s var(--ca-ease),
+    transform 0.24s var(--ca-ease);
+}
+
+.ca-stage .ca-box.is-active {
+  background: var(--ca-sky-bg);
+  border-color: var(--ca-sky);
+  color: var(--ca-sky-text);
+  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.16), 0 0 18px rgba(56, 189, 248, 0.24);
+  animation: ca-pulse 1.9s ease-in-out infinite;
+}
+
+.ca-stage .ca-box.is-done {
+  background: var(--ca-done-bg);
+  border-color: var(--ca-done);
+  color: var(--ca-done-ink);
+  box-shadow: 0 0 0 2px rgba(52, 211, 153, 0.14);
+}
+
+.ca-stage .ca-box.is-accent {
+  background: var(--ca-gold-bg);
+  border-color: var(--ca-gold);
+  color: var(--ca-gold-ink);
+  box-shadow: 0 0 0 2px rgba(240, 202, 114, 0.14);
+}
+
+.ca-stage .ca-box.is-dim {
+  opacity: 0.32;
+}
+
+/* 4-2. SVG 직접 도형 (.ca-box on rect/circle/ellipse/polygon) */
+.ca-stage svg .ca-box {
+  background: none;
+  border: none;
+  box-shadow: none;
+  fill: var(--ca-box-bg);
+  stroke: var(--ca-box-bd);
+  stroke-width: 1.4;
+  transform-box: fill-box;
+  transform-origin: center;
+  transition:
+    fill 0.24s var(--ca-ease),
+    stroke 0.24s var(--ca-ease),
+    stroke-width 0.24s var(--ca-ease),
+    opacity 0.24s var(--ca-ease),
+    filter 0.24s var(--ca-ease),
+    transform 0.24s var(--ca-ease);
+}
+
+.ca-stage svg .ca-box.is-active {
+  fill: var(--ca-sky-bg);
+  stroke: var(--ca-sky);
+  stroke-width: 2;
+  filter: drop-shadow(0 0 6px rgba(56, 189, 248, 0.45));
+  animation: ca-svg-pulse 1.9s ease-in-out infinite;
+}
+
+.ca-stage svg .ca-box.is-done {
+  fill: var(--ca-done-bg);
+  stroke: var(--ca-done);
+  stroke-width: 1.8;
+  filter: drop-shadow(0 0 4px rgba(52, 211, 153, 0.28));
+  animation: none;
+}
+
+.ca-stage svg .ca-box.is-accent {
+  fill: var(--ca-gold-bg);
+  stroke: var(--ca-gold);
+  stroke-width: 1.8;
+  filter: drop-shadow(0 0 4px rgba(240, 202, 114, 0.28));
+  animation: none;
+}
+
+.ca-stage svg .ca-box.is-dim {
+  opacity: 0.30;
+  filter: none;
+  animation: none;
+}
+
+/* 4-3. SVG 그룹 래퍼 (<g class="ca-box"><rect/><text/></g>) 자동 대응
+ * 주의: SVG <g> 의 stroke/stroke-width/filter 가 자식 <text> 에 상속되어 글자가 번지지 않도록 차단 */
+.ca-stage svg g.ca-box,
+.ca-stage svg g.ca-box.is-active,
+.ca-stage svg g.ca-box.is-done,
+.ca-stage svg g.ca-box.is-accent {
+  fill: none;
+  stroke: none;
+  stroke-width: 0;
+  filter: none;
+  animation: none;
+}
+
+.ca-stage svg g.ca-box > rect,
+.ca-stage svg g.ca-box > circle,
+.ca-stage svg g.ca-box > ellipse,
+.ca-stage svg g.ca-box > polygon {
+  fill: var(--ca-box-bg);
+  stroke: var(--ca-box-bd);
+  stroke-width: 1.4;
+  transition: fill 0.24s var(--ca-ease), stroke 0.24s var(--ca-ease), stroke-width 0.24s var(--ca-ease), filter 0.24s var(--ca-ease);
+}
+
+.ca-stage svg g.ca-box > text {
+  stroke: none;
+  stroke-width: 0;
+  fill: #dce3ee;
+  transition: fill 0.22s ease;
+}
+
+.ca-stage svg g.ca-box.is-active > rect,
+.ca-stage svg g.ca-box.is-active > circle,
+.ca-stage svg g.ca-box.is-active > ellipse,
+.ca-stage svg g.ca-box.is-active > polygon {
+  fill: var(--ca-sky-bg);
+  stroke: var(--ca-sky);
+  stroke-width: 2;
+  filter: drop-shadow(0 0 6px rgba(56, 189, 248, 0.45));
+  animation: ca-svg-pulse 1.9s ease-in-out infinite;
+}
+.ca-stage svg g.ca-box.is-active > text { fill: var(--ca-sky-text); font-weight: 700; }
+
+.ca-stage svg g.ca-box.is-done > rect,
+.ca-stage svg g.ca-box.is-done > circle,
+.ca-stage svg g.ca-box.is-done > ellipse,
+.ca-stage svg g.ca-box.is-done > polygon {
+  fill: var(--ca-done-bg);
+  stroke: var(--ca-done);
+  stroke-width: 1.8;
+  filter: drop-shadow(0 0 4px rgba(52, 211, 153, 0.28));
+}
+.ca-stage svg g.ca-box.is-done > text { fill: var(--ca-done-ink); font-weight: 700; }
+
+.ca-stage svg g.ca-box.is-accent > rect,
+.ca-stage svg g.ca-box.is-accent > circle,
+.ca-stage svg g.ca-box.is-accent > ellipse,
+.ca-stage svg g.ca-box.is-accent > polygon {
+  fill: var(--ca-gold-bg);
+  stroke: var(--ca-gold);
+  stroke-width: 1.8;
+  filter: drop-shadow(0 0 4px rgba(240, 202, 114, 0.28));
+}
+.ca-stage svg g.ca-box.is-accent > text { fill: var(--ca-gold-ink); font-weight: 700; }
+
+/* 독립 SVG 텍스트에도 상태 클래스 직접 적용 허용 */
+.ca-stage svg text.is-active { fill: var(--ca-sky-ink); font-weight: 700; }
+.ca-stage svg text.is-done { fill: var(--ca-done-ink); font-weight: 700; }
+.ca-stage svg text.is-accent { fill: var(--ca-gold-ink); font-weight: 700; }
+.ca-stage svg text.is-dim { opacity: 0.30; }
+
+/* --------------------------------------------------------------------------
+ * 5. 화살표 흐름 (.ca-arrow) — stroke-dashoffset 스트림 애니메이션
+ * -------------------------------------------------------------------------- */
+.ca-stage .ca-arrow {
+  fill: none;
+  stroke: var(--ca-arrow-idle);
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: stroke 0.22s ease, stroke-width 0.22s ease, opacity 0.22s ease;
+}
+
+.ca-stage .ca-arrow.is-active {
+  stroke: var(--ca-sky);
+  stroke-width: 2.3;
+  stroke-dasharray: 8 5;
+  stroke-dashoffset: 0;
+  filter: drop-shadow(0 0 4px rgba(56, 189, 248, 0.45));
+  animation: ca-flow 0.85s linear infinite;
+}
+
+.ca-stage .ca-arrow.is-active.is-rev {
+  animation-direction: reverse;
+}
+
+.ca-stage .ca-arrow.is-done {
+  stroke: var(--ca-done);
+  stroke-width: 2;
+  stroke-dasharray: none;
+}
+
+.ca-stage .ca-arrow.is-accent {
+  stroke: var(--ca-gold);
+  stroke-width: 2.1;
+  stroke-dasharray: 8 5;
+  animation: ca-flow 0.95s linear infinite;
+}
+
+.ca-stage .ca-arrow.is-dim {
+  opacity: 0.24;
+  stroke-dasharray: none;
+  animation: none;
+}
+
+/* --------------------------------------------------------------------------
+ * 6. 값 배지 (.ca-val) — 값 변경 pop 애니메이션 (HTML + SVG 겸용)
+ * -------------------------------------------------------------------------- */
+.ca-val {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--ca-gold-bd);
+  background: var(--ca-gold-bg);
+  color: var(--ca-gold-ink);
+  font-family: var(--ca-mono);
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+  animation: ca-pop 0.34s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.ca-val.is-active {
+  border-color: var(--ca-sky-bd);
+  background: var(--ca-sky-bg);
+  color: var(--ca-sky-text);
+}
+
+.ca-val.is-done {
+  border-color: var(--ca-done-bd);
+  background: var(--ca-done-bg);
+  color: var(--ca-done-ink);
+}
+
+.ca-val.is-dim {
+  opacity: 0.32;
+}
+
+.ca-val.is-pop {
+  animation: ca-pop-alt 0.34s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* SVG 내부 .ca-val (<text class="ca-val"> 또는 <g class="ca-val">) */
+.ca-stage svg .ca-val {
+  display: inline;
+  padding: 0;
+  border: none;
+  background: none;
+  fill: var(--ca-gold-ink);
+  font-family: var(--ca-mono);
+  font-weight: 700;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.ca-stage svg .ca-val.is-active { fill: var(--ca-sky-text); }
+.ca-stage svg .ca-val.is-done { fill: var(--ca-done-ink); }
+
+/* --------------------------------------------------------------------------
+ * 7. AES 4×4 State 격자 (.ca-grid4 > .ca-cell)
+ * -------------------------------------------------------------------------- */
+.ca-grid4 {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  width: 100%;
+  max-width: 256px;
+  margin: 0 auto;
+}
+
+.ca-grid4 > .ca-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 1 / 1;
+  min-height: 46px;
+  padding: 4px;
+  border-radius: 8px;
+  border: 1.5px solid var(--ca-box-bd);
+  background: var(--ca-box-bg);
+  color: #dce3ee;
+  font-family: var(--ca-mono);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+  transition:
+    transform 0.30s var(--ca-ease),
+    background-color 0.22s var(--ca-ease),
+    border-color 0.22s var(--ca-ease),
+    color 0.22s var(--ca-ease),
+    box-shadow 0.22s var(--ca-ease),
+    opacity 0.22s var(--ca-ease);
+}
+
+.ca-grid4 > .ca-cell.is-active {
+  background: var(--ca-sky-bg);
+  border-color: var(--ca-sky);
+  color: var(--ca-sky-text);
+  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.22), 0 0 14px rgba(56, 189, 248, 0.28);
+  animation: ca-pulse 1.9s ease-in-out infinite;
+}
+
+.ca-grid4 > .ca-cell.is-done {
+  background: var(--ca-done-bg);
+  border-color: var(--ca-done);
+  color: var(--ca-done-ink);
+}
+
+.ca-grid4 > .ca-cell.is-accent {
+  background: var(--ca-gold-bg);
+  border-color: var(--ca-gold);
+  color: var(--ca-gold-ink);
+}
+
+.ca-grid4 > .ca-cell.is-dim {
+  opacity: 0.30;
+}
+
+/* --------------------------------------------------------------------------
+ * 8. 단계 해설 바 (.ca-cap · .ca-step-no · .ca-step-txt)
+ * -------------------------------------------------------------------------- */
+.ca-cap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  background: #181c26;
+  border-top: 1px solid var(--ca-line);
+  border-bottom: 1px solid var(--ca-line);
+  min-height: 48px;
+}
+
+.ca-step-no {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: #132435;
+  border: 1px solid var(--ca-sky-bd);
+  color: var(--ca-sky-ink);
+  font-family: var(--ca-mono);
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.ca-step-txt {
+  flex: 1;
+  min-width: 0;
+  color: #e2e8f0;
+  font-size: 13.5px;
+  font-weight: 500;
+  line-height: 1.55;
+  word-break: keep-all;
+}
+
+/* --------------------------------------------------------------------------
+ * 9. 하단 재생 컨트롤 (.ca-ctrl · button.ca-btn)
+ * -------------------------------------------------------------------------- */
+.ca-ctrl {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 11px 16px;
+  background: var(--ca-surface);
+}
+
+button.ca-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 8px;
+  border: 1px solid var(--ca-line-hi);
+  background: var(--ca-surface-2);
+  color: #c8d1df;
+  font-family: var(--ca-sans);
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease, transform 0.1s ease;
+}
+
+button.ca-btn:hover:not(:disabled) {
+  background: var(--ca-surface-3);
+  border-color: #485266;
+  color: var(--ca-ink-strong);
+}
+
+button.ca-btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+button.ca-btn:disabled {
+  opacity: 0.36;
+  cursor: not-allowed;
+}
+
+/* 재생 Primary CTA (.ca-play) */
+button.ca-btn.ca-play {
+  min-width: 82px;
+  background: var(--ca-sky);
+  border-color: var(--ca-sky);
+  color: #0b111a;
+}
+
+button.ca-btn.ca-play:hover:not(:disabled) {
+  background: #67cdfa;
+  border-color: #67cdfa;
+  color: #0b111a;
+}
+
+button.ca-btn.ca-play[aria-pressed="true"],
+button.ca-btn.ca-play.is-playing {
+  background: var(--ca-sky-bg);
+  border-color: var(--ca-sky-bd);
+  color: var(--ca-sky-ink);
+}
+
+button.ca-btn.ca-prev,
+button.ca-btn.ca-next {
+  min-width: 64px;
+}
+
+button.ca-btn.ca-reset {
+  color: var(--ca-ink-muted);
+}
+
+/* 속도 전환 버튼 (.ca-spd) — 우측 정렬 + Warm Gold 고정폭 */
+button.ca-btn.ca-spd {
+  margin-left: auto;
+  min-width: 56px;
+  font-family: var(--ca-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--ca-gold);
+  border-color: var(--ca-line-hi);
+}
+
+button.ca-btn.ca-spd:hover:not(:disabled) {
+  border-color: var(--ca-gold-bd);
+  background: var(--ca-gold-bg);
+  color: var(--ca-gold-ink);
+}
+
+/* --------------------------------------------------------------------------
+ * 10. 키프레임 애니메이션
+ * -------------------------------------------------------------------------- */
+@keyframes ca-pulse {
+  0%, 100% {
+    box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.16), 0 0 14px rgba(56, 189, 248, 0.22);
+  }
+  50% {
+    box-shadow: 0 0 0 4px rgba(56, 189, 248, 0.26), 0 0 22px rgba(56, 189, 248, 0.36);
+  }
+}
+
+@keyframes ca-svg-pulse {
+  0%, 100% {
+    filter: drop-shadow(0 0 4px rgba(56, 189, 248, 0.34));
+  }
+  50% {
+    filter: drop-shadow(0 0 9px rgba(56, 189, 248, 0.65));
+  }
+}
+
+@keyframes ca-flow {
+  from {
+    stroke-dashoffset: 26;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes ca-pop {
+  0% {
+    transform: scale(0.88);
+    opacity: 0.65;
+  }
+  60% {
+    transform: scale(1.09);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes ca-pop-alt {
+  0% {
+    transform: scale(0.88);
+    opacity: 0.65;
+  }
+  60% {
+    transform: scale(1.09);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+/* --------------------------------------------------------------------------
+ * 11. 모바일 375px 최적화 (오버플로우 0px + 44px 터치 타깃)
+ * -------------------------------------------------------------------------- */
+@media (max-width: 640px) {
+  .ca-wrap {
+    border-radius: 12px;
+  }
+
+  .ca-top {
+    padding: 11px 12px;
+    gap: 8px;
+  }
+
+  .ca-title {
+    font-size: 13.5px;
+    width: 100%;
+  }
+
+  .ca-tabs {
+    width: 100%;
+  }
+
+  button.ca-tab {
+    height: 32px;
+    padding: 0 10px;
+    font-size: 12px;
+  }
+
+  .ca-stage {
+    padding: 14px 10px;
+  }
+
+  .ca-stage svg {
+    min-width: 420px;
+  }
+
+  .ca-grid4 {
+    max-width: 228px;
+    gap: 5px;
+  }
+
+  .ca-grid4 > .ca-cell {
+    min-height: 44px;
+    font-size: 12px;
+  }
+
+  .ca-cap {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+    padding: 10px 12px;
+  }
+
+  .ca-step-txt {
+    font-size: 13px;
+  }
+
+  .ca-ctrl {
+    padding: 10px 10px;
+    gap: 5px;
+  }
+
+  button.ca-btn {
+    min-height: 44px;
+    padding: 0 8px;
+    font-size: 12px;
+  }
+
+  button.ca-btn.ca-play {
+    min-width: 68px;
+    flex: 1 1 auto;
+  }
+
+  button.ca-btn.ca-prev,
+  button.ca-btn.ca-next {
+    min-width: 48px;
+  }
+
+  button.ca-btn.ca-spd {
+    min-width: 42px;
+    margin-left: 0;
+  }
+}
+
+/* --------------------------------------------------------------------------
+ * 12. 동작 줄이기 접근성 (prefers-reduced-motion: reduce)
+ * -------------------------------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  .ca-wrap *,
+  .ca-wrap *::before,
+  .ca-wrap *::after {
+    animation: none !important;
+    transition-duration: 0.01ms !important;
+  }
+
+  .ca-stage .ca-arrow.is-active,
+  .ca-stage .ca-arrow.is-accent {
+    stroke-dasharray: none;
+    stroke-dashoffset: 0;
+  }
+}

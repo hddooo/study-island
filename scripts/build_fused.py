@@ -474,10 +474,15 @@ def site_root(out: Path) -> str:
 
 
 def add_tooltip(doc: str, root: str) -> str:
-    """</body> 앞에 .ex 클릭 툴팁 스크립트를 덧붙인다 (본문 DOM 이 다 만들어진 뒤 실행)."""
+    """</body> 앞에 .ex 클릭 툴팁 및 암호학 애니메이션 스크립트를 덧붙인다 (본문 DOM 이 다 만들어진 뒤 실행)."""
     if doc.count("</body>") != 1:
         raise BuildError("</body> 를 정확히 1개 찾지 못했습니다")
-    tag = f'{BEGIN}\n<script src="{root}assets/ex-tooltip.js"></script>\n{END}\n'
+    tag = (
+        f'{BEGIN}\n'
+        f'<script src="{root}assets/ex-tooltip.js"></script>\n'
+        f'<script src="{root}assets/crypto-anim.js"></script>\n'
+        f'{END}\n'
+    )
     return doc.replace("</body>", tag + "</body>", 1)
 
 
