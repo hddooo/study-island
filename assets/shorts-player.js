@@ -20,7 +20,7 @@
   var doc = global.document;
 
   /* =========================================================================
-   * 숏츠 카탈로그 — Part 1~7 핵심 24편 (확장 시 항목 + assets/videos/<id>.mp4 추가)
+   * 숏츠 카탈로그 — Part 1~7 전 과목 33/33 풀 라인업 (직결 기출 214/260)
    * ========================================================================= */
   var CATALOG = [
     /* Part 1 */
@@ -187,6 +187,16 @@
       trap: '솔팅(Salting)은 레인보우·사전 공격은 막지만 단일 계정 전수(Brute-force) 공격까지 완전히 차단하진 못하며, 지문·망막·얼굴·정맥은 모두 생리학적 특성이다.'
     },
     {
+      id: 'access-control',
+      sec: 'p3-4',
+      part: 'p3',
+      title: '접근통제 4모델 — DAC · MAC · RBAC · ABAC',
+      tier: 'A',
+      exams: 5,
+      dur: 30,
+      trap: "'중앙 강제·보안 레이블·구현 어려움'은 DAC가 아니라 MAC의 특징이며, 시간·위치 등 속성 조합 통제는 ABAC, 객체 내용 기준 통제는 문맥 의존 접근통제다."
+    },
+    {
       id: 'security-models',
       sec: 'p3-5',
       part: 'p3',
@@ -208,6 +218,26 @@
       trap: "SetUID 실행 시 ruid는 실행자·euid는 파일 소유자이며, crontab 순서는 '분 시 일 월 요일(0=일)', utmp는 바이너리라 cat이 아닌 who/w로 조회한다."
     },
     {
+      id: 'malware',
+      sec: 'p4-4',
+      part: 'p4',
+      title: '악성코드 5종 (바이러스·웜·트로이·랜섬웨어·루트킷)',
+      tier: 'B',
+      exams: 4,
+      dur: 30,
+      trap: '매스메일러형 웜(Bagle·Netsky·Sobig)은 버퍼 오버플로우가 아니라 이메일·주소록으로 확산되며, 트로이목마는 자가 복제 능력이 없다.'
+    },
+    {
+      id: 'mobile-iot',
+      sec: 'p4-7',
+      part: 'p4',
+      title: '모바일(안드로이드 vs iOS) & IoT(Mirai · 블루투스 공격)',
+      tier: 'B',
+      exams: 5,
+      dur: 35,
+      trap: 'IoT 봇넷 대표는 Mirai(Dyre는 PC 뱅킹 트로이목마)이며, 블루투스 파일 무단 탈취는 블루스나핑(블루재킹은 메시지 전송, 블루버깅은 원격 제어)이다.'
+    },
+    {
       id: 'cloud-container',
       sec: 'p4-8',
       part: 'p4',
@@ -227,6 +257,36 @@
       exams: 5,
       dur: 35,
       trap: 'IPSec은 3계층(네트워크), PPTP·L2TP는 2계층, SSL/TLS는 전송~응용, Kerberos·SET은 응용 계층이며 네트워크 장비 SW 가상화는 NFV다.'
+    },
+    {
+      id: 'apt-social',
+      sec: 'p5-6',
+      part: 'p5',
+      title: '사회공학 4종(피싱·스미싱·파밍·웨일링) & APT 킬체인',
+      tier: 'B',
+      exams: 5,
+      dur: 30,
+      trap: '파밍은 PC가 DNS 서버보다 로컬 Hosts 파일을 먼저 조회하는 원리를 악용하며, 고위 임원·고위직 표적 공격은 웨일링(Whaling)이다.'
+    },
+    {
+      id: 'ids-ips-fw',
+      sec: 'p5-8',
+      part: 'p5',
+      title: 'IDS vs IPS(오용·이상탐지) · WAF · ESM · DLP',
+      tier: 'B',
+      exams: 4,
+      dur: 35,
+      trap: "ESM에서 데이터 분석과 정책 적용은 에이전트가 아니라 '매니저(서버)' 몫이며, SQLi·XSS 등 7계층 웹 공격 전담 장비는 WAF다."
+    },
+    {
+      id: 'vpn-ipsec',
+      sec: 'p5-9',
+      part: 'p5',
+      title: 'IPSec 완벽 정리 — AH vs ESP · 전송 vs 터널 · IKE',
+      tier: 'A',
+      exams: 5,
+      dur: 35,
+      trap: 'AH는 기밀성(암호화)을 제공하지 않고 ESP만 암호화를 지원하며, IPSec 재전송 방지는 Authentication Data가 아니라 순서번호(Sequence Number) 필드가 담당한다.'
     },
     /* Part 6 */
     {
@@ -250,6 +310,16 @@
       trap: '데이터 단편화·압축·MAC(HMAC, CBC-MAC 아님)·암호화를 수행하는 것은 Record 프로토콜이며, 핸드셰이크에서 서버 인증이 클라이언트 인증보다 먼저다.'
     },
     {
+      id: 'email-sec',
+      sec: 'p6-5',
+      part: 'p6',
+      title: '이메일 보안 — PGP(신뢰의 그물) vs S/MIME(CA 계층)',
+      tier: 'A',
+      exams: 5,
+      dur: 35,
+      trap: "PGP는 중앙 CA가 아닌 '신뢰의 그물(Web of Trust)'이 기본이고, 세션키는 AES가 아니라 수신자 공개키로 암호화하며 S/MIME도 전자서명으로 부인방지를 제공한다."
+    },
+    {
       id: 'ecommerce-set',
       sec: 'p6-6',
       part: 'p6',
@@ -260,6 +330,26 @@
       trap: "SET 이중서명은 카드사용자의 '개인키'로 서명하며, 절차가 복잡해 널리 보급되지 못했고 BFT 계열 합의는 분기(Fork)가 없다."
     },
     /* Part 7 */
+    {
+      id: 'isms-p-risk',
+      sec: 'p7-1',
+      part: 'p7',
+      title: 'ISMS-P 인증 주기·의무대상 & 위험 관리 4대 대응',
+      tier: 'B',
+      exams: 4,
+      dur: 35,
+      trap: "ISMS-P 유효기간은 3년(매년 1회 이상 사후 심사)이며 직무 분리는 '정책·조직·자산 관리' 분야이고, 관리등급 심사기준에 '수립·운영 방법과 절차'는 포함되지 않는다."
+    },
+    {
+      id: 'cc-eval',
+      sec: 'p7-5',
+      part: 'p7',
+      title: '보안 평가 기준 — TCSEC → ITSEC → CC(EAL1~7) · CMVP',
+      tier: 'A',
+      exams: 5,
+      dur: 35,
+      trap: 'CC Part 2는 보안 기능 요구사항, Part 3는 보증 요구사항(AVA 취약성 평가는 Part 3 보증 소속)이며, 국내 암호모듈 검증(KCMVP) 소관은 국가정보원장이다.'
+    },
     {
       id: 'law-privacy',
       sec: 'p7-6',
