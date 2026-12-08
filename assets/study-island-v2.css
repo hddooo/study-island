@@ -1100,6 +1100,27 @@ svg.dg {
   margin: 0 auto;
   font-family: var(--font-sans);
 }
+svg.dg.dg-tree {
+  max-width: 640px;
+}
+
+/* 계층 트리 하위 가지 (예: 블록 암호 → 부품 / 내부 구조) */
+.sub-tree {
+  margin: 10px 0 4px 6px;
+  padding: 2px 0 2px 16px;
+  border-left: 2px solid var(--sky-bd, rgba(56, 189, 248, 0.35));
+}
+.sub-hd {
+  color: var(--sky, #38bdf8);
+  font-size: 0.93em;
+  font-weight: 800;
+  letter-spacing: -0.015em;
+  line-height: 1.4;
+  margin: 18px 0 8px;
+}
+.sub-tree > .sub-hd:first-child {
+  margin-top: 4px;
+}
 .dg .bx { fill: var(--dg-box); stroke: var(--dg-box-bd); stroke-width: 1.2; }
 .dg .bx.h { fill: var(--dg-box-hi); stroke: var(--dg-box-hi-bd); stroke-width: 1.4; }
 .dg .t { fill: var(--dg-text); font-weight: 500; }

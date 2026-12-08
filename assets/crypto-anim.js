@@ -764,10 +764,12 @@
       if (!sec || sec.querySelector('.ca-wrap')) return;
       var wrap = h('div', 'ca-wrap');
       wrap.setAttribute('data-ca', STUDY_MAP[sid]);
+      var slot = sec.querySelector('.ca-slot[data-ca="' + STUDY_MAP[sid] + '"]');
       var body = sec.querySelector('.fused > .fz.body');
       var hd = body && body.querySelector(':scope > .fz-hd');
       var cols = sec.querySelector('.cols');
-      if (hd) hd.parentNode.insertBefore(wrap, hd.nextSibling);
+      if (slot) slot.parentNode.replaceChild(wrap, slot);
+      else if (hd) hd.parentNode.insertBefore(wrap, hd.nextSibling);
       else if (cols) cols.parentNode.insertBefore(wrap, cols);
       else sec.appendChild(wrap);
       mount(wrap);
