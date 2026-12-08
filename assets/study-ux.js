@@ -17,7 +17,7 @@
 (function (global) {
   'use strict';
 
-  var VERSION = '1.1.1';
+  var VERSION = '1.2.0';
   var UX_KEY = 'si_ux';
   var doc = global.document;
   var B = null;   // init() 에서 document.body 로 설정 (head 에서 로드돼도 안전)
@@ -29,7 +29,8 @@
   var ux = readJSON(UX_KEY);
   ux.fold = ux.fold || {};      // { '<sec>:<g>': 1 , '<sec>:<g>.<s>': 1 }
   ux.mode = ux.mode || 'hard';  // 복습 큐 모드
-  if (ux.exOpen === undefined) ux.exOpen = true;  // 기본 ON: 쉬운 설명 인라인 펼침
+  if (!ux.exPrefV2) { ux.exOpen = false; ux.exPrefV2 = 1; saveUx(); }
+  if (ux.exOpen === undefined) ux.exOpen = false;
   function saveUx() { try { global.localStorage.setItem(UX_KEY, JSON.stringify(ux)); } catch (e) { /* 저장 불가 환경 무시 */ } }
   function appState() {
     var s = readJSON('srv5');

@@ -562,6 +562,144 @@ def apply_exam_fixes(doc: str, fixes: dict, sec_titles: dict[str, str], sec_coun
     return doc, fixed_count
 
 
+_HF_STOP = frozenset({
+    "암호", "암호화", "복호화", "공격", "보안", "인증", "방식", "구조", "모드", "기능", "키", "값", "수",
+    "사용", "가능", "불가", "필요", "없음", "있음", "포함", "제공", "적용", "기반", "단위", "전송", "처리",
+    "방지", "차단", "검사", "확인", "관리", "보호", "서비스", "시스템", "네트워크", "데이터", "정보", "메시지",
+    "사용자", "서버", "파일", "권한", "접근", "오류", "시간", "길이", "크기", "고정", "가변", "동일", "다름",
+    "빠름", "느림", "안전", "취약", "위험", "위협", "대응", "복구", "탐지", "예방", "허용", "거부",
+    "국산", "미국", "표준", "공개키", "개인키", "대칭키", "비밀키", "세션키", "해시", "서명", "전자서명",
+    "패스워드", "비밀번호", "블록", "스트림", "라운드", "포트", "계층",
+    "o", "x", "in", "on", "of", "to", "or", "and", "the", "a", "b", "c", "d", "e", "n", "p", "q",
+})
+
+_HF_ALIASES: dict[str, tuple[str, ...]] = {
+    "기밀성": ("confidentiality",),
+    "무결성": ("integrity",),
+    "가용성": ("availability",),
+    "부인방지": ("부인봉쇄", "non-repudiation"),
+    "이중 서명": ("이중서명",),
+    "벨-라파듈라": ("blp", "bell-lapadula"),
+    "비바": ("biba",),
+    "만리장성": ("chinese wall", "brewer-nash"),
+    "클락-윌슨": ("clarke-wilson", "clark-wilson"),
+    "디피-헬만": ("diffie-hellman",),
+    "스택가드": ("스택 가드", "stackguard"),
+    "sql 인젝션": ("sql injection",),
+    "케르크호프스": ("kerckhoff", "케르히호프"),
+}
+
+
+def tag_high_freq_marks(doc: str) -> tuple[str, int]:
+    """260개 실전 기출 문제(stem + choices)에서 3회 이상 출제된 핵심 <mark>만 <span class="hi">로 강조한다."""
+    em = re.search(r'const EXAMS\s*=\s*(\{.*?\});\n', doc, re.S)
+    if not em:
+        return doc, 0
+    exams = json.loads(em.group(1))
+    ex_docs = [
+        (x["id"], x["part"], x.get("sec", ""), (x["stem"] + " " + " ".join(x["choices"])).lower())
+        for items in exams.values()
+        for x in items
+    ]
+
+    def exam_hits(sid: str, mk_inner: str) -> int:
+        clean = re.sub(r'<span class="ex">.*?</span>', "", mk_inner, flags=re.S)
+        plain = re.sub(r"<[^>]+>", "", clean).strip()
+        if not plain or len(plain) <= 1 or re.fullmatch(r"[\d\s/\-·.,%()~+]+", plain):
+            return 0
+        cands: list[str] = []
+        base = re.sub(r"\([^)]*\)", "", plain).strip()
+        if len(base) >= 2:
+            cands.append(base)
+        for par in re.findall(r"\(([^)]+)\)", plain):
+            for piece in re.split(r"[,·/]", par):
+                piece = piece.strip()
+                if len(piece) >= 2:
+                    cands.append(piece)
+        for piece in re.split(r"[,·/→=:]", base):
+            piece = piece.strip()
+            if len(piece) >= 2:
+                cands.append(piece)
+
+        part_key = sid.split("-")[0]
+        same_part = {"p2", "p2b"} if part_key == "p2" else {part_key}
+        good: list[str] = []
+        seen: set[str] = set()
+        for c in cands:
+            cl = c.lower()
+            if cl in seen or re.fullmatch(r"[\d\s/\-·.,%()~+비트단계개년일시간]+", cl):
+                continue
+            seen.add(cl)
+            if cl not in _HF_STOP and len(cl) >= 2:
+                good.append(cl)
+            for ak, avs in _HF_ALIASES.items():
+                if ak in cl:
+                    for av in avs:
+                        if av not in seen:
+                            seen.add(av)
+                            good.append(av)
+
+        if not good:
+            pl = base.lower()
+            if len(pl) >= 2 and not re.fullmatch(r"[\d\s/\-·.,%()~+]+", pl):
+                return len({eid for eid, _pt, sc, txt in ex_docs if sc == sid and pl in txt})
+            return 0
+
+        hit_ids: set[str] = set()
+        for eid, pt, _sc, txt in ex_docs:
+            for g in good:
+                if re.fullmatch(r"[a-z0-9\-_]+", g) and len(g) <= 4:
+                    if pt in same_part and re.search(r"(?<![a-z0-9])" + re.escape(g) + r"(?![a-z0-9])", txt):
+                        hit_ids.add(eid)
+                        break
+                else:
+                    if (pt in same_part or len(g) >= 5) and g in txt:
+                        hit_ids.add(eid)
+                        break
+        return len(hit_ids)
+
+    hi_count = 0
+    mark_re = re.compile(r"<mark>(.*?)</mark>", re.S)
+    svg_re = re.compile(r"<svg\b.*?</svg>", re.S)
+
+    def tag_fragment(sid: str, frag: str) -> str:
+        nonlocal hi_count
+        # <svg>...</svg> 안은 손대지 않는다
+        parts = svg_re.split(frag)
+        svgs = svg_re.findall(frag)
+        out_chunks: list[str] = []
+        for idx_p, part in enumerate(parts):
+            def repl(mm: re.Match) -> str:
+                nonlocal hi_count
+                hits = exam_hits(sid, mm.group(1))
+                if hits >= 3:
+                    hi_count += 1
+                    return f'<span class="hi" data-hits="{hits}" title="기출 {hits}회 출제">{mm.group(0)}</span>'
+                return mm.group(0)
+            out_chunks.append(mark_re.sub(repl, part))
+            if idx_p < len(svgs):
+                out_chunks.append(svgs[idx_p])
+        return "".join(out_chunks)
+
+    sec_re = re.compile(r'(?P<open><section class="sec" id="(?P<id>[^"]+)"[^>]*>)(?P<body>.*?)(?P<close></section>)', re.S)
+
+    def on_sec(sm: re.Match) -> str:
+        sid = sm.group("id")
+        body = sm.group("body")
+        # .fz.body 와 .fz.tip 영역만 태깅 (기존 <span class="hi"> 중복 방지)
+        if '<span class="hi"' in body:
+            return sm.group(0)
+        body = re.sub(
+            r'(<div class="fz (?:body|tip)">)(.*?)(?=<div class="fz (?:body|tip)">|$)',
+            lambda fm: fm.group(1) + tag_fragment(sid, fm.group(2)),
+            body,
+            flags=re.S,
+        )
+        return sm.group("open") + body + sm.group("close")
+
+    return sec_re.sub(on_sec, doc), hi_count
+
+
 def site_root(out: Path) -> str:
     """출력 파일 위치에서 사이트 루트(ROOT)까지의 상대 경로. 예) preview/x.html → '../'"""
     rel = os.path.relpath(ROOT, out.resolve().parent)
@@ -737,6 +875,7 @@ def build(args) -> tuple[str, dict]:
 
     # 기출 결함 패치 + 단계별 해설 보강 + 파트 분할 + 퀴즈 추가 + CHAPTERS/QUIZZES/정적 TOC 동적 카운트 갱신
     fused, fixed_cnt = apply_exam_fixes(fused, fixes, sec_titles, sec_counts, part_secs, exp_upgrade, part_split, quiz_add)
+    fused, hi_marks_cnt = tag_high_freq_marks(fused)
 
     # 융합본 전용 패치(#ezb → '풀이:표시')는 항상, 보안 패치는 --no-patches 가 아니면 적용
     fp = fused_patches(args.toggle_def)
@@ -789,6 +928,7 @@ def build(args) -> tuple[str, dict]:
         "marks_before": marks_src,
         "marks_after": len(re.findall(r"<mark>", doc)),
         "marks_body": sum(len(re.findall(r"<mark>", merged[i]["colsHtml"])) for i in fused_ids),
+        "hi_marks": hi_marks_cnt,
         "patches": applied,
         "bytes": len(doc.encode()),
         "js_check": "node 없음" if not shutil.which("node") else "OK",
@@ -840,7 +980,7 @@ def main(argv: list[str] | None = None) -> int:
     print(f"  소단원 {r['sections']} · 3단 융합 {r['fused']} · .ez 제거 {r['ez_removed']}"
           + (f" · 원본 유지 {r['kept_original']}" if r["kept_original"] else ""))
     print(f"  3. Tip: {len(r['tip_sections'])}개 단원 / {r['tip_items']}항목 · 생략 {len(r['tip_omitted'])}개 {r['tip_omitted']}")
-    print(f"  빈칸(mark) 원본 {r['marks_before']} → 결과 {r['marks_after']} (2. 내용 {r['marks_body']} + 정의/Tip 입력분) · 보충설명(.ex) {r['ex_count']}")
+    print(f"  빈칸(mark) 원본 {r['marks_before']} → 결과 {r['marks_after']} (2. 내용 {r['marks_body']} + 정의/Tip 입력분) · 형광펜(기출3회+) {r['hi_marks']} · 보충설명(.ex) {r['ex_count']}")
     print(f"  풀이 토글: #ezb '{r['ezb_label']}' → .ex{' + 1. 정의' if r['toggle_def'] else ''}")
     print(f"  패치: {r['patches'] or '없음'} · JS 구문: {r['js_check']} · 자산 경로 루트 '{r['root']}' · 크기 {r['bytes']:,} B")
     if args.dry_run:

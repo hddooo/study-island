@@ -716,27 +716,65 @@
 .sec-bar .ux-outline { margin-left: 6px; }
 .sec-bar .ux-ex-btn { margin-left: 4px; }
 
-/* 평소 읽기 모드: 노란 형광펜 박스 도배 대신 차분한 골드 강조 (암기모드·개념 가리기에서는 빈칸 유지) */
-body:not(.quiz) .fused .cols mark {
+/* 평소 읽기 모드: 일반 <mark>는 본문과 동일하게 깔끔히 두고, 기출 3회+ 출제(.hi > mark)에만 형광펜 강조 */
+body:not(.quiz) .fused .cols mark,
+body:not(.quiz) .fused > .fz.tip mark {
   background: transparent;
-  color: #f4df9e;
-  padding: 0 1px;
+  color: inherit;
+  padding: 0;
   border-radius: 0;
-  border-bottom: 1px solid rgba(240, 202, 114, 0.30);
-  font-weight: 700;
+  border-bottom: none;
+  font-weight: inherit;
+}
+
+body:not(.quiz) .fused .cols .hi > mark,
+body:not(.quiz) .fused > .fz.tip .hi > mark {
+  background: rgba(234, 179, 8, 0.20);
+  color: #f6d57a;
+  padding: 1px 4px;
+  border-radius: 4px;
+  font-weight: 600;
+  border-bottom: none;
+}
+
+body:not(.quiz) .dim .hi > mark {
+  background: rgba(234, 179, 8, 0.10);
+  color: #c9ae6e;
 }
 
 /* 2) 개념 단위 가리기 (앱 암기모드와 같은 모양, 공개는 .ux-rev) */
-body:not(.quiz) .fused .cols .ux-cloze mark:not(.ux-rev) {
+body:not(.quiz) .fused .cols .ux-cloze mark:not(.ux-rev),
+body:not(.quiz) .fused .cols .ux-cloze .hi > mark:not(.ux-rev) {
   color: transparent;
-  background: var(--surface-3, #232836);
-  padding: 1px 4px;
+  background: rgba(240, 202, 114, 0.14);
+  padding: 0 5px;
   border-radius: 4px;
-  border-bottom: 1px dashed var(--accent, #e5bd5e);
+  border-bottom: 1.5px dashed rgba(240, 202, 114, 0.52);
   cursor: pointer;
   user-select: none;
 }
 body:not(.quiz) .ux-cloze mark.ux-rev { cursor: pointer; }
+.quiz .hi.ex-a:has(> mark:not(.rev)),
+body:not(.quiz) .ux-cloze .hi.ex-a:has(> mark:not(.ux-rev)) { border-bottom-color: transparent; }
+
+/* 개발자 관점 상세설명 라벨 & 블록 (.ux-sub-lbl / .ux-detail) */
+.ux-sub-lbl {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--sky, #38bdf8);
+  opacity: 0.85;
+  margin: 10px 0 4px;
+}
+.ux-detail {
+  margin: 2px 0 12px;
+  padding: 2px 0 2px 12px;
+  border-left: 2px solid rgba(148, 163, 184, 0.22);
+}
+.ux-detail .li {
+  margin-bottom: 7px;
+  line-height: 1.72;
+}
 
 /* 쉬운 설명 인라인 펼침 (.ux-ex-notes) */
 .ux-ex-notes {
