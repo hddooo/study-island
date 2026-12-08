@@ -1,0 +1,764 @@
+/* ==========================================================================
+ * Study Island v10 — 학습 효율 극대화 UX 컴포넌트 CSS (ux-components.css)
+ * --------------------------------------------------------------------------
+ * - study-island-v2.css 다크 팔레트(#0f1117 / #161922 / #1b1f2a /
+ *   --sky #38bdf8 / --accent #f0ca72 / --ok-ink #86dfa1 / --ng-ink #f59e9e) 통일
+ * - 840px 단일 정렬 축 내장 · 375px 모바일 가로 오버플로우 0px
+ * - 6종 컴포넌트: .ux-tree / .ux-vs / .ux-cmp / .ux-sum(.ux-kv) / .ux-flow / .ux-fold & .ux-trap
+ * - 기존 암기모드(.quiz mark) · 툴팁(.ex-a) · prefers-reduced-motion 100% 호환
+ * ========================================================================== */
+
+/* --------------------------------------------------------------------------
+ * 0. 공통 컨테이너 안전장치 (840px 단일축 · flex/grid overflow 0px)
+ * -------------------------------------------------------------------------- */
+.ux-tree,
+.ux-vs,
+.ux-cmp,
+.ux-sum,
+.ux-kv,
+.ux-flow,
+.ux-fold,
+.ux-trap {
+  --ux-surface: var(--surface, #161922);
+  --ux-box: #1b1f2a;
+  --ux-recess: #141821;
+  --ux-line: var(--line, #252a36);
+  --ux-line-hi: var(--line-hi, #343b4c);
+  --ux-ink-strong: var(--ink-strong, #edf1f7);
+  --ux-ink: var(--ink, #b9c2d0);
+  --ux-ink-muted: var(--ink-muted, #828d9f);
+  --ux-sky: var(--sky, #38bdf8);
+  --ux-sky-ink: #7dd3fc;
+  --ux-sky-bg: #132334;
+  --ux-sky-bd: rgba(56, 189, 248, 0.42);
+  --ux-gold: #f0ca72;
+  --ux-gold-ink: #f6df9e;
+  --ux-gold-bg: #262014;
+  --ux-gold-bd: rgba(240, 202, 114, 0.42);
+  --ux-ok: #34d399;
+  --ux-ok-ink: #86dfa1;
+  --ux-ok-bg: #12241a;
+  --ux-ok-bd: #2e6b46;
+  --ux-trap-bg: #241619;
+  --ux-trap-bd: #6b3038;
+  --ux-trap-hd: #f8a5a5;
+  --ux-trap-ink: #e9d3d6;
+
+  min-width: 0;
+  max-width: 100%;
+  margin: 12px 0;
+  box-sizing: border-box;
+}
+
+.ux-tree *,
+.ux-vs *,
+.ux-cmp *,
+.ux-sum *,
+.ux-kv *,
+.ux-flow *,
+.ux-fold *,
+.ux-trap * {
+  box-sizing: border-box;
+}
+
+/* 공용 소형 태그 배지 */
+.ux-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--ux-line-hi);
+  background: var(--ux-recess);
+  color: var(--ux-ink-muted);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+.ux-tag.is-sky {
+  background: var(--ux-sky-bg);
+  border-color: var(--ux-sky-bd);
+  color: var(--ux-sky-ink);
+}
+.ux-tag.is-gold {
+  background: var(--ux-gold-bg);
+  border-color: var(--ux-gold-bd);
+  color: var(--ux-gold-ink);
+}
+.ux-tag.is-green {
+  background: var(--ux-ok-bg);
+  border-color: var(--ux-ok-bd);
+  color: var(--ux-ok-ink);
+}
+
+/* --------------------------------------------------------------------------
+ * 1. 상하위 분류 트리 (.ux-tree)
+ * -------------------------------------------------------------------------- */
+.ux-tree {
+  padding: 16px 18px;
+  background: var(--ux-recess);
+  border: 1px solid var(--ux-line-hi);
+  border-radius: 11px;
+}
+
+.ux-tree-root {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 14px;
+  border-radius: 9px;
+  background: var(--ux-sky-bg);
+  border: 1px solid var(--ux-sky-bd);
+  color: #e0f2fe;
+  font-size: 0.98em;
+  font-weight: 700;
+  line-height: 1.45;
+}
+
+.ux-branch {
+  list-style: none;
+  margin: 0;
+  padding: 12px 0 0 20px;
+  position: relative;
+}
+
+/* 수직 계층 가이드선 */
+.ux-branch::before {
+  content: '';
+  position: absolute;
+  left: 9px;
+  top: 0;
+  bottom: 18px;
+  width: 2px;
+  background: var(--ux-line-hi);
+  border-radius: 2px;
+}
+
+.ux-node {
+  position: relative;
+  padding: 11px 14px;
+  background: var(--ux-box);
+  border: 1px solid #292f3e;
+  border-radius: 9px;
+}
+
+.ux-node + .ux-node {
+  margin-top: 9px;
+}
+
+/* 수평 L자형 가지 커넥터 */
+.ux-node::before {
+  content: '';
+  position: absolute;
+  left: -12px;
+  top: 19px;
+  width: 12px;
+  height: 2px;
+  background: var(--ux-line-hi);
+}
+
+.ux-node-hd {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  color: var(--ux-ink-strong);
+  font-size: 0.96em;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.ux-node-desc {
+  margin-top: 4px;
+  color: var(--ux-ink);
+  font-size: 0.92em;
+  line-height: 1.65;
+}
+
+/* 중첩 2단계 트리 지원 */
+.ux-node > .ux-branch {
+  padding-top: 10px;
+  padding-left: 16px;
+}
+.ux-node > .ux-branch .ux-node {
+  background: var(--ux-recess);
+  padding: 9px 12px;
+}
+
+/* --------------------------------------------------------------------------
+ * 2. 2~3열 핵심 대조 카드 (.ux-vs / .ux-vs.cols-3)
+ * -------------------------------------------------------------------------- */
+.ux-vs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.ux-vs.cols-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.ux-vs-col {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: var(--ux-box);
+  border: 1px solid #292f3e;
+  border-radius: 11px;
+  overflow: hidden;
+}
+
+.ux-vs-hd {
+  padding: 10px 14px;
+  background: #1b2330;
+  border-bottom: 1px solid #293346;
+  color: var(--ux-sky-ink);
+  font-size: 0.95em;
+  font-weight: 800;
+  letter-spacing: -0.015em;
+  line-height: 1.35;
+}
+
+.ux-vs-hd.is-sky {
+  background: #1b2330;
+  border-bottom-color: rgba(56, 189, 248, 0.28);
+  color: var(--ux-sky-ink);
+}
+
+.ux-vs-hd.is-gold {
+  background: var(--ux-gold-bg);
+  border-bottom-color: rgba(240, 202, 114, 0.28);
+  color: var(--ux-gold-ink);
+}
+
+.ux-vs-hd.is-green {
+  background: var(--ux-ok-bg);
+  border-bottom-color: rgba(52, 211, 153, 0.30);
+  color: var(--ux-ok-ink);
+}
+
+.ux-vs-list {
+  list-style: none;
+  margin: 0;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  font-size: 0.92em;
+  line-height: 1.62;
+  color: var(--ux-ink);
+}
+
+.ux-vs-list li {
+  position: relative;
+  padding-left: 13px;
+}
+
+.ux-vs-list li::before {
+  content: '•';
+  position: absolute;
+  left: 0;
+  color: var(--ux-ink-muted);
+}
+
+.ux-vs-list b {
+  color: var(--ux-ink-strong);
+  font-weight: 700;
+}
+
+/* --------------------------------------------------------------------------
+ * 3. 통합 비교표 래퍼 (.ux-cmp)
+ * -------------------------------------------------------------------------- */
+.ux-cmp {
+  border: 1px solid #292f3e;
+  border-radius: 11px;
+  background: var(--ux-recess);
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+}
+
+.ux-cmp table {
+  width: 100%;
+  margin: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+}
+
+.ux-cmp th {
+  background: #1f2432;
+  color: var(--ux-ink-strong);
+  white-space: nowrap;
+}
+
+.ux-cmp td:first-child {
+  color: var(--ux-ink-strong);
+  font-weight: 700;
+  background: rgba(255, 255, 255, 0.018);
+  white-space: nowrap;
+}
+
+/* --------------------------------------------------------------------------
+ * 4. 핵심 요약 & 수치 암기 스냅 카드 (.ux-sum · .ux-kv)
+ * -------------------------------------------------------------------------- */
+.ux-sum {
+  padding: 15px 16px;
+  background: var(--ux-box);
+  border: 1px solid #292f3e;
+  border-radius: 11px;
+}
+
+.ux-sum-hd {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0 0 12px;
+  font-size: 12.5px;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  color: var(--ux-gold-ink);
+}
+
+.ux-sum-hd::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--ux-gold);
+  flex: none;
+}
+
+.ux-kv {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 168px), 1fr));
+  gap: 9px;
+}
+
+.ux-kv-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 11px 13px;
+  border-radius: 9px;
+  background: var(--ux-recess);
+  border: 1px solid var(--ux-line);
+  min-width: 0;
+}
+
+.ux-kv-k {
+  font-size: 12px;
+  font-weight: 600;
+  color: #8e99ad;
+  line-height: 1.35;
+}
+
+.ux-kv-v {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 1.08em;
+  font-weight: 800;
+  color: var(--ux-gold);
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+}
+
+.ux-kv-v mark {
+  font-weight: 800;
+}
+
+.ux-kv-sub {
+  font-size: 12px;
+  color: var(--ux-ink);
+  line-height: 1.45;
+}
+
+/* --------------------------------------------------------------------------
+ * 5. 단계 흐름 시각화 (.ux-flow 가로 체인 / .ux-flow.is-vert 세로 타임라인)
+ * -------------------------------------------------------------------------- */
+
+/* 5-1. 가로 스텝 체인 (3~5단계 짧은 흐름) */
+.ux-flow {
+  list-style: none;
+  padding: 14px 16px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 6px;
+  background: var(--ux-recess);
+  border: 1px solid #292f3e;
+  border-radius: 11px;
+}
+
+.ux-flow:not(.is-vert) > .ux-step {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 11px;
+  border-radius: 8px;
+  background: var(--ux-box);
+  border: 1px solid #2e3547;
+  color: var(--ux-ink-strong);
+  font-size: 0.91em;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.ux-flow:not(.is-vert) > .ux-step:not(:last-child) {
+  position: relative;
+  margin-right: 14px;
+}
+
+.ux-flow:not(.is-vert) > .ux-step:not(:last-child)::after {
+  content: '→';
+  position: absolute;
+  right: -16px;
+  color: var(--ux-sky-ink);
+  font-weight: 700;
+  font-size: 12px;
+}
+
+.ux-step-n {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  background: var(--ux-sky-bg);
+  border: 1px solid var(--ux-sky-bd);
+  color: var(--ux-sky-ink);
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 11.5px;
+  font-weight: 800;
+}
+
+.ux-step-t {
+  color: var(--ux-ink-strong);
+  font-weight: 700;
+}
+
+/* 5-2. 세로 타임라인 (.ux-flow.is-vert — 설명 포함 5~7단계 절차) */
+.ux-flow.is-vert {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  padding: 16px 18px;
+}
+
+.ux-flow.is-vert > .ux-step {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding-bottom: 14px;
+}
+
+.ux-flow.is-vert > .ux-step:last-child {
+  padding-bottom: 0;
+}
+
+.ux-flow.is-vert > .ux-step:not(:last-child)::before {
+  content: '';
+  position: absolute;
+  left: 10px;
+  top: 24px;
+  bottom: 2px;
+  width: 2px;
+  background: var(--ux-line-hi);
+}
+
+.ux-step-b {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 8px 13px;
+  border-radius: 9px;
+  background: var(--ux-box);
+  border: 1px solid #292f3e;
+}
+
+.ux-step-d {
+  color: var(--ux-ink);
+  font-size: 0.9em;
+  line-height: 1.6;
+}
+
+/* --------------------------------------------------------------------------
+ * 6. 점진적 공개 접기 (.ux-fold) & 기출 함정 주의 (.ux-trap)
+ * -------------------------------------------------------------------------- */
+.ux-fold {
+  background: var(--ux-box);
+  border: 1px solid #292f3e;
+  border-radius: 11px;
+  overflow: hidden;
+}
+
+.ux-fold > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 16px;
+  min-height: 44px;
+  cursor: pointer;
+  list-style: none;
+  color: #dce4f0;
+  font-size: 0.93em;
+  font-weight: 700;
+  user-select: none;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.ux-fold > summary::-webkit-details-marker {
+  display: none;
+}
+
+.ux-fold > summary::after {
+  content: '▸';
+  color: var(--ux-sky-ink);
+  font-size: 13px;
+  transition: transform 0.18s ease;
+  flex: none;
+}
+
+.ux-fold[open] > summary {
+  border-bottom: 1px solid var(--ux-line);
+  background: rgba(56, 189, 248, 0.05);
+  color: var(--ux-ink-strong);
+}
+
+.ux-fold[open] > summary::after {
+  transform: rotate(90deg);
+}
+
+.ux-fold > summary:hover {
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.ux-fold > summary:focus-visible {
+  outline: 2px solid var(--ux-sky);
+  outline-offset: -2px;
+}
+
+.ux-fold-body {
+  padding: 14px 16px;
+  font-size: 0.94em;
+  line-height: 1.7;
+  color: var(--ux-ink);
+}
+
+.ux-fold-body > :first-child { margin-top: 0; }
+.ux-fold-body > :last-child { margin-bottom: 0; }
+
+/* 기출 함정 주의 콜아웃 (.ux-trap) */
+.ux-trap {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 15px;
+  border-radius: 10px;
+  background: var(--ux-trap-bg);
+  border: 1px solid var(--ux-trap-bd);
+  border-left: 3px solid #e06c75;
+  color: var(--ux-trap-ink);
+  font-size: 0.93em;
+  line-height: 1.64;
+}
+
+.ux-trap-hd {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(248, 165, 165, 0.14);
+  border: 1px solid rgba(248, 165, 165, 0.35);
+  color: var(--ux-trap-hd);
+  font-size: 11.5px;
+  font-weight: 800;
+  line-height: 1.3;
+  white-space: nowrap;
+  margin-top: 2px;
+}
+
+.ux-trap-txt {
+  flex: 1;
+  min-width: 0;
+}
+
+/* --------------------------------------------------------------------------
+ * 7. 모바일 375px 최적화 (<= 640px · 오버플로우 0px 보장)
+ * -------------------------------------------------------------------------- */
+@media (max-width: 640px) {
+  .ux-tree {
+    padding: 12px 12px;
+  }
+
+  .ux-branch {
+    padding-left: 15px;
+  }
+
+  .ux-branch::before {
+    left: 6px;
+  }
+
+  .ux-node {
+    padding: 10px 11px;
+  }
+
+  .ux-node::before {
+    left: -9px;
+    width: 9px;
+  }
+
+  .ux-vs,
+  .ux-vs.cols-3 {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+
+  .ux-sum {
+    padding: 12px;
+  }
+
+  .ux-kv {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .ux-kv-item {
+    padding: 9px 10px;
+  }
+
+  .ux-flow {
+    padding: 12px;
+  }
+
+  .ux-flow:not(.is-vert) > .ux-step {
+    padding: 6px 9px;
+    font-size: 0.88em;
+  }
+
+  .ux-flow.is-vert {
+    padding: 12px;
+  }
+
+  .ux-step-b {
+    padding: 8px 10px;
+  }
+
+  .ux-fold > summary {
+    padding: 11px 13px;
+  }
+
+  .ux-fold-body {
+    padding: 12px 13px;
+  }
+
+  .ux-trap {
+    flex-direction: column;
+    gap: 6px;
+    padding: 11px 13px;
+  }
+
+  .ux-cmp table {
+    display: table;
+    min-width: 440px;
+  }
+}
+
+/* --------------------------------------------------------------------------
+ * 8. 접근성 (prefers-reduced-motion) & 인쇄 최적화
+ * -------------------------------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  .ux-fold > summary,
+  .ux-fold > summary::after {
+    transition: none !important;
+  }
+}
+
+@media print {
+  .ux-tree,
+  .ux-vs-col,
+  .ux-cmp,
+  .ux-sum,
+  .ux-kv-item,
+  .ux-flow,
+  .ux-fold,
+  .ux-trap {
+    background: #ffffff !important;
+    color: #111111 !important;
+    border-color: #cccccc !important;
+    break-inside: avoid;
+  }
+}
+
+/* study-ux-proto.css — study-ux-proto.js 짝 스타일 (프로토타입). 클래스는 모두 ux- 접두사, 색은 디자인 토큰 + 대체값 */
+
+/* 1) 개념 접기 */
+.ux-btn {
+  font: inherit; font-size: 12px; line-height: 1; cursor: pointer;
+  color: var(--ink-muted, #828d9f); background: transparent;
+  border: 1px solid var(--line, #252a36); border-radius: 6px; padding: 4px 7px;
+}
+.ux-btn:hover, .ux-btn:focus-visible { color: var(--ink-strong, #edf1f7); border-color: var(--line-hi, #343b4c); }
+.ux-btn.is-on { color: var(--accent-strong, #f6df9e); border-color: var(--accent-bd, rgba(229, 189, 94, .4)); background: var(--accent-bg, rgba(229, 189, 94, .12)); }
+.ux-fold-btn { border: 0; padding: 2px 6px 2px 0; font-size: .9em; vertical-align: 1px; }
+.ux-cloze-btn { margin-left: 10px; vertical-align: 1px; font-weight: 500; }
+.g.ux-folded > :not(h4) { display: none !important; }
+.g.ux-folded > h4 { opacity: .9; }
+.ux-hide { display: none !important; }
+.sec-bar .ux-outline { margin-left: 6px; }
+
+/* 2) 개념 단위 가리기 (앱 암기모드와 같은 모양, 공개는 .ux-rev) */
+body:not(.quiz) .ux-cloze mark:not(.ux-rev) {
+  color: transparent; background: var(--surface-3, #232836);
+  border-bottom: 1px dashed var(--accent, #e5bd5e); cursor: pointer; user-select: none;
+}
+body:not(.quiz) .ux-cloze mark.ux-rev { cursor: pointer; }
+
+/* 3) 비교표 열 집중 */
+th.ux-th { cursor: pointer; }
+th.ux-th:focus-visible { outline: 2px solid var(--sky, #38bdf8); outline-offset: -2px; }
+.ux-dimcol { opacity: .28; }
+.ux-focuscol { background: var(--accent-bg, rgba(229, 189, 94, .12)); }
+
+/* 4) 빠른 복습 큐 */
+.ux-dock { position: fixed; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom)); z-index: 40; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+body.v-qe .ux-dock, body.v-hub .ux-dock { display: none; }
+.ux-dock-toggle { font-size: 13px; padding: 8px 14px; border-radius: 999px; background: var(--surface-2, #1e222e); color: var(--ink-strong, #edf1f7); box-shadow: var(--shadow-md, 0 8px 24px rgba(0, 0, 0, .42)); }
+.ux-dock-panel { width: min(320px, calc(100vw - 32px)); padding: 12px; border-radius: 12px; background: var(--surface, #161922); border: 1px solid var(--line-hi, #343b4c); box-shadow: var(--shadow-md, 0 8px 24px rgba(0, 0, 0, .42)); display: grid; gap: 10px; }
+.ux-dock-panel[hidden] { display: none; }
+.ux-dock-modes { display: flex; gap: 6px; flex-wrap: wrap; }
+.ux-dock-nav { display: flex; align-items: center; gap: 8px; }
+.ux-dock-pos { flex: 1; font-size: 13px; color: var(--ink, #b9c2d0); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ux-prev, .ux-next { min-width: 40px; min-height: 36px; }
+.ux-help-btn { justify-self: start; }
+
+/* 5) 읽기 흐름 */
+.ux-progress { position: fixed; left: 0; right: 0; top: calc(var(--sb-h, 42px) + var(--hd-h, 48px)); height: 2px; z-index: 30; pointer-events: none; opacity: 0; }
+.ux-progress.is-on { opacity: 1; }
+.ux-progress > i { display: block; height: 100%; width: 0; background: var(--accent, #e5bd5e); }
+.g.ux-current { box-shadow: -3px 0 0 0 var(--accent-bd, rgba(229, 189, 94, .4)); }
+
+/* 6) 도움말 · 알림 */
+.ux-help { position: fixed; inset: auto 16px 80px auto; z-index: 50; width: min(360px, calc(100vw - 32px)); padding: 14px 16px; border-radius: 12px; background: var(--surface-2, #1e222e); border: 1px solid var(--line-hi, #343b4c); box-shadow: var(--shadow-md, 0 8px 24px rgba(0, 0, 0, .42)); color: var(--ink, #b9c2d0); }
+.ux-help[hidden] { display: none; }
+.ux-help-hd { font-weight: 700; color: var(--ink-strong, #edf1f7); margin-bottom: 8px; }
+.ux-help-list { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; margin: 0 0 12px; font-size: 13px; }
+.ux-help-list dt { font-family: var(--font-mono, monospace); color: var(--accent-strong, #f6df9e); }
+.ux-help-list dd { margin: 0; }
+.ux-toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 60; padding: 8px 14px; border-radius: 999px; font-size: 13px; background: var(--surface-3, #232836); color: var(--ink-strong, #edf1f7); opacity: 0; pointer-events: none; transition: opacity .2s; }
+.ux-toast.is-on { opacity: 1; }
+
+@media (max-width: 640px) {
+  .ux-cloze-btn { margin-left: 6px; }
+  .ux-dock { right: 10px; bottom: calc(10px + env(safe-area-inset-bottom)); }
+  .ux-dock-toggle { padding: 6px 11px; font-size: 12px; }
+}
+@media (prefers-reduced-motion: reduce) { .ux-toast { transition: none; } }
+@media print { .ux-dock, .ux-progress, .ux-help, .ux-toast, .ux-btn { display: none !important; } }

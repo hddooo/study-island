@@ -494,6 +494,7 @@ def add_tooltip(doc: str, root: str) -> str:
         f'{BEGIN}\n'
         f'<script src="{root}assets/ex-tooltip.js"></script>\n'
         f'<script src="{root}assets/crypto-anim.js"></script>\n'
+        f'<script src="{root}assets/study-ux.js"></script>\n'
         f'{END}\n'
     )
     return doc.replace("</body>", tag + "</body>", 1)
