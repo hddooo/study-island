@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#0f1117">
-  <title>study-island — 학습 현황</title>
+  <title>Research</title>
   <link rel="icon" href="../assets/icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="../assets/icons/apple-touch-icon.png">
   <link rel="manifest" href="../manifest.json">
@@ -84,18 +84,18 @@
 <!-- study-island:end -->
 </head>
 <body>
-  <nav id="subj-bar" data-current="overview" data-root="../" aria-label="과목 전환"></nav>
+  <nav id="subj-bar" data-current="overview" data-root="../" aria-label="Research Navigation"></nav>
   <script src="../assets/subjects.js"></script>
   <script src="../assets/switcher.js"></script>
 
   <main class="ov">
-    <h1>학습 현황</h1>
+    <h1>Research</h1>
 
-    <section class="ov-card" aria-label="정보보호론 진도 및 단원">
-      <div class="ov-title"><h2>정보보호론</h2><span class="ov-pct" id="ov-pct">0%</span></div>
-      <div class="ov-bar" role="progressbar" aria-label="정보보호론 진도율" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="ov-bar"><i id="ov-fill"></i></div>
+    <section class="ov-card" aria-label="Core 진도 및 단원">
+      <div class="ov-title"><h2>Core</h2><span class="ov-pct" id="ov-pct">0%</span></div>
+      <div class="ov-bar" role="progressbar" aria-label="Core 진도율" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="ov-bar"><i id="ov-fill"></i></div>
       <p class="ov-meta" id="ov-meta">완료 0 / 55</p>
-      <a class="ov-resume" id="ov-resume" href="../">학습 시작하기 →</a>
+      <a class="ov-resume" id="ov-resume" href="../">Research 시작 →</a>
 
       <details class="ov-fold">
         <summary><span>단원 목차 (8)</span><span class="chev" aria-hidden="true">▸</span></summary>
@@ -112,9 +112,9 @@
       </details>
     </section>
 
-    <section class="ov-card ov-soon" aria-label="준비 중 과목">
-      <a href="../netsec/"><span>시스템네트워크보안</span><small>준비 중 ›</small></a>
-      <a href="../db/"><span>데이터베이스론</span><small>준비 중 ›</small></a>
+    <section class="ov-card ov-soon" aria-label="Coming Soon">
+      <a href="../netsec/"><span>Network</span><small>Soon ›</small></a>
+      <a href="../db/"><span>Database</span><small>Soon ›</small></a>
     </section>
   </main>
 
@@ -138,12 +138,12 @@
       document.getElementById('ov-bar').setAttribute('aria-valuenow', String(pct));
       document.getElementById('ov-meta').textContent = '완료 ' + done + ' / ' + TOTAL + (wrong ? ' · 오답 ' + wrong + '문항' : '');
 
-      // 이어서 학습하기: srv5.last 는 형식을 엄격히 검사한 뒤 사용 (예: p2-3, study-p2b, quiz-p4, exam-p7, hub-p1)
+      // 이어서 보기: srv5.last 는 형식을 엄격히 검사한 뒤 사용 (예: p2-3, study-p2b, quiz-p4, exam-p7, hub-p1)
       var last = typeof st.last === 'string' && /^(?:(?:study|quiz|exam|hub)-)?p(?:2b|[1-7])(?:-\d{1,2})?$/.test(st.last) ? st.last : '';
       if (last) {
         var a = document.getElementById('ov-resume');
         a.setAttribute('href', '../#' + last);
-        a.textContent = '이어서 학습하기 · ' + PARTS[last.match(/p(?:2b|[1-7])/)[0]] + ' →';
+        a.textContent = '이어서 보기 · ' + PARTS[last.match(/p(?:2b|[1-7])/)[0]] + ' →';
       }
     })();
   </script>

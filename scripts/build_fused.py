@@ -535,6 +535,7 @@ def apply_exam_fixes(doc: str, fixes: dict, sec_titles: dict[str, str], sec_coun
             block = re.sub(r'(<span class="cc">)\d+(</span>)', rf'\g<1>{sec_counts[pid]}\g<2>', block, count=1)
         if pid in quizzes:
             block = re.sub(rf'(<a class="pill" href="#quiz-{re.escape(pid)}">2\. 퀴즈 )\d+(</a>)', rf'\g<1>{len(quizzes[pid])}\g<2>', block, count=1)
+        block = block.replace(f'href="#study-{pid}">1. 학습</a>', f'href="#study-{pid}">1. Research</a>')
         if pid in exams:
             block = re.sub(rf'(<a class="pill" href="#exam-{re.escape(pid)}">3\. 실전 )\d+(</a>)', rf'\g<1>{len(exams[pid])}\g<2>', block, count=1)
         if pid in part_secs:

@@ -1,72 +1,59 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Study Island">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Research">
   <defs>
     <!-- v2 Midnight Slate (#111318) layered canvas -->
-    <linearGradient id="bgGrad" x1="0.15" y1="0" x2="0.85" y2="1">
-      <stop offset="0%" stop-color="#181D29"/>
-      <stop offset="50%" stop-color="#111318"/>
-      <stop offset="100%" stop-color="#0B0D12"/>
+    <linearGradient id="bgGrad" x1="0.12" y1="0" x2="0.88" y2="1">
+      <stop offset="0%" stop-color="#191F2C"/>
+      <stop offset="52%" stop-color="#111318"/>
+      <stop offset="100%" stop-color="#0A0C11"/>
     </linearGradient>
 
-    <!-- Studio subtle rim highlight -->
+    <!-- Studio specular rim -->
     <linearGradient id="rimGrad" x1="0.5" y1="0" x2="0.5" y2="1">
-      <stop offset="0%" stop-color="#EDF1F7" stop-opacity="0.20"/>
-      <stop offset="40%" stop-color="#38BDF8" stop-opacity="0.18"/>
+      <stop offset="0%" stop-color="#EDF1F7" stop-opacity="0.22"/>
+      <stop offset="42%" stop-color="#38BDF8" stop-opacity="0.18"/>
       <stop offset="100%" stop-color="#EDF1F7" stop-opacity="0.04"/>
     </linearGradient>
 
-    <!-- Ambient backlights: Warm Gold (#F0CA72) + Sky-Blue (#38BDF8) -->
-    <radialGradient id="goldGlow" cx="0.5" cy="0.33" r="0.35">
-      <stop offset="0%" stop-color="#F0CA72" stop-opacity="0.30"/>
-      <stop offset="54%" stop-color="#F0CA72" stop-opacity="0.08"/>
-      <stop offset="100%" stop-color="#F0CA72" stop-opacity="0"/>
-    </radialGradient>
-
-    <radialGradient id="skyGlow" cx="0.5" cy="0.78" r="0.42">
-      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.25"/>
-      <stop offset="58%" stop-color="#38BDF8" stop-opacity="0.05"/>
+    <!-- Ambient optical backlights -->
+    <radialGradient id="skyGlow" cx="0.45" cy="0.45" r="0.44">
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.24"/>
+      <stop offset="55%" stop-color="#38BDF8" stop-opacity="0.06"/>
       <stop offset="100%" stop-color="#38BDF8" stop-opacity="0"/>
     </radialGradient>
 
-    <!-- v2 Warm Gold (#F0CA72) rising knowledge sun -->
-    <radialGradient id="sunGrad" cx="0.38" cy="0.28" r="0.74">
-      <stop offset="0%" stop-color="#FDF6DC"/>
-      <stop offset="36%" stop-color="#F0CA72"/>
-      <stop offset="76%" stop-color="#D4A742"/>
-      <stop offset="100%" stop-color="#B08327"/>
+    <radialGradient id="goldGlow" cx="0.45" cy="0.45" r="0.24">
+      <stop offset="0%" stop-color="#F0CA72" stop-opacity="0.28"/>
+      <stop offset="60%" stop-color="#F0CA72" stop-opacity="0.06"/>
+      <stop offset="100%" stop-color="#F0CA72" stop-opacity="0"/>
     </radialGradient>
 
-    <!-- Open-Book Island pages -->
-    <linearGradient id="pageLeft" x1="0.1" y1="0" x2="1" y2="0.9">
-      <stop offset="0%" stop-color="#F4F7FB"/>
-      <stop offset="76%" stop-color="#DCE4EE"/>
-      <stop offset="100%" stop-color="#C6D1E0"/>
-    </linearGradient>
+    <!-- Inner dark glass chamber -->
+    <radialGradient id="lensGlass" cx="0.36" cy="0.32" r="0.72">
+      <stop offset="0%" stop-color="#1E2B3E" stop-opacity="0.92"/>
+      <stop offset="68%" stop-color="#121824" stop-opacity="0.96"/>
+      <stop offset="100%" stop-color="#0D1119" stop-opacity="0.98"/>
+    </radialGradient>
 
-    <linearGradient id="pageRight" x1="0" y1="0" x2="0.95" y2="1">
-      <stop offset="0%" stop-color="#C8D3E1"/>
-      <stop offset="30%" stop-color="#E0E7F0"/>
-      <stop offset="100%" stop-color="#BDC9D9"/>
-    </linearGradient>
-
-    <!-- Sky-Blue (#38BDF8) book cover rim & symmetrical ocean waves -->
-    <linearGradient id="coverGrad" x1="0" y1="0.5" x2="1" y2="0.5">
-      <stop offset="0%" stop-color="#0284C7"/>
-      <stop offset="50%" stop-color="#38BDF8"/>
+    <!-- Precision optical ring gradient (Cool White -> Sky-Blue) -->
+    <linearGradient id="ringGrad" x1="0.15" y1="0.10" x2="0.88" y2="0.92">
+      <stop offset="0%" stop-color="#F1F5F9"/>
+      <stop offset="32%" stop-color="#7DD3FC"/>
+      <stop offset="72%" stop-color="#38BDF8"/>
       <stop offset="100%" stop-color="#0284C7"/>
     </linearGradient>
 
-    <linearGradient id="waveTop" x1="0" y1="0.5" x2="1" y2="0.5">
-      <stop offset="0%" stop-color="#0284C7"/>
-      <stop offset="35%" stop-color="#38BDF8"/>
-      <stop offset="50%" stop-color="#7DD3FC"/>
-      <stop offset="65%" stop-color="#38BDF8"/>
-      <stop offset="100%" stop-color="#0284C7"/>
+    <!-- Handle beam gradient -->
+    <linearGradient id="handleGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="58%" stop-color="#0EA5E9"/>
+      <stop offset="100%" stop-color="#0369A1"/>
     </linearGradient>
 
-    <linearGradient id="waveBot" x1="0" y1="0.5" x2="1" y2="0.5">
-      <stop offset="0%" stop-color="#0369A1" stop-opacity="0.45"/>
-      <stop offset="50%" stop-color="#38BDF8" stop-opacity="0.88"/>
-      <stop offset="100%" stop-color="#0369A1" stop-opacity="0.45"/>
+    <!-- Warm Gold 4-point insight spark -->
+    <linearGradient id="sparkGrad" x1="0.2" y1="0" x2="0.8" y2="1">
+      <stop offset="0%" stop-color="#FEF7DC"/>
+      <stop offset="42%" stop-color="#F0CA72"/>
+      <stop offset="100%" stop-color="#D4A742"/>
     </linearGradient>
 
     <clipPath id="squircle">
@@ -75,53 +62,50 @@
   </defs>
 
   <g clip-path="url(#squircle)">
+    <!-- Layered Midnight Slate backdrop -->
     <rect width="512" height="512" fill="url(#bgGrad)"/>
-    <rect width="512" height="512" fill="url(#goldGlow)"/>
     <rect width="512" height="512" fill="url(#skyGlow)"/>
+    <rect width="512" height="512" fill="url(#goldGlow)"/>
 
-    <!-- Subtle orbital horizon ring -->
-    <circle cx="256" cy="206" r="142" fill="none" stroke="#38BDF8" stroke-opacity="0.11" stroke-width="2"/>
+    <!-- Subtle precision orbital calibration ring -->
+    <circle cx="232" cy="232" r="168" fill="none" stroke="#38BDF8" stroke-opacity="0.09" stroke-width="2"/>
 
-    <!-- Warm Gold Knowledge Sun -->
-    <circle cx="256" cy="166" r="56" fill="url(#sunGrad)"/>
+    <!-- Optical shadow behind emblem -->
+    <circle cx="232" cy="242" r="118" fill="#05070B" fill-opacity="0.46"/>
 
-    <!-- 4-point insight spark -->
-    <path d="M338 100 L342.5 113.5 L356 118 L342.5 122.5 L338 136 L333.5 122.5 L320 118 L333.5 113.5 Z"
-          fill="#F6DF9E"/>
+    <!-- 45-degree handle / research vector stem -->
+    <line x1="308" y1="308" x2="384" y2="384" stroke="url(#handleGrad)" stroke-width="38" stroke-linecap="round"/>
+    <!-- Subtle specular ridge along handle -->
+    <line x1="316" y1="308" x2="382" y2="374" stroke="#BAE6FD" stroke-opacity="0.34" stroke-width="5" stroke-linecap="round"/>
 
-    <!-- Soft shadow under Book-Island -->
-    <ellipse cx="256" cy="348" rx="140" ry="16" fill="#05070B" fill-opacity="0.60"/>
+    <!-- Inner dark glass aperture -->
+    <circle cx="232" cy="232" r="104" fill="url(#lensGlass)"/>
 
-    <!-- Sky-Blue Book Cover Rim -->
-    <path d="M94 240 L94 328 C94 337 101 344 110 342 C160 331 216 338 256 360 C296 338 352 331 402 342 C411 344 418 337 418 328 L418 240 C418 232 412 226 404 225 L404 318 C404 325 398 330 391 329 C346 320 295 326 256 346 C217 326 166 320 121 329 C114 330 108 325 108 318 L108 225 C100 226 94 232 94 240 Z"
-          fill="url(#coverGrad)"/>
+    <!-- Fine reticle ticks inside aperture (N / E / S / W) -->
+    <g stroke="#7DD3FC" stroke-opacity="0.34" stroke-width="4" stroke-linecap="round">
+      <line x1="232" y1="150" x2="232" y2="164"/>
+      <line x1="232" y1="300" x2="232" y2="314"/>
+      <line x1="150" y1="232" x2="164" y2="232"/>
+      <line x1="300" y1="232" x2="314" y2="232"/>
+    </g>
 
-    <!-- Left Page -->
-    <path d="M256 238 C219 211 164 204 118 214 C110 216 104 223 104 232 L104 316 C104 324 111 330 119 328 C166 318 218 325 256 346 Z"
-          fill="url(#pageLeft)"/>
+    <!-- Primary bold Sky-Blue optical lens ring -->
+    <circle cx="232" cy="232" r="106" fill="none" stroke="url(#ringGrad)" stroke-width="32"/>
 
-    <!-- Right Page -->
-    <path d="M256 238 C293 211 348 204 394 214 C402 216 408 223 408 232 L408 316 C408 324 401 330 393 328 C346 318 294 325 256 346 Z"
-          fill="url(#pageRight)"/>
+    <!-- Subtle top-left glass reflection arc -->
+    <path d="M 164 188 A 82 82 0 0 1 224 150" fill="none" stroke="#EDF1F7" stroke-opacity="0.28" stroke-width="6" stroke-linecap="round"/>
 
-    <!-- Center Fold Crease -->
-    <path d="M256 239 L256 345" stroke="#8C99AD" stroke-opacity="0.58" stroke-width="3" stroke-linecap="round"/>
-
-    <!-- Left Page Study Lines -->
-    <path d="M138 252 C168 247 200 251 224 263" fill="none" stroke="#8C99AD" stroke-width="9" stroke-linecap="round" stroke-opacity="0.56"/>
-    <path d="M138 284 C168 279 200 283 224 295" fill="none" stroke="#8C99AD" stroke-width="9" stroke-linecap="round" stroke-opacity="0.38"/>
-
-    <!-- Right Page Warm Gold Highlight Mark (<mark> v2 signature) -->
-    <path d="M288 263 C312 251 344 247 374 252" fill="none" stroke="#D4A742" stroke-width="12" stroke-linecap="round"/>
-    <path d="M288 295 C312 283 344 279 374 284" fill="none" stroke="#68768A" stroke-width="9" stroke-linecap="round" stroke-opacity="0.46"/>
-
-    <!-- Symmetrical Sky-Blue Sea Waves -->
-    <path d="M88 380 Q130 364 172 380 T256 380 T340 380 T424 380"
-          fill="none" stroke="url(#waveTop)" stroke-width="17" stroke-linecap="round"/>
-    <path d="M148 418 Q202 406 256 418 T364 418"
-          fill="none" stroke="url(#waveBot)" stroke-width="12" stroke-linecap="round"/>
+    <!-- Warm Gold 4-point discovery spark at focal center -->
+    <path d="M232 176
+             C236 212 252 228 288 232
+             C252 236 236 252 232 288
+             C228 252 212 236 176 232
+             C212 228 228 212 232 176 Z"
+          fill="url(#sparkGrad)"/>
+    <!-- Crisp bright core -->
+    <circle cx="232" cy="232" r="9" fill="#FFFDF5" fill-opacity="0.92"/>
   </g>
 
-  <!-- Crisp Squircle Rim -->
+  <!-- Crisp Squircle Specular Border -->
   <rect x="1.5" y="1.5" width="509" height="509" rx="110.5" ry="110.5" fill="none" stroke="url(#rimGrad)" stroke-width="3"/>
 </svg>

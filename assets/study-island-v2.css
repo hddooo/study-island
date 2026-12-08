@@ -2153,3 +2153,110 @@ body:not(.quiz) .fused > .fz.tip mark {
     padding: 14px 16px 16px;
   }
 }
+
+/* === v12_research_brand.css === */
+/* ==========================================================================
+ * Research Branding Polish Patch (v12)
+ * --------------------------------------------------------------------------
+ * assets/study-island-v2.css 맨 끝에 그대로 덧붙여 적용합니다.
+ * - 레퍼런스: Linear · Vercel · Raycast · Anthropic 다크 미니멀 워드마크 톤
+ * - DOM 구조 변경 없이(#subj-bar .sb-brand) 1px 수직 헤어라인 구분선·호버·
+ *   오버뷰 활성 표시·375px 모바일 터치 타깃까지 일관되게 정리
+ * ========================================================================== */
+
+#subj-bar {
+  gap: 10px;
+}
+
+#subj-bar .sb-brand {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  height: 28px;
+  padding: 0 10px 0 4px;
+  margin-right: 4px;
+  border-radius: 7px;
+  color: var(--ink-strong, #edf1f7);
+  font-family: var(--font-sans);
+  font-weight: 600;
+  font-size: 14px;
+  letter-spacing: -0.025em;
+  line-height: 1;
+  text-decoration: none;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+/* Linear / Vercel 스타일 1px 헤어라인 수직 구분선 */
+#subj-bar .sb-brand::after {
+  content: '';
+  position: absolute;
+  right: -7px;
+  top: 50%;
+  width: 1px;
+  height: 14px;
+  transform: translateY(-50%);
+  background: var(--line-hi, #343b4c);
+  opacity: 0.78;
+  pointer-events: none;
+}
+
+#subj-bar .sb-brand:hover {
+  background: rgba(237, 241, 247, 0.06);
+  color: #ffffff;
+}
+
+#subj-bar .sb-brand:focus-visible {
+  outline: 2px solid var(--sky, #38bdf8);
+  outline-offset: 1px;
+}
+
+/* overview/ 페이지 활성 상태 */
+#subj-bar .sb-brand[aria-current="page"] {
+  background: rgba(56, 189, 248, 0.10);
+  color: #f8fafc;
+}
+
+#subj-bar .sb-brand img {
+  display: block;
+  width: 20px;
+  height: 20px;
+  flex: none;
+  border-radius: 5.5px;
+  box-shadow: 0 0 0 1px rgba(237, 241, 247, 0.10), 0 1px 2px rgba(0, 0, 0, 0.36);
+}
+
+#subj-bar .sb-brand-t {
+  font-feature-settings: "ss01", "cv01";
+  -webkit-font-smoothing: antialiased;
+}
+
+@media (max-width: 640px) {
+  #subj-bar {
+    gap: 8px;
+    padding: 0 10px;
+  }
+
+  #subj-bar .sb-brand {
+    min-width: 30px;
+    height: 30px;
+    padding: 0 4px;
+    margin-right: 4px;
+    justify-content: center;
+  }
+
+  #subj-bar .sb-brand-t {
+    display: none;
+  }
+
+  #subj-bar .sb-brand::after {
+    right: -5px;
+    height: 14px;
+  }
+
+  #subj-bar .sb-brand img {
+    width: 21px;
+    height: 21px;
+  }
+}

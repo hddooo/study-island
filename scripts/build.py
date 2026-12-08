@@ -32,7 +32,7 @@ SUBJECTS: dict[str, tuple[str, str, str]] = {
     "infosec": ("source/infosec-v5.html", "preview/v5.html", "../"),
 }
 
-DESCRIPTION = "정보보호론 통합학습 — 정의 · 인라인 풀이 · 빈칸 암기 · 퀴즈 · 실전 기출 (경찰 사이버 경채 대비)"
+DESCRIPTION = "Research"
 
 # 디자인 시스템 (찍찍 v2 단일축 통합 다크 CSS): Pretendard Variable + assets/study-island-v2.css
 PRETENDARD_CSS = "https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css"
@@ -52,7 +52,7 @@ def head_block(root: str) -> str:
         '<meta name="color-scheme" content="dark">\n'
         '<meta name="apple-mobile-web-app-capable" content="yes">\n'
         '<meta name="mobile-web-app-capable" content="yes">\n'
-        '<meta name="apple-mobile-web-app-title" content="study-island">\n'
+        '<meta name="apple-mobile-web-app-title" content="Research">\n'
         f'<link rel="icon" href="{root}assets/icons/icon.svg" type="image/svg+xml">\n'
         f'<link rel="icon" href="{root}assets/icons/icon-192.png" sizes="192x192" type="image/png">\n'
         f'<link rel="apple-touch-icon" href="{root}assets/icons/apple-touch-icon.png">\n'
@@ -68,7 +68,7 @@ def head_block(root: str) -> str:
 def body_block(subject_id: str, root: str) -> str:
     return (
         f"{BEGIN}\n"
-        f'<nav id="subj-bar" aria-label="과목 선택" data-current="{subject_id}" data-root="{root}"></nav>\n'
+        f'<nav id="subj-bar" aria-label="Research Navigation" data-current="{subject_id}" data-root="{root}"></nav>\n'
         f'<script src="{root}assets/subjects.js"></script>\n'
         f'<script src="{root}assets/switcher.js"></script>\n'
         f"{END}\n"

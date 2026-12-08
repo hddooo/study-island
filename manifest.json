@@ -1,15 +1,15 @@
 {
-  "name": "study-island — 공부섬",
-  "short_name": "study-island",
-  "description": "정보보호론 통합학습 — 정의 · 인라인 풀이 · 빈칸 암기 · 퀴즈 · 실전 기출",
+  "name": "Research",
+  "short_name": "Research",
+  "description": "Research — Core · Network · Database",
   "lang": "ko",
   "id": "/",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#111318",
-  "theme_color": "#111318",
+  "background_color": "#0f1117",
+  "theme_color": "#0f1117",
   "categories": [
     "education"
   ],
