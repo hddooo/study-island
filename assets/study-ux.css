@@ -810,3 +810,19 @@ body.v-qe .ux-dock, body.v-hub .ux-dock { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { .ux-toast { transition: none; } }
 @media print { .ux-dock, .ux-progress, .ux-help, .ux-toast, .ux-btn { display: none !important; } }
+
+/* 기초 용어 자동 툴팁 (.gl-a) — 기존 .ex-a와 통일하되 은은한 점선 */
+.gl-a {
+  border-bottom: 1px dotted rgba(125, 211, 252, 0.58);
+  cursor: help;
+}
+body.hide-ez .gl-a {
+  border-bottom-color: transparent;
+  cursor: auto;
+}
+body.quiz mark:not(.rev) .gl-a,
+body:not(.quiz) .ux-cloze mark:not(.ux-rev) .gl-a {
+  color: transparent;
+  border-bottom-color: transparent;
+  pointer-events: none;
+}
