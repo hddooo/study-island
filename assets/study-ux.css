@@ -766,7 +766,9 @@ body:not(.quiz) .ux-cloze mark.ux-rev { cursor: pointer; }
   margin-right: 5px;
 }
 body.ux-ex-open:not(.hide-ez):not(.quiz) .ux-ex-notes { display: block; }
-body.ux-ex-open:not(.hide-ez):not(.quiz) .ux-cloze .ux-ex-notes { display: none; }
+body.ux-ex-open:not(.hide-ez):not(.quiz) .ux-cloze .ux-ex-notes,
+body.ux-ex-open:not(.hide-ez):not(.quiz).hide-dim .ux-ex-notes.dim,
+body.ux-ex-open:not(.hide-ez):not(.quiz).hide-dim .dim .ux-ex-notes { display: none; }
 
 /* 3) 비교표 열 집중 */
 th.ux-th { cursor: pointer; }

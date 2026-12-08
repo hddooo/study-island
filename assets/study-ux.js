@@ -17,7 +17,7 @@
 (function (global) {
   'use strict';
 
-  var VERSION = '1.1.0';
+  var VERSION = '1.1.1';
   var UX_KEY = 'si_ux';
   var doc = global.document;
   var B = null;   // init() 에서 document.body 로 설정 (head 에서 로드돼도 안전)
@@ -110,12 +110,14 @@
         var exs = [].slice.call(blk.querySelectorAll('.ex'));
         if (!exs.length) return;
         var box = makeExNotes(exs, false);
+        if (box && (blk.classList.contains('dim') || closest(blk, '.dim'))) box.classList.add('dim');
         if (box && blk.parentNode) blk.parentNode.insertBefore(box, blk.nextSibling);
       });
       [].slice.call(cols.querySelectorAll('table')).forEach(function (tbl) {
         var exs = [].slice.call(tbl.querySelectorAll('.ex'));
         if (!exs.length) return;
         var box = makeExNotes(exs, true);
+        if (box && closest(tbl, '.dim')) box.classList.add('dim');
         var host = closest(tbl, '.ux-cmp') || tbl;
         if (box && host.parentNode) host.parentNode.insertBefore(box, host.nextSibling);
       });
