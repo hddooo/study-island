@@ -169,7 +169,7 @@ button.ca-btn:focus-visible {
 .ca-stage svg {
   display: block;
   width: 100%;
-  max-width: 600px;
+  max-width: 660px;
   height: auto;
   margin: 0 auto;
   font-family: var(--ca-sans);
@@ -265,7 +265,7 @@ button.ca-btn:focus-visible {
 }
 
 .ca-stage svg .ca-box.is-dim {
-  opacity: 0.30;
+  opacity: 0.38;
   filter: none;
   animation: none;
 }
@@ -300,6 +300,44 @@ button.ca-btn:focus-visible {
   transition: fill 0.22s ease;
 }
 
+.ca-stage svg g.ca-box > text.ca-lbl {
+  font-size: 11px;
+  font-weight: 600;
+  fill: #9aa5b8;
+  font-family: var(--ca-sans);
+}
+
+.ca-stage svg g.ca-box > text.ca-val {
+  font-size: 13px;
+  font-weight: 700;
+  fill: #f1f5f9;
+  font-family: var(--ca-mono);
+  animation: none;
+}
+
+.ca-stage svg g.ca-box.ca-xor > text.ca-val {
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.ca-stage svg g.ca-box.ca-mini > text.ca-val {
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.ca-stage svg g.ca-box.ca-banner > rect {
+  fill: #151923;
+  stroke: #2c3548;
+  stroke-width: 1.2;
+}
+
+.ca-stage svg g.ca-box.ca-banner > text.ca-val {
+  font-size: 11.5px;
+  font-weight: 600;
+  font-family: var(--ca-sans);
+  fill: #cbd5e1;
+}
+
 .ca-stage svg g.ca-box.is-active > rect,
 .ca-stage svg g.ca-box.is-active > circle,
 .ca-stage svg g.ca-box.is-active > ellipse,
@@ -310,7 +348,8 @@ button.ca-btn:focus-visible {
   filter: drop-shadow(0 0 6px rgba(56, 189, 248, 0.45));
   animation: ca-svg-pulse 1.9s ease-in-out infinite;
 }
-.ca-stage svg g.ca-box.is-active > text { fill: var(--ca-sky-text); font-weight: 700; }
+.ca-stage svg g.ca-box.is-active > text.ca-lbl { fill: #bae6fd; font-weight: 700; }
+.ca-stage svg g.ca-box.is-active > text.ca-val { fill: #ffffff; font-weight: 700; }
 
 .ca-stage svg g.ca-box.is-done > rect,
 .ca-stage svg g.ca-box.is-done > circle,
@@ -321,7 +360,8 @@ button.ca-btn:focus-visible {
   stroke-width: 1.8;
   filter: drop-shadow(0 0 4px rgba(52, 211, 153, 0.28));
 }
-.ca-stage svg g.ca-box.is-done > text { fill: var(--ca-done-ink); font-weight: 700; }
+.ca-stage svg g.ca-box.is-done > text.ca-lbl { fill: #6ee7b7; font-weight: 700; }
+.ca-stage svg g.ca-box.is-done > text.ca-val { fill: #ecfdf5; font-weight: 700; }
 
 .ca-stage svg g.ca-box.is-accent > rect,
 .ca-stage svg g.ca-box.is-accent > circle,
@@ -329,16 +369,59 @@ button.ca-btn:focus-visible {
 .ca-stage svg g.ca-box.is-accent > polygon {
   fill: var(--ca-gold-bg);
   stroke: var(--ca-gold);
-  stroke-width: 1.8;
-  filter: drop-shadow(0 0 4px rgba(240, 202, 114, 0.28));
+  stroke-width: 1.9;
+  filter: drop-shadow(0 0 5px rgba(240, 202, 114, 0.34));
+  animation: none;
 }
-.ca-stage svg g.ca-box.is-accent > text { fill: var(--ca-gold-ink); font-weight: 700; }
+.ca-stage svg g.ca-box.is-accent > text.ca-lbl { fill: #fde68a; font-weight: 700; }
+.ca-stage svg g.ca-box.is-accent > text.ca-val { fill: #fef3c7; font-weight: 700; }
 
-/* 독립 SVG 텍스트에도 상태 클래스 직접 적용 허용 */
+/* 독립 SVG 텍스트·라벨·시퀀스 레인 */
+.ca-stage svg text.ca-wlbl {
+  font-size: 10.5px;
+  font-weight: 600;
+  fill: #94a3b8;
+  font-family: var(--ca-sans);
+  paint-order: stroke;
+  stroke: var(--ca-canvas);
+  stroke-width: 5px;
+  stroke-linejoin: round;
+  transition: fill 0.22s ease, opacity 0.22s ease;
+}
+.ca-stage svg text.ca-pill {
+  font-size: 11.5px;
+  font-weight: 700;
+  fill: #cbd5e1;
+  font-family: var(--ca-sans);
+  paint-order: stroke;
+  stroke: var(--ca-canvas);
+  stroke-width: 6px;
+  stroke-linejoin: round;
+  transition: fill 0.22s ease, opacity 0.22s ease;
+}
+.ca-stage svg text.ca-colnum {
+  font-size: 9.5px;
+  font-weight: 600;
+  fill: #64748b;
+  font-family: var(--ca-mono);
+}
+.ca-stage svg text.ca-note {
+  font-size: 11px;
+  fill: #94a3b8;
+  font-family: var(--ca-sans);
+}
+.ca-stage svg line.ca-lane {
+  stroke: #2c3548;
+  stroke-width: 1.5;
+  stroke-dasharray: 5 5;
+}
+.ca-stage svg path.ca-arrow.ca-dash {
+  stroke-dasharray: 5 4;
+}
 .ca-stage svg text.is-active { fill: var(--ca-sky-ink); font-weight: 700; }
 .ca-stage svg text.is-done { fill: var(--ca-done-ink); font-weight: 700; }
 .ca-stage svg text.is-accent { fill: var(--ca-gold-ink); font-weight: 700; }
-.ca-stage svg text.is-dim { opacity: 0.30; }
+.ca-stage svg text.is-dim { opacity: 0.36; }
 
 /* --------------------------------------------------------------------------
  * 5. 화살표 흐름 (.ca-arrow) — stroke-dashoffset 스트림 애니메이션
@@ -440,14 +523,55 @@ button.ca-btn:focus-visible {
 .ca-stage svg .ca-val.is-done { fill: var(--ca-done-ink); }
 
 /* --------------------------------------------------------------------------
- * 7. AES 4×4 State 격자 (.ca-grid4 > .ca-cell)
+ * 7. AES 4×4 State 격자 (.ca-aes-wrap · .ca-grid4 > .ca-cell)
  * -------------------------------------------------------------------------- */
+.ca-aes-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 0;
+}
+
+.ca-aes-stage {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: var(--ca-surface-2);
+  border: 1px solid var(--ca-line-hi);
+  color: var(--ca-ink-strong);
+  font-size: 13px;
+  font-weight: 700;
+  text-align: center;
+  transition: background-color 0.22s ease, border-color 0.22s ease, color 0.22s ease;
+}
+
+.ca-aes-stage.is-active {
+  background: var(--ca-sky-bg);
+  border-color: var(--ca-sky-bd);
+  color: var(--ca-sky-text);
+}
+
+.ca-aes-stage.is-accent {
+  background: var(--ca-gold-bg);
+  border-color: var(--ca-gold-bd);
+  color: var(--ca-gold-ink);
+}
+
+.ca-aes-note {
+  font-size: 12px;
+  color: var(--ca-ink-muted);
+  text-align: center;
+}
+
 .ca-grid4 {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 6px;
+  gap: 7px;
   width: 100%;
-  max-width: 256px;
+  max-width: 268px;
   margin: 0 auto;
 }
 
@@ -457,14 +581,14 @@ button.ca-btn:focus-visible {
   align-items: center;
   justify-content: center;
   aspect-ratio: 1 / 1;
-  min-height: 46px;
+  min-height: 48px;
   padding: 4px;
   border-radius: 8px;
   border: 1.5px solid var(--ca-box-bd);
   background: var(--ca-box-bg);
   color: #dce3ee;
   font-family: var(--ca-mono);
-  font-size: 13px;
+  font-size: 13.5px;
   font-weight: 700;
   line-height: 1.2;
   font-variant-numeric: tabular-nums;
@@ -476,6 +600,16 @@ button.ca-btn:focus-visible {
     color 0.22s var(--ca-ease),
     box-shadow 0.22s var(--ca-ease),
     opacity 0.22s var(--ca-ease);
+}
+
+/* 행별 색상 구분 (ShiftRows 왼쪽 이동 직관화) */
+.ca-grid4 > .ca-cell.ca-r0 { background: #132536; border-color: rgba(56, 189, 248, 0.55); color: #bae6fd; }
+.ca-grid4 > .ca-cell.ca-r1 { background: #272012; border-color: rgba(240, 202, 114, 0.55); color: #fde68a; }
+.ca-grid4 > .ca-cell.ca-r2 { background: #102720; border-color: rgba(52, 211, 153, 0.52); color: #a7f3d0; }
+.ca-grid4 > .ca-cell.ca-r3 { background: #211834; border-color: rgba(167, 139, 250, 0.55); color: #ddd6fe; }
+
+.ca-grid4.is-accent > .ca-cell {
+  box-shadow: 0 0 12px rgba(240, 202, 114, 0.24);
 }
 
 .ca-grid4 > .ca-cell.is-active {
@@ -730,7 +864,7 @@ button.ca-btn.ca-spd:hover:not(:disabled) {
   }
 
   .ca-stage svg {
-    min-width: 420px;
+    min-width: 500px;
   }
 
   .ca-grid4 {

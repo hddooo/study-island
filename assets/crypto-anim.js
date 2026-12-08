@@ -1,421 +1,638 @@
-/*!
- * crypto-anim.js — 암호학 6종 단계별 인터랙티브 애니메이션 엔진 (study-island v9)
- *
- *  - 순수 바닐라 JS · 외부 의존성 없음 · CSP 준수 (inline 핸들러/eval/new Function/innerHTML 미사용,
- *    이벤트는 addEventListener 만, 화면 상태는 클래스 토글과 textContent 로만 바꿈)
- *  - 공통 DOM 규격 (crypto-anim.css 와 맞물림)
- *      .ca-wrap[data-ca]
- *        .ca-top > .ca-title + .ca-tabs > .ca-tab(.is-active)
- *        .ca-stage > (.ca-row | .ca-lane) > .ca-box(.ca-val) / .ca-arrow / .ca-grid4 > .ca-cell
- *        .ca-cap > .ca-step-no + .ca-step-txt
- *        .ca-ctrl > .ca-btn.ca-prev / .ca-play / .ca-next / .ca-reset / .ca-spd
- *      상태 클래스: .is-active(지금 단계) .is-done(지난 단계) .is-accent(핵심 결과) .is-dim(아직 등장 전)
- *      구조 보조 클래스(규격 외 2종): .ca-row(가로 줄) .ca-lane(세로 줄)
- *  - 사용: <div class="ca-wrap" data-ca="feistel"></div> 만 두면 자동 마운트
- *      data-ca = feistel | des-aes | modes | rsa-dh | sha3 | kerberos
- *  - study-island: CryptoAnim.autoMountStudyIsland() 가 p2-4·p2-5·p2-6·p2-7·p2-10·p2-14 에 자동 삽입
+/*
+ * study-island — 암호학 6종 단계별 SVG 회로·흐름도 애니메이션
+ *  - 순수 바닐라 JS, CSP 준수(inline 핸들러·eval 없음)
+ *  - 6종: p2-4(Feistel/SPN) · p2-5(DES S-Box/AES 4x4) · p2-6(운용모드 5종)
+ *         p2-7(RSA/DH) · p2-10(SHA-3 스펀지) · p2-14(커버로스)
  */
 (function (global) {
   'use strict';
 
+  var NS = 'http://www.w3.org/2000/svg';
   var SPEED = { normal: 1800, slow: 2800 };
-  var STATES = ['is-active', 'is-done', 'is-accent', 'is-dim'];
 
-  // ------------------------------------------------------------------ 노드 생성 헬퍼 (정의용)
-  function box(k, lbl, val) { return { t: 'box', k: k, lbl: lbl || '', val: val === undefined ? '' : val }; }
-  function arrow(k, txt) { return { t: 'arrow', k: k, txt: txt }; }
-  function grid(k, cells) { return { t: 'grid', k: k, cells: cells }; }
-  function row() { return { t: 'row', items: [].slice.call(arguments) }; }
-  function lane() { return { t: 'lane', items: [].slice.call(arguments) }; }
-  function hex(list) { return list.split(' '); }
-
-  // ------------------------------------------------------------------ 6종 정의
-  var AES_IN = hex('19 a0 9a e9 3d f4 c6 f8 e3 e2 8d 48 be 2b 2a 08');
-  var AES_SUB = hex('d4 e0 b8 1e 27 bf b4 41 11 98 5d 52 ae f1 e5 30');
-  var AES_SHIFT = hex('d4 e0 b8 1e bf b4 41 27 5d 52 11 98 30 ae f1 e5');
-  var AES_MIX = hex('04 e0 48 28 66 cb f8 06 81 19 d3 26 e5 9a 7a 4c');
-  var AES_KEY = hex('a0 88 23 2a fa 54 a3 6c fe 2c 39 76 17 b1 39 05');
-  var AES_ARK = hex('a4 68 6b 02 9c 9f 5b 6a 7f 35 ea 50 f2 2b 43 49');
-  var DES_ROW3 = [1, 10, 13, 0, 6, 9, 8, 7, 4, 15, 14, 3, 11, 5, 2, 12].map(function (v, c) {
-    return c + '열 ' + (v < 10 ? '0' : '') + v;
-  });
-
-  function modeLanes(l1, l2, link, dec) {
-    return [row(lane.apply(null, l1), arrow(link[0], link[1]), lane.apply(null, l2)), row(dec)];
+  function h(tag, cls, txt) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (txt != null) n.textContent = txt;
+    return n;
   }
 
+  function s(tag, attrs, txt) {
+    var n = document.createElementNS(NS, tag);
+    if (attrs) {
+      Object.keys(attrs).forEach(function (k) { n.setAttribute(k, String(attrs[k])); });
+    }
+    if (txt != null) n.textContent = txt;
+    return n;
+  }
+
+  function makeSvg(w, ht, reg) {
+    var svg = s('svg', { viewBox: '0 0 ' + w + ' ' + ht, class: 'ca-svg', role: 'img' });
+    var defs = s('defs');
+    function mkMarker(id, color) {
+      var m = s('marker', { id: id, viewBox: '0 0 10 10', refX: '8.5', refY: '5', markerWidth: '6.5', markerHeight: '6.5', orient: 'auto-start-reverse' });
+      m.appendChild(s('path', { d: 'M0,1 L9,5 L0,9 z', fill: color }));
+      return m;
+    }
+    var uid = 'ca' + (++makeSvg.seq);
+    defs.appendChild(mkMarker(uid + '-dim', '#4b556b'));
+    defs.appendChild(mkMarker(uid + '-sky', '#38bdf8'));
+    defs.appendChild(mkMarker(uid + '-ok', '#34d399'));
+    defs.appendChild(mkMarker(uid + '-gold', '#f0ca72'));
+    svg.appendChild(defs);
+    svg.__uid = uid;
+    svg.__reg = reg;
+    return svg;
+  }
+  makeSvg.seq = 0;
+
+  function addBox(svg, id, x, y, w, ht, label, val, opts) {
+    opts = opts || {};
+    var g = s('g', { class: 'ca-box' + (opts.cls ? ' ' + opts.cls : '') });
+    g.appendChild(s('rect', { x: x, y: y, width: w, height: ht, rx: opts.rx || 8 }));
+    var cy = val != null ? y + ht * 0.36 : y + ht * 0.52;
+    if (label) {
+      g.appendChild(s('text', { x: x + w / 2, y: cy, 'text-anchor': 'middle', 'dominant-baseline': 'middle', class: 'ca-lbl' }, label));
+    }
+    var valEl = null;
+    if (val != null) {
+      var vy = label ? y + ht * 0.72 : y + ht * 0.53;
+      valEl = s('text', { x: x + w / 2, y: vy, 'text-anchor': 'middle', 'dominant-baseline': 'middle', class: 'ca-val' }, val);
+      g.appendChild(valEl);
+    }
+    svg.appendChild(g);
+    svg.__reg[id] = { el: g, val: valEl, init: val };
+    return g;
+  }
+
+  function addCircle(svg, id, cx, cy, r, txt) {
+    var g = s('g', { class: 'ca-box ca-xor' });
+    g.appendChild(s('circle', { cx: cx, cy: cy, r: r }));
+    g.appendChild(s('text', { x: cx, y: cy + 1, 'text-anchor': 'middle', 'dominant-baseline': 'middle', class: 'ca-val' }, txt));
+    svg.appendChild(g);
+    svg.__reg[id] = { el: g, val: null, init: txt };
+    return g;
+  }
+
+  function addWire(svg, id, d, opts) {
+    opts = opts || {};
+    var p = s('path', { d: d, class: 'ca-arrow' + (opts.dash ? ' ca-dash' : '') });
+    p.__arrow = opts.arrow !== false;
+    p.__uid = svg.__uid;
+    if (p.__arrow) p.setAttribute('marker-end', 'url(#' + svg.__uid + '-dim)');
+    svg.appendChild(p);
+    var lblEl = null;
+    if (opts.label) {
+      lblEl = s('text', { x: opts.lx, y: opts.ly, 'text-anchor': opts.anchor || 'middle', 'dominant-baseline': 'middle', class: 'ca-wlbl' }, opts.label);
+      svg.appendChild(lblEl);
+    }
+    svg.__reg[id] = { el: p, lbl: lblEl, wire: true, uid: svg.__uid, arrow: p.__arrow };
+    return p;
+  }
+
+  function addText(svg, id, x, y, txt, cls, anchor) {
+    var t = s('text', { x: x, y: y, 'text-anchor': anchor || 'middle', 'dominant-baseline': 'middle', class: cls || 'ca-note' }, txt);
+    svg.appendChild(t);
+    if (id) svg.__reg[id] = { el: t, val: t, init: txt };
+    return t;
+  }
+
+  /* =========================================================================
+   * 6개 암호학 시각화 빌더
+   * ========================================================================= */
   var DEFS = {
+    /* 1. Feistel vs SPN (p2-4) */
     feistel: {
-      title: 'Feistel · SPN — 블록 암호의 두 뼈대',
+      title: 'Feistel · SPN — 블록 암호 동작 원리',
       tabs: [
         {
-          name: 'Feistel 암호→복호',
-          stage: [
-            row(box('L0', 'L0', '1010'), box('R0', 'R0', '1100')),
-            row(arrow('aR', 'R0 그대로 ↓'), box('K1', '라운드 키', 'K1'), box('F', 'F(R0, K1)', '?'), box('X', 'L0 ⊕ F', '?')),
-            row(box('L1', 'L1', '?'), box('R1', 'R1', '?')),
-            row(box('DR0', '복호 ① R0 = L1', '?'), box('DF', '복호 ② F 재계산', '?'), box('DL0', '복호 ③ R1 ⊕ F', '?'))
-          ],
+          name: 'Feistel (암호 → 복호)',
+          build: function (reg) {
+            var svg = makeSvg(660, 355, reg);
+            addBox(svg, 'L0', 55, 16, 160, 48, '왼쪽 절반 L₀', '1010');
+            addBox(svg, 'R0', 445, 16, 160, 48, '오른쪽 절반 R₀', '1100');
+
+            addBox(svg, 'K1', 285, 72, 90, 34, '라운드 키 K₁', null, { rx: 17 });
+            addBox(svg, 'F', 255, 134, 150, 50, '라운드 함수 F(R₀, K₁)', '?');
+            addCircle(svg, 'XOR', 135, 159, 19, '⊕');
+
+            // Wires
+            addWire(svg, 'wL', 'M135,64 L135,140');
+            addWire(svg, 'wK', 'M330,106 L330,134');
+            addWire(svg, 'wRF', 'M525,64 L525,159 L405,159', { label: 'R₀ 복사 입력', lx: 465, ly: 147 });
+            addWire(svg, 'wFX', 'M255,159 L154,159', { label: '0111', lx: 205, ly: 147 });
+            addWire(svg, 'wRpass', 'M525,64 L525,212 L135,260', { label: 'R₀는 안 건드리고 그대로 L₁로 ↓', lx: 438, ly: 205 });
+            addWire(svg, 'wXout', 'M135,178 L135,212 L525,260', { label: 'L₀ ⊕ F 결과를 R₁로 ↓', lx: 222, ly: 205 });
+
+            addBox(svg, 'L1', 55, 260, 160, 48, '다음 왼쪽 L₁ (= R₀)', '?');
+            addBox(svg, 'R1', 445, 260, 160, 48, '다음 오른쪽 R₁ (= L₀⊕F)', '?');
+
+            addBox(svg, 'DEC', 55, 318, 550, 30, '', '복호 대기 중 — 다음 단계에서 그대로 복원됩니다', { cls: 'ca-banner', rx: 6 });
+            return svg;
+          },
           steps: [
-            { on: ['L0', 'R0'], txt: '평문 8비트를 반으로 나눠 왼쪽 L0=1010, 오른쪽 R0=1100으로 둡니다.' },
-            { on: ['aR', 'L1'], set: { L1: '1100' }, txt: '오른쪽 R0는 손대지 않고 그대로 다음 줄 왼쪽 L1(=1100)으로 내려갑니다.' },
-            { on: ['K1', 'F'], set: { F: '0111' }, txt: 'R0와 라운드 키 K1을 F 함수에 넣으면 F(R0, K1) = 0111이 나옵니다.' },
-            { on: ['X', 'R1'], set: { X: '1010 ⊕ 0111', R1: '1101' }, acc: ['R1'], txt: '왼쪽 L0와 F 결과를 XOR: 1010 ⊕ 0111 = 1101 → 새 오른쪽 R1이 됩니다.' },
-            { on: ['L1', 'R1', 'DR0'], set: { DR0: '1100' }, txt: '복호: 암호문 (L1, R1)에서 L1이 곧 R0(1100)입니다 — 그대로 내려온 값이라 바로 꺼내 씁니다.' },
-            { on: ['DF'], set: { DF: '0111' }, txt: '같은 K1로 F(R0, K1)를 다시 계산하면 똑같이 0111 — F는 거꾸로 풀 필요가 없습니다.' },
-            { on: ['DL0'], set: { DL0: '1101 ⊕ 0111 = 1010' }, acc: ['DL0', 'L0'], txt: 'R1 ⊕ F = 1101 ⊕ 0111 = 1010 = L0 원상복구! 같은 값을 두 번 XOR하면 제자리입니다.' }
+            { on: ['L0', 'R0'], txt: '평문 8비트를 반으로 나눠 왼쪽 L₀=1010, 오른쪽 R₀=1100으로 둡니다.' },
+            { on: ['wRpass', 'L1'], set: { L1: '1100' }, txt: '핵심! 오른쪽 R₀(1100)는 손대지 않고 그대로 복사해 왼쪽 아래 L₁으로 내려보냅니다.' },
+            { on: ['K1', 'wK', 'wRF', 'F'], set: { F: '0111' }, txt: '동시에 R₀와 라운드 키 K₁을 함수 F에 넣어 섞은 값 0111을 만듭니다.' },
+            { on: ['wL', 'wFX', 'XOR', 'wXout', 'R1'], set: { R1: '1101' }, acc: ['R1'], txt: 'L₀(1010) ⊕ F(0111) = 1101! 좌우를 맞바꿔 오른쪽 아래 R₁에 넣으면 1라운드 완료.' },
+            { on: ['L1', 'F', 'DEC'], set: { DEC: '복호 ①: 안 건드린 L₁(=R₀=1100)을 F에 다시 넣으면 똑같이 0111 생성!' }, txt: '복호 시작! 아까 R₀를 안 건드리고 L₁에 내려뒀기 때문에, 똑같은 F(R₀, K₁)=0111을 다시 만들 수 있습니다.' },
+            { on: ['R1', 'XOR', 'L0', 'DEC'], set: { DEC: '복호 ②: R₁(1101) ⊕ F(0111) = 1010 = 원래 L₀ 원상복구 ✓ (F 역산 불필요!)' }, acc: ['DEC', 'L0'], txt: 'R₁(1101)에 0111을 한 번 더 XOR하면 원래 L₀(1010) 복구! 그래서 Feistel은 암·복호 회로가 같습니다.' }
           ]
         },
         {
-          name: 'SPN',
-          stage: [
-            row(box('i0', '블록1', '1010'), box('i1', '블록2', '1100'), box('i2', '블록3', '0011'), box('i3', '블록4', '0101')),
-            row(arrow('aS', '↓ S-box 치환 (값 바꾸기)')),
-            row(box('s0', '', '1111'), box('s1', '', '0100'), box('s2', '', '1011'), box('s3', '', '0000')),
-            row(arrow('aP', '↓ P-box 자리 섞기')),
-            row(box('p0', '', '1010'), box('p1', '', '1100'), box('p2', '', '1010'), box('p3', '', '1010')),
-            row(arrow('aK', '↓ ⊕ 라운드 키 0110 0011 1001 0101')),
-            row(box('k0', '', '1100'), box('k1', '', '1111'), box('k2', '', '0011'), box('k3', '', '1111')),
-            row(arrow('aD', '복호: ⊕키 → 역 P-box → 역 S-box')),
-            row(box('d0', '', '?'), box('d1', '', '?'), box('d2', '', '?'), box('d3', '', '?'))
-          ],
+          name: 'SPN (치환-전치)',
+          build: function (reg) {
+            var svg = makeSvg(660, 310, reg);
+            var xs = [40, 198, 356, 514], inV = ['1010', '1100', '0011', '0101'], sV = ['1111', '0100', '1011', '0000'], kV = ['1100', '1111', '0011', '1111'];
+            for (var i = 0; i < 4; i++) {
+              addBox(svg, 'i' + i, xs[i], 14, 106, 42, '평문 블록 ' + (i + 1), inV[i]);
+              addWire(svg, 'wi' + i, 'M' + (xs[i] + 53) + ',56 L' + (xs[i] + 53) + ',88');
+              addBox(svg, 's' + i, xs[i], 88, 106, 42, 'S-Box ' + (i + 1), '?');
+              addBox(svg, 'o' + i, xs[i], 208, 106, 42, '⊕ 라운드 키', '?');
+            }
+            // P-Box criss-crossing permutation wires
+            var pairs = [[0,1],[0,2],[1,0],[1,3],[2,0],[2,3],[3,1],[3,2]];
+            pairs.forEach(function (pr, idx) {
+              var x1 = xs[pr[0]] + 53, x2 = xs[pr[1]] + 53;
+              addWire(svg, 'wp' + idx, 'M' + x1 + ',130 L' + x2 + ',208', { arrow: true });
+            });
+            addText(svg, 'plbl', 330, 169, 'P-Box 비트 자리 섞기 (확산)', 'ca-pill');
+            addBox(svg, 'SPN_DEC', 40, 266, 580, 30, '', 'SPN은 블록 전체를 한 번에 처리 — 빠르지만 복호 시 역 S-Box·역 P-Box 회로 필요', { cls: 'ca-banner', rx: 6 });
+            return svg;
+          },
           steps: [
-            { on: ['i*'], txt: '평문 16비트를 4비트씩 4블록으로 나눕니다: 1010 1100 0011 0101.' },
-            { on: ['aS', 's*'], txt: 'S-box: 4블록 모두 표를 보고 다른 값으로 바꿉니다(1010→1111) — 혼돈(Confusion).' },
-            { on: ['aP', 'p*'], txt: 'P-box: 블록끼리 비트 자리를 섞어 한 비트 변화가 전체로 퍼지게 합니다 — 확산(Diffusion).' },
-            { on: ['aK', 'k*'], acc: ['k*'], txt: '라운드 키를 XOR해 키를 섞으면 1라운드 끝 (실제로는 이 과정을 여러 라운드 반복).' },
-            { on: ['aD', 'd*'], set: { d0: '1010', d1: '1100', d2: '1010', d3: '1010' }, txt: '복호 ①: 같은 라운드 키를 다시 XOR → 1010 1100 1010 1010.' },
-            { on: ['d*'], set: { d0: '1111', d1: '0100', d2: '1011', d3: '0000' }, txt: '복호 ②: 역 P-box로 섞였던 비트 자리를 원래대로 되돌립니다.' },
-            { on: ['d*'], set: { d0: '1010', d1: '1100', d2: '0011', d3: '0101' }, acc: ['d*'], txt: '복호 ③: 역 S-box로 값을 되돌리면 평문 복구 — SPN은 복호용 역회로가 따로 필요합니다.' }
+            { on: ['i*'], txt: '평문 16비트를 반으로 자르지 않고 4칸 전체(1010·1100·0011·0101)로 나란히 넣습니다.' },
+            { on: ['wi*', 's*'], set: { s0: '1111', s1: '0100', s2: '1011', s3: '0000' }, txt: 'S-Box(혼돈): 4개 블록 모두 동시에 치환표를 보고 전혀 다른 값으로 바꿉니다.' },
+            { on: ['wp*', 'plbl'], txt: 'P-Box(확산): 각 S-Box에서 나온 비트들을 다른 칸으로 교차 배선해 1비트 변화를 전체로 퍼뜨립니다.' },
+            { on: ['o*'], set: { o0: '1100', o1: '1111', o2: '0011', o3: '1111' }, acc: ['o*'], txt: '라운드 키를 전체에 XOR하면 1라운드 끝! 블록 전체를 병렬로 섞어 라운드 수가 적습니다.' },
+            { on: ['SPN_DEC', 's*', 'wp*'], acc: ['SPN_DEC'], txt: '복호 시에는 키 XOR → 역 P-Box → 역 S-Box로 되돌려야 해서 암·복호 회로가 다릅니다.' }
           ]
         }
       ]
     },
 
+    /* 2. DES S-Box & AES 4x4 (p2-5) */
     'des-aes': {
-      title: 'DES S-Box · AES 4단계',
+      title: 'DES S-Box 조회 · AES 4단계 변환',
       tabs: [
         {
-          name: 'DES S-Box',
-          stage: [
-            row(box('IN', '입력 6비트', '1 0111 1')),
-            row(box('RW', '양 끝 비트', '?'), box('CL', '가운데 4비트', '?')),
-            row(box('r0', '0행', ''), box('r1', '1행', ''), box('r2', '2행', ''), box('r3', '3행', '')),
-            row(grid('G', DES_ROW3)),
-            row(box('OUT', '출력 4비트', '?'))
-          ],
+          name: 'DES S-Box (6→4비트)',
+          build: function (reg) {
+            var svg = makeSvg(660, 295, reg);
+            addBox(svg, 'bL', 180, 14, 54, 44, '1번째', '1');
+            addBox(svg, 'bM', 246, 14, 168, 44, '가운데 4비트 (2~5번째)', '0 1 1 1');
+            addBox(svg, 'bR', 426, 14, 54, 44, '6번째', '1');
+
+            addWire(svg, 'wRowL', 'M207,58 L207,74 L125,74 L125,92');
+            addWire(svg, 'wRowR', 'M453,58 L453,74 L125,74 L125,92');
+            addWire(svg, 'wCol', 'M330,58 L330,92');
+
+            addBox(svg, 'ROW', 35, 92, 180, 44, '양 끝 2비트 = 행', '?');
+            addBox(svg, 'COL', 240, 92, 180, 44, '가운데 4비트 = 열', '?');
+
+            // Row 3 S-Box strip (cols 0..15)
+            var row3 = ['01','10','13','00','06','09','08','07','04','15','14','03','11','05','02','12'];
+            addText(svg, 'rlbl', 30, 184, '3행', 'ca-wlbl', 'start');
+            for (var c = 0; c < 16; c++) {
+              var cx = 64 + c * 36;
+              addText(svg, null, cx + 17, 158, String(c), 'ca-colnum');
+              addBox(svg, 'c' + c, cx, 168, 34, 32, null, row3[c], { rx: 4, cls: 'ca-mini' });
+            }
+            addWire(svg, 'wHit', 'M333,200 L333,236');
+            addBox(svg, 'OUT', 215, 236, 236, 44, '4비트 출력 (2진수 변환)', '?');
+            return svg;
+          },
           steps: [
-            { on: ['IN'], txt: '입력 101111을 양 끝 1비트씩과 가운데 4비트로 나눠 "1 0111 1"로 봅니다.' },
-            { on: ['RW', 'r*'], set: { RW: '1·1 → 11₂ = 3' }, acc: ['r3'], txt: '양 끝 비트 1과 1을 붙이면 11₂ = 3 → S-Box의 3행을 고릅니다.' },
-            { on: ['CL', 'G', 'G.*'], set: { CL: '0111₂ = 7' }, txt: '가운데 0111₂ = 7 → 7열을 찾습니다. 3행에는 0~15열까지 16칸이 있습니다.' },
-            { on: ['G.7'], acc: ['G.7'], txt: '3행과 7열이 만나는 칸의 값은 07입니다.' },
-            { on: ['OUT'], set: { OUT: '07 → 0111' }, acc: ['OUT'], txt: '07을 4비트로 쓰면 0111 — 6비트가 들어가 4비트가 나옵니다(DES의 비선형 핵심 부품).' }
+            { on: ['bL', 'bM', 'bR'], txt: '6비트 입력 101111₂를 양 끝 1비트씩(1, 1)과 가운데 4비트(0111)로 나눕니다.' },
+            { on: ['bL', 'bR', 'wRowL', 'wRowR', 'ROW', 'rlbl'], set: { ROW: '11₂ = 3행' }, acc: ['ROW'], txt: '양 끝 두 비트 1과 1을 붙이면 11₂ = 3 → S-Box의 3행을 고릅니다.' },
+            { on: ['bM', 'wCol', 'COL', 'c*'], set: { COL: '0111₂ = 7열' }, acc: ['c7'], txt: '가운데 4비트 0111₂ = 7 → 3행의 7열 칸을 찾으면 값 07이 나옵니다.' },
+            { on: ['c7', 'wHit', 'OUT'], set: { OUT: '07 → 0111₂' }, acc: ['c7', 'OUT'], txt: '07을 4비트 2진수로 바꾸면 0111₂! 이렇게 6비트가 4비트로 비선형 치환됩니다.' }
           ]
         },
         {
-          name: 'AES 4단계',
-          stage: [
-            row(grid('A', AES_IN), grid('K', AES_KEY)),
-            row(arrow('aA', 'State(4×4 바이트)'), arrow('aK', '라운드 키'))
-          ],
+          name: 'AES 4×4 라운드',
+          build: function (reg) {
+            var box = h('div', 'ca-aes-wrap');
+            var badge = h('div', 'ca-aes-stage', '입력 16바이트 (4×4 행렬)');
+            reg.stage = { el: badge, val: badge, init: '입력 16바이트 (4×4 행렬)' };
+            var grid = h('div', 'ca-grid4');
+            var init = ['A0','A1','A2','A3','B0','B1','B2','B3','C0','C1','C2','C3','D0','D1','D2','D3'];
+            var cells = [];
+            for (var i = 0; i < 16; i++) {
+              var cell = h('div', 'ca-cell ca-r' + Math.floor(i / 4), init[i]);
+              grid.appendChild(cell);
+              cells.push(cell);
+            }
+            reg.G = { el: grid, cells: cells, init: init };
+            var legend = h('div', 'ca-aes-note', '각 행 색상으로 ShiftRows 왼쪽 이동을 한눈에 확인하세요');
+            box.appendChild(badge);
+            box.appendChild(grid);
+            box.appendChild(legend);
+            return box;
+          },
           steps: [
-            { on: ['A', 'A.*', 'aA'], txt: '128비트 블록을 4×4 = 16바이트 격자(State)에 채웁니다.' },
-            { on: ['A.*'], grid: { A: AES_SUB }, txt: 'SubBytes: 16칸 모두 S-box 표로 값을 바꿉니다(19→d4). 자리는 그대로, 값만 변해요.' },
-            { on: ['A.4', 'A.5', 'A.6', 'A.7', 'A.8', 'A.9', 'A.10', 'A.11', 'A.12', 'A.13', 'A.14', 'A.15'], grid: { A: AES_SHIFT }, txt: 'ShiftRows: 1행은 1칸, 2행은 2칸, 3행은 3칸 왼쪽으로 밀어 돌립니다(0행은 그대로).' },
-            { on: ['A.*'], grid: { A: AES_MIX }, txt: 'MixColumns: 세로 한 열(4바이트)씩 섞어 열 안의 바이트가 서로 영향을 주게 합니다.' },
-            { on: ['K', 'K.*', 'aK', 'A.*'], grid: { A: AES_ARK }, acc: ['A.*'], txt: 'AddRoundKey: 라운드 키와 칸끼리 XOR하면 1라운드 끝(04 ⊕ a0 = a4).' },
-            { on: ['A'], txt: '이 4단계를 AES-128은 10라운드 반복하고, 마지막 라운드만 MixColumns를 뺍니다.' }
+            { on: ['stage', 'G'], txt: 'AES는 128비트(16바이트) 평문을 4×4 바이트 판으로 배치해 한꺼번에 처리합니다.' },
+            { on: ['stage', 'G'], set: { stage: '① SubBytes — 칸마다 S-Box 치환 (혼돈)' }, grid: { G: ['S0','S1','S2','S3','T0','T1','T2','T3','U0','U1','U2','U3','V0','V1','V2','V3'] }, txt: '① SubBytes: 16개 칸의 바이트를 각각 S-Box 표로 다른 값으로 바꿉니다(유일한 비선형 단계).' },
+            { on: ['stage', 'G'], set: { stage: '② ShiftRows — 0·1·2·3행 왼쪽으로 0·1·2·3칸 밀기' }, grid: { G: ['S0','S1','S2','S3','T1','T2','T3','T0','U2','U3','U0','U1','V3','V0','V1','V2'] }, acc: ['stage'], txt: '② ShiftRows: 0행 그대로, 1행 1칸, 2행 2칸, 3행 3칸 왼쪽으로 회전시켜 가로로 섞습니다.' },
+            { on: ['stage', 'G'], set: { stage: '③ MixColumns — 세로 4칸을 행렬 곱으로 혼합 (확산)' }, grid: { G: ['M0','M1','M2','M3','M4','M5','M6','M7','M8','M9','MA','MB','MC','MD','ME','MF'] }, txt: '③ MixColumns: 세로 열 4바이트를 섞어 1바이트 변화가 열 전체로 번지게 합니다(마지막 라운드 생략).' },
+            { on: ['stage', 'G'], set: { stage: '④ AddRoundKey — 128비트 라운드 키 XOR' }, grid: { G: ['K0','K1','K2','K3','K4','K5','K6','K7','K8','K9','KA','KB','KC','KD','KE','KF'] }, acc: ['G'], txt: '④ AddRoundKey: 128비트 라운드 키를 16칸에 XOR하면 1라운드 완료(키가 들어가는 유일한 단계).' }
           ]
         }
       ]
     },
 
+    /* 3. 블록 운용모드 5종 (p2-6) */
     modes: {
-      title: '블록 암호 운용 모드 5종 — 평문 P1·P2가 내려가는 길',
+      title: '블록 암호 운용 모드 — 평문 2블록 연결 방식 비교',
       tabs: [
         {
           name: 'ECB',
-          stage: modeLanes(
-            [box('P1', '평문', 'P1'), arrow('a1', '↓'), box('E1', '암호화', 'E_K'), arrow('b1', '↓'), box('C1', '암호문', 'C1')],
-            [box('P2', '평문', 'P2'), arrow('a2', '↓'), box('E2', '암호화', 'E_K'), arrow('b2', '↓'), box('C2', '암호문', 'C2')],
-            ['L', '연결 없음'], box('DEC', '복호', 'C → D_K → P (블록마다 따로)')),
+          build: function (reg) {
+            var svg = makeSvg(660, 240, reg);
+            addBox(svg, 'P1', 90, 16, 130, 40, '평문 P₁', '"HELLO"');
+            addWire(svg, 'w1', 'M155,56 L155,94');
+            addBox(svg, 'E1', 90, 94, 130, 42, '암호화 E_K', '블록 1');
+            addWire(svg, 'w2', 'M155,136 L155,174');
+            addBox(svg, 'C1', 90, 174, 130, 42, '암호문 C₁', 'X9F2');
+
+            addBox(svg, 'P2', 440, 16, 130, 40, '평문 P₂', '"HELLO"');
+            addWire(svg, 'w3', 'M505,56 L505,94');
+            addBox(svg, 'E2', 440, 94, 130, 42, '암호화 E_K', '블록 2');
+            addWire(svg, 'w4', 'M505,136 L505,174');
+            addBox(svg, 'C2', 440, 174, 130, 42, '암호문 C₂', 'X9F2');
+
+            addText(svg, 'mid', 330, 115, '연결 없음 (독립 처리)', 'ca-pill');
+            return svg;
+          },
           steps: [
-            { on: ['P1', 'P2'], txt: '평문을 같은 크기 블록 P1, P2로 자릅니다.' },
-            { on: ['a1', 'E1', 'b1', 'C1'], txt: 'ECB: P1을 키 K로 그대로 암호화하면 C1입니다.' },
-            { on: ['a2', 'E2', 'b2', 'C2', 'L'], txt: 'P2도 따로 암호화해 C2 — 블록끼리 전혀 연결되지 않습니다.' },
-            { on: ['C1', 'C2'], acc: ['C1', 'C2'], txt: '그래서 같은 평문 블록이면 같은 암호문이 나와 무늬(패턴)가 그대로 드러납니다.' },
-            { on: ['DEC'], txt: '복호는 각 블록을 D_K로 따로 풀면 끝 — 단순하지만 가장 취약한 모드입니다.' }
+            { on: ['P1', 'P2'], txt: '같은 내용("HELLO")의 평문 P₁, P₂ 두 블록을 준비합니다.' },
+            { on: ['w1', 'E1', 'w3', 'E2', 'mid'], txt: '앞 블록 결과를 전혀 섞지 않고 각 블록을 독립적으로 E_K 암호화합니다(병렬 처리 가능).' },
+            { on: ['w2', 'C1', 'w4', 'C2'], acc: ['C1', 'C2'], txt: '결과: C₁=X9F2, C₂=X9F2로 똑같이 나와 패턴이 노출됩니다(펭귄 그림 윤곽이 그대로 보임!).' }
           ]
         },
         {
           name: 'CBC',
-          stage: modeLanes(
-            [box('P1', '평문', 'P1'), box('X1', '⊕', 'IV'), box('E1', '암호화', 'E_K'), box('C1', '암호문', 'C1')],
-            [box('P2', '평문', 'P2'), box('X2', '⊕', 'C1'), box('E2', '암호화', 'E_K'), box('C2', '암호문', 'C2')],
-            ['L', 'C1 → 다음 블록 ⊕'], box('DEC', '복호', 'C2 → D_K → ⊕ C1 → P2')),
+          build: function (reg) {
+            var svg = makeSvg(660, 260, reg);
+            addBox(svg, 'IV', 20, 74, 68, 36, 'IV', '랜덤');
+            addBox(svg, 'P1', 120, 14, 116, 38, '평문 P₁', '"HELLO"');
+            addWire(svg, 'wP1', 'M178,52 L178,74');
+            addWire(svg, 'wIV', 'M88,92 L160,92');
+            addCircle(svg, 'X1', 178, 92, 18, '⊕');
+            addWire(svg, 'wE1', 'M178,110 L178,136');
+            addBox(svg, 'E1', 120, 136, 116, 40, '암호화 E_K', '순차 1');
+            addWire(svg, 'wC1', 'M178,176 L178,204');
+            addBox(svg, 'C1', 120, 204, 116, 40, '암호문 C₁', 'A7K1');
+
+            // Chain wire C1 -> X2
+            addWire(svg, 'wChain', 'M236,224 L330,224 L330,92 L462,92', { label: 'C₁을 다음 블록에 체인 연결!', lx: 330, ly: 80 });
+
+            addBox(svg, 'P2', 422, 14, 116, 38, '평문 P₂', '"HELLO"');
+            addWire(svg, 'wP2', 'M480,52 L480,74');
+            addCircle(svg, 'X2', 480, 92, 18, '⊕');
+            addWire(svg, 'wE2', 'M480,110 L480,136');
+            addBox(svg, 'E2', 422, 136, 116, 40, '암호화 E_K', '순차 2');
+            addWire(svg, 'wC2', 'M480,176 L480,204');
+            addBox(svg, 'C2', 422, 204, 116, 40, '암호문 C₂', 'Q3M8');
+            return svg;
+          },
           steps: [
-            { on: ['P1', 'P2'], txt: '평문을 블록 P1, P2로 자릅니다.' },
-            { on: ['X1'], txt: 'CBC: P1에 초기값 IV를 먼저 XOR합니다.' },
-            { on: ['E1', 'C1'], txt: '그 결과를 E_K로 암호화하면 C1입니다.' },
-            { on: ['L', 'X2'], txt: 'C1이 다음 블록으로 내려가 P2와 XOR됩니다 — 앞 블록이 뒤 블록에 사슬처럼 연결(Chaining).' },
-            { on: ['E2', 'C2'], acc: ['C2'], txt: 'E_K로 암호화해 C2 — 앞 블록이 하나만 달라도 뒤 암호문이 전부 달라집니다.' },
-            { on: ['DEC'], txt: '복호: C2를 D_K로 풀고 C1과 XOR하면 P2 — CBC 복호에는 D_K(복호 함수)가 필요합니다.' }
+            { on: ['IV', 'P1', 'wIV', 'wP1', 'X1'], txt: '첫 블록 P₁에 랜덤 시작값 IV를 먼저 XOR해서 매번 다르게 출발합니다.' },
+            { on: ['wE1', 'E1', 'wC1', 'C1'], txt: 'E_K로 암호화하면 첫 암호문 C₁(A7K1)이 나옵니다.' },
+            { on: ['wChain', 'P2', 'wP2', 'X2'], acc: ['wChain'], txt: '체인 핵심! 방금 나온 C₁이 다음 평문 P₂에 XOR되므로 암호화는 병렬이 불가합니다.' },
+            { on: ['wE2', 'E2', 'wC2', 'C2'], acc: ['C1', 'C2'], txt: '같은 "HELLO"라도 C₁(A7K1) ≠ C₂(Q3M8)! 복호 때는 C₁·C₂를 다 아니까 병렬 복호가 가능합니다(복호 시 D_K 사용).' }
           ]
         },
         {
           name: 'CFB',
-          stage: modeLanes(
-            [box('I1', '입력', 'IV'), box('E1', '암호화', 'E_K(IV)'), box('X1', '⊕', 'P1'), box('C1', '암호문', 'C1')],
-            [box('I2', '입력', 'C1'), box('E2', '암호화', 'E_K(C1)'), box('X2', '⊕', 'P2'), box('C2', '암호문', 'C2')],
-            ['L', 'C1 → 다음 E_K 입력'], box('DEC', '복호', 'E_K(C1) ⊕ C2 → P2  (D_K 불필요)')),
+          build: function (reg) {
+            var svg = makeSvg(660, 260, reg);
+            addBox(svg, 'IV', 110, 14, 120, 38, 'IV', '초기값');
+            addWire(svg, 'w1', 'M170,52 L170,82');
+            addBox(svg, 'E1', 110, 82, 120, 40, '암호화 E_K', '키스트림 1');
+            addWire(svg, 'w2', 'M170,122 L170,152');
+            addBox(svg, 'P1', 18, 152, 82, 36, '평문 P₁', null);
+            addWire(svg, 'wP1', 'M100,170 L152,170');
+            addCircle(svg, 'X1', 170, 170, 18, '⊕');
+            addWire(svg, 'w3', 'M170,188 L170,212');
+            addBox(svg, 'C1', 110, 212, 120, 36, '암호문 C₁', null);
+
+            addWire(svg, 'wFB', 'M230,230 L335,230 L335,33 L420,33', { label: 'C₁을 다음 E_K 입력으로 피드백', lx: 335, ly: 20 });
+
+            addBox(svg, 'IN2', 420, 14, 120, 38, '입력 (= C₁)', null);
+            addWire(svg, 'w4', 'M480,52 L480,82');
+            addBox(svg, 'E2', 420, 82, 120, 40, '암호화 E_K', '키스트림 2');
+            addWire(svg, 'w5', 'M480,122 L480,152');
+            addBox(svg, 'P2', 562, 152, 82, 36, '평문 P₂', null);
+            addWire(svg, 'wP2', 'M562,170 L498,170');
+            addCircle(svg, 'X2', 480, 170, 18, '⊕');
+            addWire(svg, 'w6', 'M480,188 L480,212');
+            addBox(svg, 'C2', 420, 212, 120, 36, '암호문 C₂', null);
+            return svg;
+          },
           steps: [
-            { on: ['I1'], txt: 'CFB는 평문이 아니라 IV를 먼저 E_K에 넣습니다.' },
-            { on: ['E1'], txt: 'E_K(IV)로 키스트림(XOR용 비밀 값)을 만듭니다.' },
-            { on: ['X1', 'C1'], txt: '키스트림 ⊕ P1 = C1.' },
-            { on: ['L', 'I2', 'E2'], txt: '나온 암호문 C1을 다시 E_K에 넣어 다음 키스트림을 만듭니다(암호문 피드백).' },
-            { on: ['X2', 'C2'], txt: '키스트림 ⊕ P2 = C2.' },
-            { on: ['DEC', 'E2'], acc: ['E2'], txt: '복호: 받은 C1로 같은 E_K(C1)을 다시 만들어 C2와 XOR → P2. D_K 없이 E_K만 재사용!' }
+            { on: ['IV', 'w1', 'E1'], txt: '평문이 아니라 IV를 E_K에 넣어 키스트림을 만듭니다(자기동기식 스트림 암호처럼 동작).' },
+            { on: ['P1', 'wP1', 'w2', 'X1', 'w3', 'C1'], txt: 'E_K 출력과 P₁을 XOR해 C₁ 생성 → 패딩이 필요 없고, 복호 때도 같은 E_K 출력을 C₁에 다시 XOR합니다!' },
+            { on: ['wFB', 'IN2', 'w4', 'E2', 'P2', 'wP2', 'w5', 'X2', 'w6', 'C2'], acc: ['wFB', 'E1', 'E2'], txt: 'C₁이 다음 E_K 입력으로 피드백되므로 암호화는 순차, 복호화는 C₁을 아니까 병렬 가능(복호도 E_K 사용!).' }
           ]
         },
         {
           name: 'OFB',
-          stage: modeLanes(
-            [box('I1', '입력', 'IV'), box('E1', '암호화', 'O1 = E_K(IV)'), box('X1', '⊕', 'P1'), box('C1', '암호문', 'C1')],
-            [box('I2', '입력', 'O1'), box('E2', '암호화', 'O2 = E_K(O1)'), box('X2', '⊕', 'P2'), box('C2', '암호문', 'C2')],
-            ['L', 'O1 → 다음 E_K 입력'], box('DEC', '복호', '같은 O1·O2 ⊕ C → P  (D_K 불필요)')),
+          build: function (reg) {
+            var svg = makeSvg(660, 260, reg);
+            addBox(svg, 'IV', 110, 14, 120, 38, 'IV', '초기값');
+            addWire(svg, 'w1', 'M170,52 L170,82');
+            addBox(svg, 'E1', 110, 82, 120, 40, '암호화 E_K', '출력 O₁');
+            addWire(svg, 'w2', 'M170,122 L170,152');
+            addBox(svg, 'P1', 18, 152, 82, 36, '평문 P₁', null);
+            addWire(svg, 'wP1', 'M100,170 L152,170');
+            addCircle(svg, 'X1', 170, 170, 18, '⊕');
+            addWire(svg, 'w3', 'M170,188 L170,212');
+            addBox(svg, 'C1', 110, 212, 120, 36, '암호문 C₁', null);
+
+            // Wire taps BEFORE XOR!
+            addWire(svg, 'wFB', 'M230,102 L335,102 L335,33 L420,33', { label: 'XOR 전 출력 O₁을 바로 다음 E_K로!', lx: 335, ly: 20 });
+
+            addBox(svg, 'IN2', 420, 14, 120, 38, '입력 (= O₁)', null);
+            addWire(svg, 'w4', 'M480,52 L480,82');
+            addBox(svg, 'E2', 420, 82, 120, 40, '암호화 E_K', '출력 O₂');
+            addWire(svg, 'w5', 'M480,122 L480,152');
+            addBox(svg, 'P2', 562, 152, 82, 36, '평문 P₂', null);
+            addWire(svg, 'wP2', 'M562,170 L498,170');
+            addCircle(svg, 'X2', 480, 170, 18, '⊕');
+            addWire(svg, 'w6', 'M480,188 L480,212');
+            addBox(svg, 'C2', 420, 212, 120, 36, '암호문 C₂', null);
+            return svg;
+          },
           steps: [
-            { on: ['I1', 'E1'], txt: 'OFB: IV를 E_K로 암호화해 키스트림 O1을 만듭니다.' },
-            { on: ['X1', 'C1'], txt: 'O1 ⊕ P1 = C1.' },
-            { on: ['L', 'I2', 'E2'], txt: '암호문이 아니라 O1 자체를 다시 E_K에 넣어 O2를 만듭니다(출력 피드백).' },
-            { on: ['X2', 'C2'], txt: 'O2 ⊕ P2 = C2 — 키스트림은 평문과 무관해 미리 계산해 둘 수 있습니다.' },
-            { on: ['DEC', 'E1', 'E2'], acc: ['E1', 'E2'], txt: '복호: 같은 IV로 O1·O2를 다시 만들어 C와 XOR — E_K만 재사용, 비트 오류도 번지지 않습니다.' }
+            { on: ['IV', 'w1', 'E1'], txt: 'IV를 E_K에 넣어 첫 키스트림 O₁을 만듭니다.' },
+            { on: ['wFB', 'IN2', 'w4', 'E2'], acc: ['wFB'], txt: 'CFB와 결정적 차이! C₁이 아니라 XOR 이전 출력 O₁을 다음 E_K로 넘깁니다.' },
+            { on: ['P1', 'wP1', 'w2', 'X1', 'w3', 'C1', 'P2', 'wP2', 'w5', 'X2', 'w6', 'C2'], acc: ['E1', 'E2'], txt: '암호문 C₁이 다음 블록에 안 들어가므로 1비트 깨져도 오류 전파 없음! 복호 때도 E_K만 사용.' }
           ]
         },
         {
           name: 'CTR',
-          stage: modeLanes(
-            [box('I1', '입력', 'Nonce‖1'), box('E1', '암호화', 'E_K'), box('X1', '⊕', 'P1'), box('C1', '암호문', 'C1')],
-            [box('I2', '입력', 'Nonce‖2'), box('E2', '암호화', 'E_K'), box('X2', '⊕', 'P2'), box('C2', '암호문', 'C2')],
-            ['L', '블록끼리 연결 없음 → 병렬'], box('DEC', '복호', '같은 카운터 E_K ⊕ C → P  (D_K 불필요)')),
+          build: function (reg) {
+            var svg = makeSvg(660, 255, reg);
+            addBox(svg, 'N1', 100, 14, 130, 38, 'Nonce + 카운터 0', 'Ctr 0');
+            addWire(svg, 'w1', 'M165,52 L165,82');
+            addBox(svg, 'E1', 100, 82, 130, 40, '암호화 E_K', '키스트림 0');
+            addWire(svg, 'w2', 'M165,122 L165,152');
+            addBox(svg, 'P1', 14, 152, 74, 36, 'P₁', null);
+            addWire(svg, 'wP1', 'M88,170 L147,170');
+            addCircle(svg, 'X1', 165, 170, 18, '⊕');
+            addWire(svg, 'w3', 'M165,188 L165,212');
+            addBox(svg, 'C1', 100, 212, 130, 36, '암호문 C₁', null);
+
+            addText(svg, 'mid', 330, 102, '완전 독립 · 암/복호 모두 병렬!', 'ca-pill');
+
+            addBox(svg, 'N2', 430, 14, 130, 38, 'Nonce + 카운터 1', 'Ctr 1');
+            addWire(svg, 'w4', 'M495,52 L495,82');
+            addBox(svg, 'E2', 430, 82, 130, 40, '암호화 E_K', '키스트림 1');
+            addWire(svg, 'w5', 'M495,122 L495,152');
+            addBox(svg, 'P2', 572, 152, 74, 36, 'P₂', null);
+            addWire(svg, 'wP2', 'M572,170 L513,170');
+            addCircle(svg, 'X2', 495, 170, 18, '⊕');
+            addWire(svg, 'w6', 'M495,188 L495,212');
+            addBox(svg, 'C2', 430, 212, 130, 36, '암호문 C₂', null);
+            return svg;
+          },
           steps: [
-            { on: ['I1', 'I2'], txt: 'CTR: 고유값(Nonce) 뒤에 카운터 1, 2, …를 붙인 입력을 준비합니다.' },
-            { on: ['E1', 'E2', 'L'], txt: '각 카운터를 E_K로 암호화해 키스트림을 만듭니다 — 블록끼리 독립이라 동시에(병렬) 계산 가능.' },
-            { on: ['X1', 'C1', 'X2', 'C2'], txt: '키스트림 ⊕ P1 = C1, 키스트림 ⊕ P2 = C2.' },
-            { on: ['DEC', 'E1', 'E2'], acc: ['E1', 'E2'], txt: '복호도 같은 카운터를 E_K로 암호화해 C와 XOR — 원하는 블록부터 바로 풀 수 있습니다.' }
+            { on: ['N1', 'N2'], txt: '블록마다 1씩 증가하는 번호표(Ctr 0, Ctr 1…)를 입력으로 씁니다.' },
+            { on: ['w1', 'E1', 'w4', 'E2', 'mid'], acc: ['mid'], txt: '앞 블록을 기다릴 필요가 없어 암호화·복호화 모두 완전 병렬 처리 + 임의 블록 즉시 접근 가능!' },
+            { on: ['P1', 'wP1', 'w2', 'X1', 'w3', 'C1', 'P2', 'wP2', 'w5', 'X2', 'w6', 'C2'], acc: ['C1', 'C2'], txt: 'XOR만 쓰므로 패딩 불필요, 오류 전파 없음, 복호 때도 E_K만 사용 (GCM·CCM의 기반).' }
           ]
         }
       ]
     },
 
+    /* 4. RSA & Diffie-Hellman (p2-7) */
     'rsa-dh': {
-      title: 'RSA · Diffie-Hellman — 작은 숫자로 따라하기',
+      title: 'RSA · Diffie-Hellman — 실제 숫자로 보는 공개키 원리',
       tabs: [
         {
-          name: 'RSA',
-          stage: [
-            row(box('P', '소수 p', '3'), box('Q', '소수 q', '11')),
-            row(box('N', 'n = p × q', '?'), box('PHI', 'φ(n) = (p−1)(q−1)', '?')),
-            row(box('E', '공개키 e', '?'), box('D', '개인키 d', '?')),
-            row(box('M', '평문 M', '2'), arrow('AC', 'C = Mᵉ mod n →'), box('C', '암호문 C', '?'), arrow('AD', 'M = Cᵈ mod n →'), box('M2', '복원 M', '?'))
-          ],
+          name: 'RSA 손풀이',
+          build: function (reg) {
+            var svg = makeSvg(660, 250, reg);
+            addText(svg, null, 24, 22, '① 키 생성', 'ca-wlbl', 'start');
+            addBox(svg, 'PQ', 24, 38, 165, 50, '두 소수 선택', 'p = 3, q = 11');
+            addWire(svg, 'w1', 'M189,63 L235,63');
+            addBox(svg, 'NF', 235, 38, 185, 50, 'n = p×q · φ = (p−1)(q−1)', '?');
+            addWire(svg, 'w2', 'M420,63 L465,63');
+            addBox(svg, 'ED', 465, 38, 172, 50, 'e×d ≡ 1 (mod 20)', '?');
+
+            addText(svg, null, 24, 130, '② 암호화 & 복호화', 'ca-wlbl', 'start');
+            addBox(svg, 'M', 24, 146, 118, 52, '평문 M', '2');
+            addWire(svg, 'w3', 'M142,172 L198,172', { label: '공개키 e=3', lx: 170, ly: 158 });
+            addBox(svg, 'ENC', 198, 146, 128, 52, 'C = 2³ mod 33', '?');
+            addWire(svg, 'w4', 'M326,172 L386,172', { label: '개인키 d=7', lx: 356, ly: 158 });
+            addBox(svg, 'DEC', 386, 146, 128, 52, 'M = 8⁷ mod 33', '?');
+            addWire(svg, 'w5', 'M514,172 L548,172');
+            addBox(svg, 'RES', 548, 146, 89, 52, '복원', '?');
+
+            addBox(svg, 'NOTE', 24, 212, 613, 28, '', '소인수분해 난제: n=33이 2048비트(617자리)면 p·q를 못 쪼개 d를 못 구함', { cls: 'ca-banner', rx: 6 });
+            return svg;
+          },
           steps: [
-            { on: ['P', 'Q'], txt: '서로 다른 두 소수 p=3, q=11을 고릅니다(비밀).' },
-            { on: ['N'], set: { N: '3 × 11 = 33' }, txt: 'n = 3 × 11 = 33 — 모두에게 공개되는 값입니다.' },
-            { on: ['PHI'], set: { PHI: '2 × 10 = 20' }, txt: 'φ(n) = (3−1)×(11−1) = 20 — 키를 만들 때만 쓰는 비밀 값입니다.' },
-            { on: ['E'], set: { E: '3' }, txt: '20과 서로소인 e=3을 고르면 공개키 (e, n) = (3, 33).' },
-            { on: ['D'], set: { D: '7' }, acc: ['D'], txt: 'e×d를 20으로 나눈 나머지가 1이 되는 d=7(3×7=21) → 개인키 (7, 33).' },
-            { on: ['M', 'AC', 'C'], set: { C: '2³ mod 33 = 8' }, txt: '평문 M=2를 공개키로 암호화: C = 2³ mod 33 = 8.' },
-            { on: ['AD', 'M2'], set: { M2: '8⁷ mod 33 = 2' }, acc: ['M2'], txt: '개인키로 복호: 8⁷ mod 33 = 2 — d를 가진 사람만 원래 2로 되돌립니다.' }
+            { on: ['PQ'], txt: '큰 소수 2개를 고릅니다(이해를 위해 작은 소수 p=3, q=11 사용).' },
+            { on: ['w1', 'NF'], set: { NF: 'n = 33, φ(33) = 20' }, txt: 'n = 3×11 = 33을 공개하고, 비밀값 φ(n) = (3−1)(11−1) = 20을 계산합니다.' },
+            { on: ['w2', 'ED'], set: { ED: '공개키 e=3 / 개인키 d=7' }, acc: ['ED'], txt: '20과 서로소인 e=3을 고르고, 3×d ≡ 1 (mod 20)을 만족하는 역원 d=7(3×7=21)을 개인키로 삼습니다.' },
+            { on: ['M', 'w3', 'ENC'], set: { ENC: 'C = 8' }, acc: ['ENC'], txt: '암호화: 평문 M=2를 공개키 e=3으로 거듭제곱 → 2³ mod 33 = 8(암호문).' },
+            { on: ['w4', 'DEC', 'w5', 'RES', 'NOTE'], set: { DEC: '2097152 mod 33', RES: '2 ✓' }, acc: ['RES'], txt: '복호화: 8⁷ mod 33 = 2로 원문 M=2 완벽 복구! (e·d=21이라 φ=20바퀴 돌고 1칸 제자리)' }
           ]
         },
         {
-          name: 'Diffie-Hellman',
-          stage: [
-            row(box('PUB', '공개값', 'p = 23, g = 5')),
-            row(
-              lane(box('A1', 'Alice 비밀', 'a = 6'), box('A2', 'Alice 계산', '?'), box('A3', 'Alice가 받은 값', '?'), box('A4', 'Alice 공유키', '?')),
-              arrow('X', '공개 채널 교환'),
-              lane(box('B1', 'Bob 비밀', 'b = 4'), box('B2', 'Bob 계산', '?'), box('B3', 'Bob이 받은 값', '?'), box('B4', 'Bob 공유키', '?'))
-            )
-          ],
+          name: 'Diffie-Hellman 키 교환',
+          build: function (reg) {
+            var svg = makeSvg(660, 270, reg);
+            addBox(svg, 'PUB', 190, 10, 280, 34, '공개값 (모두가 앎): p = 23, g = 5', null, { rx: 17 });
+
+            addBox(svg, 'A1', 30, 62, 180, 44, 'Alice 비밀값 (비공개)', 'a = 6');
+            addBox(svg, 'B1', 450, 62, 180, 44, 'Bob 비밀값 (비공개)', 'b = 4');
+
+            addWire(svg, 'wA1', 'M120,106 L120,130');
+            addWire(svg, 'wB1', 'M540,106 L540,130');
+            addBox(svg, 'A2', 30, 130, 180, 44, 'A 공개값: 5⁶ mod 23', '?');
+            addBox(svg, 'B2', 450, 130, 180, 44, 'B 공개값: 5⁴ mod 23', '?');
+
+            addWire(svg, 'wAB', 'M210,145 L450,145', { label: 'A → B : 8 전송', lx: 330, ly: 134 });
+            addWire(svg, 'wBA', 'M450,163 L210,163', { label: 'B → A : 4 전송', lx: 330, ly: 176 });
+
+            addWire(svg, 'wA2', 'M120,174 L120,206');
+            addWire(svg, 'wB2', 'M540,174 L540,206');
+            addBox(svg, 'A3', 30, 206, 180, 46, 'Alice 계산: 4⁶ mod 23', '?');
+            addBox(svg, 'B3', 450, 206, 180, 46, 'Bob 계산: 8⁴ mod 23', '?');
+
+            addText(svg, 'SAME', 330, 229, '같은 키 = 2 ✓', 'ca-pill');
+            return svg;
+          },
           steps: [
-            { on: ['PUB'], txt: '모두가 아는 공개값: 소수 p=23, 생성자 g=5.' },
-            { on: ['A1', 'B1'], txt: 'Alice는 a=6, Bob은 b=4를 각자 비밀로 고르고 절대 보내지 않습니다.' },
-            { on: ['A2', 'B2'], set: { A2: '5⁶ mod 23 = 8', B2: '5⁴ mod 23 = 4' }, txt: '각자 계산: Alice는 5⁶ mod 23 = 8, Bob은 5⁴ mod 23 = 4.' },
-            { on: ['X', 'A3', 'B3'], set: { A3: 'B = 4', B3: 'A = 8' }, txt: '8과 4만 공개 채널로 맞바꿉니다 — 도청자도 보지만 a, b는 모릅니다.' },
-            { on: ['A4', 'B4'], set: { A4: '4⁶ mod 23 = 2', B4: '8⁴ mod 23 = 2' }, acc: ['A4', 'B4'], txt: 'Alice 4⁶ mod 23 = 2, Bob 8⁴ mod 23 = 2 → 같은 비밀키 2를 공유!' },
-            { on: ['X'], txt: '8·4에서 a·b를 거꾸로 구하기는 이산대수 문제라 어렵습니다(단, 인증이 없으면 중간자 공격에 취약).' }
+            { on: ['PUB', 'A1', 'B1'], txt: '공개값 p=23, g=5는 모두가 알고, Alice(a=6)와 Bob(b=4)은 각자 비밀 지수를 숨깁니다.' },
+            { on: ['wA1', 'A2', 'wB1', 'B2'], set: { A2: '8', B2: '4' }, txt: '각자 g^(비밀) mod p를 계산합니다: Alice는 5⁶ mod 23 = 8, Bob은 5⁴ mod 23 = 4.' },
+            { on: ['wAB', 'wBA'], acc: ['wAB', 'wBA'], txt: '공개망으로 8과 4를 교환합니다. 도청자는 8·4만 볼 뿐 이산대수 난제 때문에 a·b를 모릅니다.' },
+            { on: ['wA2', 'A3', 'wB2', 'B3', 'SAME'], set: { A3: '공유키 = 2 ✓', B3: '공유키 = 2 ✓' }, acc: ['A3', 'B3', 'SAME'], txt: '받은 값에 자기 비밀 지수를 올리면 (5⁴)⁶ = (5⁶)⁴ = 5²⁴ mod 23 = 2! 비밀키 없이 같은 키 완성.' }
           ]
         }
       ]
     },
 
+    /* 5. SHA-3 스펀지 (p2-10) */
     sha3: {
-      title: 'SHA-3 스펀지 구조 — 흡수(Absorbing) → 짜내기(Squeezing)',
+      title: 'SHA-3 (Keccak) — 스펀지 구조 (흡수 → 추출)',
       tabs: [
         {
-          name: 'SHA-3 스펀지',
-          stage: [
-            row(box('MSG', '메시지 + 패딩', 'P1 | P2')),
-            row(box('SR', '상태 r (비트율)', '0…0'), box('SC', '상태 c (용량)', '0…0')),
-            row(box('X1', '흡수 ①', 'P1 ⊕ r'), arrow('f1', '→'), box('F1', '섞기', 'f'), box('X2', '흡수 ②', 'P2 ⊕ r'), arrow('f2', '→'), box('F2', '섞기', 'f')),
-            row(box('Z1', '짜내기 ①', 'Z1 = r'), box('F3', '섞기', 'f'), box('Z2', '짜내기 ②', 'Z2 = r')),
-            row(box('OUT', '해시값', 'Z1‖Z2 앞부분'))
-          ],
+          name: '스펀지 2단계',
+          build: function (reg) {
+            var svg = makeSvg(660, 240, reg);
+            addText(svg, 'ph1', 210, 18, '① 흡수 단계 (Absorbing — 입력 길이 제한 없음)', 'ca-wlbl');
+            addText(svg, 'ph2', 520, 18, '② 추출 단계 (Squeezing)', 'ca-wlbl');
+
+            addBox(svg, 'P1', 28, 36, 68, 36, '블록 P₁', null);
+            addBox(svg, 'P2', 208, 36, 68, 36, '블록 P₂', null);
+            addWire(svg, 'wP1', 'M62,72 L62,102');
+            addWire(svg, 'wP2', 'M242,72 L242,102');
+
+            addCircle(svg, 'X1', 62, 120, 18, '⊕');
+            addWire(svg, 'w1', 'M80,120 L114,120');
+            addBox(svg, 'F1', 114, 96, 68, 80, 'f 변환', '섞기');
+            addWire(svg, 'w2', 'M182,120 L224,120');
+            addCircle(svg, 'X2', 242, 120, 18, '⊕');
+            addWire(svg, 'w3', 'M260,120 L294,120');
+            addBox(svg, 'F2', 294, 96, 68, 80, 'f 변환', '섞기');
+
+            // Capacity rail underneath
+            addWire(svg, 'wC1', 'M44,158 L114,158', { dash: true, label: 'c (용량·내부)', lx: 78, ly: 170 });
+            addWire(svg, 'wC2', 'M182,158 L294,158', { dash: true });
+            addWire(svg, 'wC3', 'M362,158 L478,158', { dash: true });
+
+            addWire(svg, 'w4', 'M362,120 L424,120', { arrow: false });
+            addWire(svg, 'wZ1', 'M424,120 L424,78');
+            addBox(svg, 'Z1', 382, 34, 84, 44, '출력 Z₁', '?');
+            addWire(svg, 'w5', 'M424,120 L478,120');
+            addBox(svg, 'F3', 478, 96, 68, 80, 'f 변환', '섞기');
+            addWire(svg, 'w6', 'M546,120 L594,120', { arrow: false });
+            addWire(svg, 'wZ2', 'M594,120 L594,78');
+            addBox(svg, 'Z2', 552, 34, 84, 44, '출력 Z₂', '?');
+
+            addBox(svg, 'BAN', 28, 198, 604, 28, '', 'r(비트율)로 입출력하고 c(용량)는 내부에서만 섞어 보안 강도 유지', { cls: 'ca-banner', rx: 6 });
+            return svg;
+          },
           steps: [
-            { on: ['MSG'], txt: '메시지에 패딩을 붙여 r비트 크기 블록 P1, P2로 자릅니다.' },
-            { on: ['SR', 'SC'], txt: '내부 상태는 r(비트율) + c(용량) 칸이고 처음엔 모두 0입니다.' },
-            { on: ['X1', 'f1', 'F1'], txt: '흡수 ①: P1을 r 부분에 XOR하고 섞는 함수 f(Keccak-f)를 돌립니다.' },
-            { on: ['X2', 'f2', 'F2'], txt: '흡수 ②: P2도 r에 XOR하고 f — 메시지를 스펀지처럼 다 빨아들였습니다.' },
-            { on: ['Z1'], txt: '짜내기 ①: 상태의 r 부분을 그대로 꺼내 Z1로 씁니다.' },
-            { on: ['F3', 'Z2'], txt: '짜내기 ②: f를 한 번 더 돌린 뒤 r 부분을 꺼내 Z2.' },
-            { on: ['OUT'], acc: ['OUT', 'SC'], txt: 'Z1‖Z2를 원하는 길이로 잘라 해시값 완성 — c 부분은 밖으로 안 나가 안전성을 지킵니다.' }
+            { on: ['P1', 'wP1', 'X1', 'wC1', 'ph1'], txt: '① 흡수 시작: 첫 평문 블록 P₁을 내부 상태의 r(비트율) 영역에 XOR로 스며들게 합니다.' },
+            { on: ['w1', 'F1', 'wC2'], txt: '치환 함수 f가 r과 c(용량) 전체를 강하게 뒤섞습니다.' },
+            { on: ['P2', 'wP2', 'w2', 'X2', 'w3', 'F2'], txt: '두 번째 블록 P₂도 같은 방식으로 XOR → f 변환 반복 (입력이 아무리 길어도 2⁶⁴−1 제한 없음!).' },
+            { on: ['ph2', 'w4', 'wZ1', 'Z1'], set: { Z1: '해시 앞부분' }, acc: ['Z1'], txt: '② 추출 시작: 스펀지를 짜내듯 r 영역에서 첫 해시 출력 Z₁을 뽑아냅니다.' },
+            { on: ['w5', 'wC3', 'F3', 'w6', 'wZ2', 'Z2', 'BAN'], set: { Z2: '해시 뒷부분' }, acc: ['Z1', 'Z2'], txt: '원하는 해시 길이(224/256/384/512비트)가 채워질 때까지 f 변환과 추출을 반복하면 완성!' }
           ]
         }
       ]
     },
 
+    /* 6. 커버로스 (p2-14) */
     kerberos: {
-      title: '커버로스 인증 흐름 — AS → TGS → 서버',
+      title: '커버로스 (Kerberos) — 티켓 기반 중앙집중 SSO 3단계',
       tabs: [
         {
-          name: 'Kerberos 3단계',
-          stage: [
-            row(box('CL', '사용자', 'Client'), box('AS', 'KDC', 'AS (인증 서버)'), box('TGS', 'KDC', 'TGS (티켓 발급)'), box('SV', '서비스', '서버')),
-            lane(
-              arrow('K1', '① Client → AS : 사용자 ID로 인증 요청'),
-              arrow('K2', '② AS → Client : TGT + 세션키'),
-              arrow('K3', '③ Client → TGS : TGT + 인증자, 서비스 요청'),
-              arrow('K4', '④ TGS → Client : 서비스 티켓'),
-              arrow('K5', '⑤ Client → 서버 : 서비스 티켓 + 인증자'),
-              arrow('K6', '⑥ 서버 → Client : 확인 → 서비스 이용')
-            )
-          ],
+          name: '티켓 발급 3단계',
+          build: function (reg) {
+            var svg = makeSvg(660, 290, reg);
+            var cols = [
+              { id: 'CL', x: 25, w: 120, lbl: '사용자', val: 'Client' },
+              { id: 'AS', x: 188, w: 124, lbl: 'KDC ①', val: 'AS (인증)' },
+              { id: 'TGS', x: 354, w: 124, lbl: 'KDC ②', val: 'TGS (티켓)' },
+              { id: 'SRV', x: 518, w: 118, lbl: '목적지', val: '서비스 서버' }
+            ];
+            cols.forEach(function (c) {
+              var cx = c.x + c.w / 2;
+              svg.appendChild(s('line', { x1: cx, y1: 58, x2: cx, y2: 274, class: 'ca-lane' }));
+              addBox(svg, c.id, c.x, 12, c.w, 46, c.lbl, c.val);
+            });
+
+            addWire(svg, 'm1', 'M85,92 L250,92', { label: '① ID 로그인 요청', lx: 168, ly: 80 });
+            addWire(svg, 'm2', 'M250,132 L85,132', { label: '② TGT 발급 (자유이용권 교환권)', lx: 168, ly: 120 });
+            addWire(svg, 'm3', 'M85,172 L416,172', { label: '③ TGT + 타임스탬프 제시 (서버 이용 요청)', lx: 250, ly: 160 });
+            addWire(svg, 'm4', 'M416,212 L85,212', { label: '④ 서비스 티켓 발급 (해당 서버 전용 입장권)', lx: 250, ly: 200 });
+            addWire(svg, 'm5', 'M85,252 L577,252', { label: '⑤ 서비스 티켓 제시 → 접속 승인 ✓ (SSO)', lx: 330, ly: 240 });
+            return svg;
+          },
           steps: [
-            { on: ['CL', 'AS', 'K1'], txt: '로그인하면 Client가 AS(인증 서버)에 ID를 보냅니다 — 패스워드 자체는 네트워크로 보내지 않습니다.' },
-            { on: ['AS', 'K2'], txt: 'AS가 TGT(티켓 발급용 티켓)와 세션키를 패스워드 기반 키로 잠가 돌려줍니다 — 본인만 열 수 있음.' },
-            { on: ['TGS', 'K3'], txt: '서비스가 필요하면 TGT와 인증자(타임스탬프)를 TGS에 제출 — 패스워드를 다시 칠 필요 없음(SSO).' },
-            { on: ['TGS', 'K4'], txt: 'TGS가 그 서버 전용 서비스 티켓을 발급합니다.' },
-            { on: ['SV', 'K5'], txt: 'Client가 서비스 티켓과 인증자를 서버에 제출합니다.' },
-            { on: ['SV', 'K6'], acc: ['K6'], txt: '서버가 티켓을 확인하면 이용 허용 — 티켓 유효기간으로 재전송을 막지만 시계(시간 동기화)가 맞아야 합니다.' }
+            { on: ['CL', 'AS', 'm1'], txt: '① 사용자가 인증 서버(AS)에 ID로 로그인을 요청합니다(비밀번호는 네트워크로 직접 안 보냄).' },
+            { on: ['AS', 'CL', 'm2'], acc: ['m2'], txt: '② AS가 신원을 확인하고 TGT(티켓을 받기 위한 티켓)를 발급합니다.' },
+            { on: ['CL', 'TGS', 'm3'], txt: '③ 사용자가 티켓 발급 서버(TGS)에 TGT와 타임스탬프(재전송 방지)를 내밀며 서버 이용을 요청합니다.' },
+            { on: ['TGS', 'CL', 'm4'], acc: ['m4'], txt: '④ TGS가 요청한 서버 전용 서비스 티켓을 발급합니다(다른 서버 쓸 때도 비밀번호 재입력 없이 반복=SSO).' },
+            { on: ['CL', 'SRV', 'm5'], acc: ['SRV', 'm5'], txt: '⑤ 서비스 티켓을 서버에 제시해 접속 완료! 타임스탬프 때문에 시간 동기화 필수, KDC 장애=SPOF.' }
           ]
         }
       ]
     }
   };
 
-  // ------------------------------------------------------------------ DOM 유틸
-  function el(tag, cls, text) {
-    var e = document.createElement(tag);
-    if (cls) e.className = cls;
-    if (text !== undefined && text !== null) e.textContent = text;
-    return e;
-  }
-
-  function buildNode(n, reg) {
-    var e;
-    if (n.t === 'row' || n.t === 'lane') {
-      e = el('div', n.t === 'row' ? 'ca-row' : 'ca-lane');
-      n.items.forEach(function (c) { e.appendChild(buildNode(c, reg)); });
-      return e;
-    }
-    if (n.t === 'box') {
-      e = el('div', 'ca-box');
-      if (n.lbl) e.appendChild(document.createTextNode(n.lbl));
-      var v = el('span', 'ca-val', n.val);
-      e.appendChild(v);
-      reg[n.k] = { el: e, val: v, init: n.val };
-      return e;
-    }
-    if (n.t === 'arrow') {
-      e = el('div', 'ca-arrow', n.txt);
-      e.setAttribute('aria-hidden', 'false');
-      reg[n.k] = { el: e };
-      return e;
-    }
-    if (n.t === 'grid') {
-      e = el('div', 'ca-grid4');
-      reg[n.k] = { el: e, cells: [], init: n.cells.slice() };
-      n.cells.forEach(function (c, i) {
-        var cell = el('div', 'ca-cell', c);
-        e.appendChild(cell);
-        reg[n.k].cells.push(cell);
-        reg[n.k + '.' + i] = { el: cell };
-      });
-      return e;
-    }
-    throw new Error('crypto-anim: 알 수 없는 노드 ' + n.t);
-  }
-
-  function expand(keys, reg) {
+  function expand(list, reg) {
     var out = [];
-    (keys || []).forEach(function (k) {
-      if (k.charAt(k.length - 1) === '*') {
+    (list || []).forEach(function (k) {
+      if (k.slice(-1) === '*') {
         var pre = k.slice(0, -1);
-        Object.keys(reg).forEach(function (r) { if (r.indexOf(pre) === 0 && r !== pre.replace(/\.$/, '')) out.push(r); });
-      } else if (reg[k]) {
-        out.push(k);
-      }
+        Object.keys(reg).forEach(function (rk) { if (rk.indexOf(pre) === 0) out.push(rk); });
+      } else if (reg[k]) out.push(k);
     });
     return out;
   }
 
-  // ------------------------------------------------------------------ 인스턴스
-  function Player(wrap, def) {
+  function Player(wrap, key) {
     this.wrap = wrap;
-    this.def = def;
+    this.def = DEFS[key];
     this.tab = 0;
     this.step = 0;
-    this.timer = null;
     this.playing = false;
     this.slow = false;
-    this.seen = false;
-    this.ended = false;
+    this.timer = null;
+    this.reg = {};
     this.build();
   }
 
-  Player.prototype.build = function () {
-    var self = this, w = this.wrap, id = 'ca-' + (w.getAttribute('data-ca') || 'x') + '-' + (++Player.seq);
-    while (w.firstChild) w.removeChild(w.firstChild);
+  Player.reduced = function () {
+    return !!(global.matchMedia && global.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  };
 
-    var top = el('div', 'ca-top');
-    top.appendChild(el('div', 'ca-title', this.def.title));
-    var tabs = el('div', 'ca-tabs');
+  Player.prototype.build = function () {
+    var self = this, w = this.wrap;
+    w.textContent = '';
+
+    var top = h('div', 'ca-top');
+    top.appendChild(h('div', 'ca-title', this.def.title));
+    var tabs = h('div', 'ca-tabs');
     tabs.setAttribute('role', 'tablist');
-    tabs.setAttribute('aria-label', this.def.title);
     this.tabBtns = this.def.tabs.map(function (t, i) {
-      var b = el('button', 'ca-tab', t.name);
+      var b = h('button', 'ca-tab', t.name);
       b.type = 'button';
-      b.id = id + '-tab' + i;
       b.setAttribute('role', 'tab');
-      b.setAttribute('aria-controls', id + '-stage');
       b.addEventListener('click', function () { self.selectTab(i, true); });
       tabs.appendChild(b);
       return b;
     });
     top.appendChild(tabs);
 
-    this.stage = el('div', 'ca-stage');
-    this.stage.id = id + '-stage';
-    this.stage.setAttribute('role', 'tabpanel');
+    this.stage = h('div', 'ca-stage');
 
-    var cap = el('div', 'ca-cap');
+    var cap = h('div', 'ca-cap');
     cap.setAttribute('aria-live', 'polite');
-    this.noEl = el('span', 'ca-step-no');
-    this.txtEl = el('span', 'ca-step-txt');
+    this.noEl = h('span', 'ca-step-no');
+    this.txtEl = h('span', 'ca-step-txt');
     cap.appendChild(this.noEl);
     cap.appendChild(this.txtEl);
 
-    var ctrl = el('div', 'ca-ctrl');
-    this.btnPrev = el('button', 'ca-btn ca-prev', '◀ 이전');
-    this.btnPlay = el('button', 'ca-btn ca-play', '▶ 재생');
-    this.btnNext = el('button', 'ca-btn ca-next', '다음 ▶');
-    this.btnReset = el('button', 'ca-btn ca-reset', '↺ 처음');
-    this.btnSpd = el('button', 'ca-btn ca-spd', '느리게');
-    [this.btnPrev, this.btnPlay, this.btnNext, this.btnReset, this.btnSpd].forEach(function (b) { b.type = 'button'; ctrl.appendChild(b); });
+    var ctrl = h('div', 'ca-ctrl');
+    this.btnPrev = h('button', 'ca-btn ca-prev', '◀ 이전');
+    this.btnPlay = h('button', 'ca-btn ca-play', '▶ 재생');
+    this.btnNext = h('button', 'ca-btn ca-next', '다음 ▶');
+    this.btnReset = h('button', 'ca-btn ca-reset', '↺ 처음');
+    this.btnSpd = h('button', 'ca-btn ca-spd', '1x');
+    [this.btnPrev, this.btnPlay, this.btnNext, this.btnReset, this.btnSpd].forEach(function (b) {
+      b.type = 'button';
+      ctrl.appendChild(b);
+    });
     this.btnPlay.setAttribute('aria-pressed', 'false');
     this.btnSpd.setAttribute('aria-pressed', 'false');
-    this.btnSpd.title = '단계 간격 1.8초 ↔ 2.8초';
 
     this.btnPrev.addEventListener('click', function () { self.pause(); self.go(self.step - 1); });
     this.btnNext.addEventListener('click', function () { self.pause(); self.go(self.step + 1); });
@@ -423,23 +640,8 @@
     this.btnPlay.addEventListener('click', function () { self.playing ? self.pause() : self.play(); });
     this.btnSpd.addEventListener('click', function () { self.setSlow(!self.slow); });
 
-    // 키보드: 바깥 앱(study-island)의 Space=암기모드 · ←/→=소단원 이동 단축키와 충돌하지 않게 여기서 멈춤
     w.addEventListener('keydown', function (e) {
-      var k = e.key;
-      if (k !== ' ' && k !== 'Enter' && k !== 'ArrowLeft' && k !== 'ArrowRight' && k !== 'Home' && k !== 'End') return;
-      e.stopPropagation();
-      var tabIdx = self.tabBtns.indexOf(e.target);
-      if (tabIdx >= 0 && (k === 'ArrowLeft' || k === 'ArrowRight' || k === 'Home' || k === 'End')) {
-        e.preventDefault();
-        var n = self.tabBtns.length;
-        var j = k === 'Home' ? 0 : k === 'End' ? n - 1 : (tabIdx + (k === 'ArrowRight' ? 1 : -1) + n) % n;
-        self.selectTab(j, true);
-        self.tabBtns[j].focus();
-      } else if (tabIdx < 0 && (k === 'ArrowLeft' || k === 'ArrowRight')) {
-        e.preventDefault();
-        self.pause();
-        self.go(self.step + (k === 'ArrowRight' ? 1 : -1));
-      }
+      if (e.key === ' ' || e.key === 'ArrowLeft' || e.key === 'ArrowRight') e.stopPropagation();
     });
 
     w.appendChild(top);
@@ -450,42 +652,47 @@
     this.selectTab(0, false);
   };
 
-  Player.seq = 0;
-
-  Player.prototype.selectTab = function (i, userAction) {
+  Player.prototype.selectTab = function (i, autoPlay) {
     this.pause();
     this.tab = i;
     var t = this.def.tabs[i];
     this.tabBtns.forEach(function (b, j) {
       b.classList.toggle('is-active', j === i);
       b.setAttribute('aria-selected', j === i ? 'true' : 'false');
-      b.tabIndex = j === i ? 0 : -1;
     });
-    this.stage.setAttribute('aria-labelledby', this.tabBtns[i].id);
-    while (this.stage.firstChild) this.stage.removeChild(this.stage.firstChild);
+    this.stage.textContent = '';
     this.reg = {};
-    var reg = this.reg, stage = this.stage;
-    t.stage.forEach(function (n) { stage.appendChild(buildNode(n, reg)); });
+    this.stage.appendChild(t.build(this.reg));
     this.go(0);
-    if (userAction && !Player.reduced()) this.play();
+    if (autoPlay && !Player.reduced()) this.play();
   };
 
   Player.prototype.render = function () {
-    var t = this.def.tabs[this.tab], reg = this.reg, i = this.step, last = {}, accent = {}, vals = {}, grids = {};
-    for (var s = 0; s <= i; s++) {
-      var st = t.steps[s];
-      expand(st.on, reg).forEach(function (k) { last[k] = s; });
+    var t = this.def.tabs[this.tab], reg = this.reg, i = this.step;
+    var last = {}, accent = {}, vals = {}, grids = {};
+    for (var sIdx = 0; sIdx <= i; sIdx++) {
+      var st = t.steps[sIdx];
+      expand(st.on, reg).forEach(function (k) { last[k] = sIdx; });
       expand(st.acc, reg).forEach(function (k) { accent[k] = true; });
       if (st.set) Object.keys(st.set).forEach(function (k) { vals[k] = st.set[k]; });
       if (st.grid) Object.keys(st.grid).forEach(function (k) { grids[k] = st.grid[k]; });
     }
     Object.keys(reg).forEach(function (k) {
       var r = reg[k], c = r.el.classList;
-      STATES.forEach(function (x) { c.remove(x); });
-      if (k in last) c.add(last[k] === i ? 'is-active' : 'is-done');
-      else c.add('is-dim');
+      c.remove('is-active', 'is-done', 'is-accent', 'is-dim');
+      var state = !(k in last) ? 'dim' : (last[k] === i ? 'active' : 'done');
+      c.add('is-' + state);
       if (accent[k]) c.add('is-accent');
-      if (r.val) r.val.textContent = k in vals ? vals[k] : r.init;
+      if (r.wire && r.arrow) {
+        var mk = accent[k] ? 'gold' : (state === 'active' ? 'sky' : (state === 'done' ? 'ok' : 'dim'));
+        r.el.setAttribute('marker-end', 'url(#' + r.uid + '-' + mk + ')');
+      }
+      if (r.lbl) {
+        r.lbl.classList.remove('is-active', 'is-done', 'is-accent', 'is-dim');
+        r.lbl.classList.add('is-' + state);
+        if (accent[k]) r.lbl.classList.add('is-accent');
+      }
+      if (r.val) r.val.textContent = (k in vals) ? vals[k] : r.init;
       if (r.cells) {
         var src = grids[k] || r.init;
         r.cells.forEach(function (cell, j) { cell.textContent = src[j]; });
@@ -501,133 +708,73 @@
   Player.prototype.go = function (i) {
     var n = this.def.tabs[this.tab].steps.length;
     this.step = Math.max(0, Math.min(n - 1, i));
-    this.ended = false;
     this.render();
   };
 
-  Player.prototype.interval = function () { return this.slow ? SPEED.slow : SPEED.normal; };
-
-  Player.prototype.schedule = function () {
-    var self = this;
-    clearTimeout(this.timer);
-    this.timer = setTimeout(function () {
-      var n = self.def.tabs[self.tab].steps.length;
-      if (self.step >= n - 1) { self.pause(true); return; }
-      self.go(self.step + 1);
-      if (self.step >= n - 1) self.pause(true);
-      else self.schedule();
-    }, this.interval());
-  };
-
   Player.prototype.play = function () {
+    var self = this;
     var n = this.def.tabs[this.tab].steps.length;
-    if (this.step >= n - 1) this.go(0);   // 끝에서 재생 → 처음부터
+    if (this.step >= n - 1) this.go(0);
     this.playing = true;
-    this.wrap.classList.add('is-playing');
-    this.btnPlay.textContent = '❚❚ 일시정지';
+    this.btnPlay.textContent = '⏸ 정지';
     this.btnPlay.setAttribute('aria-pressed', 'true');
-    this.schedule();
+    this.btnPlay.classList.add('is-playing');
+    clearTimeout(this.timer);
+    (function tick() {
+      self.timer = setTimeout(function () {
+        if (!self.playing) return;
+        if (self.step >= n - 1) { self.pause(); return; }
+        self.go(self.step + 1);
+        if (self.step >= n - 1) { self.pause(); return; }
+        tick();
+      }, self.slow ? SPEED.slow : SPEED.normal);
+    })();
   };
 
-  Player.prototype.pause = function (ended) {
-    clearTimeout(this.timer);
-    this.timer = null;
+  Player.prototype.pause = function () {
     this.playing = false;
-    this.ended = !!ended;
-    this.wrap.classList.remove('is-playing');
+    clearTimeout(this.timer);
     if (this.btnPlay) {
-      this.btnPlay.textContent = ended ? '↻ 다시 재생' : '▶ 재생';
+      this.btnPlay.textContent = '▶ 재생';
       this.btnPlay.setAttribute('aria-pressed', 'false');
+      this.btnPlay.classList.remove('is-playing');
     }
   };
 
-  Player.prototype.setSlow = function (on) {
-    this.slow = on;
-    this.btnSpd.textContent = on ? '보통 속도' : '느리게';
-    this.btnSpd.setAttribute('aria-pressed', on ? 'true' : 'false');
-    this.btnSpd.classList.toggle('is-active', on);
-    if (this.playing) this.schedule();   // 바뀐 간격으로 다음 단계 다시 예약
+  Player.prototype.setSlow = function (v) {
+    this.slow = v;
+    this.btnSpd.textContent = v ? '0.6x' : '1x';
+    this.btnSpd.setAttribute('aria-pressed', v ? 'true' : 'false');
+    this.btnSpd.classList.toggle('is-active', v);
   };
 
-  // 화면에 처음 보일 때 1회 자동재생, 화면 밖으로 나가면 일시정지
-  Player.prototype.observe = function () {
-    var self = this;
-    if (!('IntersectionObserver' in global)) return;
-    this.io = new IntersectionObserver(function (entries) {
-      entries.forEach(function (en) {
-        if (en.isIntersecting && en.intersectionRatio >= 0.35) {
-          if (!self.seen) { self.seen = true; if (!Player.reduced()) self.play(); }
-        } else if (self.playing) {
-          self.pause();
-        }
-      });
-    }, { threshold: [0, 0.35] });
-    this.io.observe(this.wrap);
-  };
-
-  Player.reduced = function () {
-    return !!(global.matchMedia && global.matchMedia('(prefers-reduced-motion: reduce)').matches);
-  };
-
-  // ------------------------------------------------------------------ 공개 API
-  function mount(wrap) {
-    if (!wrap || wrap.getAttribute('data-ca-mounted')) return wrap && wrap.__ca;
-    var def = DEFS[wrap.getAttribute('data-ca')];
-    if (!def) return null;
-    var p = new Player(wrap, def);
-    wrap.__ca = p;
-    p.observe();
-    return p;
-  }
-
-  function mountAll(root) {
-    var list = (root || document).querySelectorAll('.ca-wrap[data-ca]');
-    var out = [];
-    for (var i = 0; i < list.length; i++) { var p = mount(list[i]); if (p) out.push(p); }
-    return out;
-  }
-
-  // study-island: 소단원 id → 애니메이션 종류
   var STUDY_MAP = { 'p2-4': 'feistel', 'p2-5': 'des-aes', 'p2-6': 'modes', 'p2-7': 'rsa-dh', 'p2-10': 'sha3', 'p2-14': 'kerberos' };
 
-  function autoMountStudyIsland(doc, map) {
-    doc = doc || document;
-    map = map || STUDY_MAP;
-    var mounted = [];
-    Object.keys(map).forEach(function (sid) {
-      var sec = doc.getElementById(sid);
+  function mount(wrap) {
+    if (!wrap || wrap.getAttribute('data-ca-mounted')) return wrap && wrap.__ca;
+    var key = wrap.getAttribute('data-ca');
+    if (!DEFS[key]) return null;
+    wrap.__ca = new Player(wrap, key);
+    return wrap.__ca;
+  }
+
+  function init() {
+    Object.keys(STUDY_MAP).forEach(function (sid) {
+      var sec = document.getElementById(sid);
       if (!sec || sec.querySelector('.ca-wrap')) return;
-      var wrap = el('div', 'ca-wrap');
-      wrap.setAttribute('data-ca', map[sid]);
-      // 3단 융합: '2. 내용' 제목 바로 아래 / v5: 본문(.cols) 앞 / 그 외: 소단원 끝
+      var wrap = h('div', 'ca-wrap');
+      wrap.setAttribute('data-ca', STUDY_MAP[sid]);
       var body = sec.querySelector('.fused > .fz.body');
       var hd = body && body.querySelector(':scope > .fz-hd');
       var cols = sec.querySelector('.cols');
       if (hd) hd.parentNode.insertBefore(wrap, hd.nextSibling);
       else if (cols) cols.parentNode.insertBefore(wrap, cols);
       else sec.appendChild(wrap);
-      var p = mount(wrap);
-      if (p) mounted.push(sid);
+      mount(wrap);
     });
-    return mounted;
   }
 
-  function init() {
-    mountAll(document);
-    if (document.querySelector('section.sec[id^="p2-"]')) autoMountStudyIsland(document);
-  }
-
-  global.CryptoAnim = {
-    version: '1.0.0',
-    SPEED: SPEED,
-    DEFS: DEFS,
-    STUDY_MAP: STUDY_MAP,
-    mount: mount,
-    mountAll: mountAll,
-    autoMountStudyIsland: autoMountStudyIsland,
-    init: init
-  };
-
+  global.CryptoAnim = { version: '2.0.0', DEFS: DEFS, STUDY_MAP: STUDY_MAP, mount: mount, init: init };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
 })(window);
