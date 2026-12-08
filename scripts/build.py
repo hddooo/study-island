@@ -61,6 +61,7 @@ def head_block(root: str) -> str:
         f'<link rel="stylesheet" href="{root}assets/study-island-v2.css">\n'
         f'<link rel="stylesheet" href="{root}assets/crypto-anim.css">\n'
         f'<link rel="stylesheet" href="{root}assets/study-ux.css">\n'
+        f'<link rel="stylesheet" href="{root}assets/shorts-player.css">\n'
         f"{END}\n"
     )
 

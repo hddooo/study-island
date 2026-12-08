@@ -1,0 +1,526 @@
+/*!
+ * shorts-player.js — study-island 90점+ AI 숏츠 경량 MP4 플레이어 & 도식 탭 통합 모듈 (v1.0.0)
+ *
+ * 설계 원칙
+ *  - CSP 100% 준수: inline 핸들러 · eval · new Function · innerHTML 미사용
+ *    (createElement / textContent / addEventListener 만 사용)
+ *  - 상태 저장 분리: 앱('srv5')·UX('si_ux') 키 미침범, 자체 키 'si_shorts' 만 사용
+ *  - 경량 로딩: <video controls playsinline preload="metadata">
+ *  - 6개 .ca-wrap 단원(p2-4, p2-5, p2-6, p2-7, p2-10, p2-14):
+ *      기본 탭 '🎬 30초 숏츠' + 보조 탭 '🎛 인터랙티브 도식(.ca-wrap)' 통합 카드
+ *  - 확장성: .ca-slot 없는 단원도 assets/videos/<id>.mp4 + CATALOG 항목 1개 추가만으로 자동 마운트
+ */
+(function (global) {
+  'use strict';
+
+  var VERSION = '1.0.0';
+  var STORE_KEY = 'si_shorts';
+  var RATES = [1, 1.25, 1.5];
+  var COMPLETE_RATIO = 0.85;
+  var doc = global.document;
+
+  /* =========================================================================
+   * 숏츠 카탈로그 (확장 시 여기에 항목 + assets/videos/<id>.mp4 만 추가)
+   * ========================================================================= */
+  var CATALOG = [
+    {
+      id: 'feistel',
+      sec: 'p2-4',
+      part: 'p2',
+      title: '스트림 vs 블록 · Feistel 1라운드 vs SPN',
+      tier: 'A',
+      exams: 6,
+      dur: 35,
+      trap: 'RC4·A5/1·AES-CFB는 스트림, RC5·IDEA·Blowfish는 블록 암호이며 모든 블록 암호가 Feistel은 아니다(AES·ARIA는 SPN).'
+    },
+    {
+      id: 'des-aes',
+      sec: 'p2-5',
+      part: 'p2',
+      title: 'DES → 3DES → AES 세대교체 & 국산 암호 4형제',
+      tier: 'S',
+      exams: 11,
+      dur: 40,
+      trap: 'AES 라운드키는 키 길이(128/192/256)와 무관하게 항상 128비트이고, 마지막 라운드에서 MixColumns를 생략하며 RC4만 스트림 암호다.'
+    },
+    {
+      id: 'modes',
+      sec: 'p2-6',
+      part: 'p2',
+      title: '블록 운용 모드 5종(ECB~CTR) + AEAD(GCM·CCM)',
+      tier: 'S',
+      exams: 10,
+      dur: 40,
+      trap: 'CFB·OFB·CTR은 복호화에도 복호 함수(DK)가 아닌 암호화 함수(EK)를 쓰며, CCM은 CTR+CBC-MAC에 동일한 키 1개를 사용한다.'
+    },
+    {
+      id: 'rsa-dh',
+      sec: 'p2-7',
+      part: 'p2b',
+      title: '공개키 3대장(RSA·DH·ECC) & 경채 손계산 1컷',
+      tier: 'S',
+      exams: 19,
+      dur: 40,
+      trap: 'Diffie-Hellman은 키 교환 전용이라 전자서명 불가 + 상대 인증이 없어 MITM에 취약하다.'
+    },
+    {
+      id: 'sha3',
+      sec: 'p2-10',
+      part: 'p2b',
+      title: '해시 3대 저항성 · 생일 공격 · SHA-3 스펀지 구조',
+      tier: 'S',
+      exams: 7,
+      dur: 35,
+      trap: '생일 공격(2^(n/2))은 강한 충돌 저항성을 위협하며, SHA-1(80단계)·SHA-256(64단계)·SHA-512(80단계)와 SHA-3 입력 무제한을 구분한다.'
+    },
+    {
+      id: 'kerberos',
+      sec: 'p2-14',
+      part: 'p2b',
+      title: '니덤-슈로더 → 커버로스(AS·TGT·TGS) 6단계 흐름',
+      tier: 'B',
+      exams: 2,
+      dur: 35,
+      trap: '커버로스는 공개키가 아닌 대칭키 기반 중앙집중 SSO(KDC=AS+TGS)이며, 시간 동기화가 필수이고 KDC는 단일 실패 지점(SPOF)이다.'
+    }
+  ];
+
+  // ------------------------------------------------------------------ 경로 · 저장소
+  function assetRoot() {
+    var nav = doc.getElementById('subj-bar');
+    if (nav && nav.getAttribute('data-root')) return nav.getAttribute('data-root');
+    var scripts = doc.querySelectorAll('script[src]');
+    for (var i = 0; i < scripts.length; i++) {
+      var s = scripts[i].getAttribute('src') || '';
+      var idx = s.indexOf('assets/shorts-player.js');
+      if (idx >= 0) return s.slice(0, idx) || './';
+    }
+    return './';
+  }
+
+  function readStore() {
+    try {
+      var raw = JSON.parse(global.localStorage.getItem(STORE_KEY) || '{}');
+      if (!raw || typeof raw !== 'object') raw = {};
+      if (!raw.watched || typeof raw.watched !== 'object') raw.watched = {};
+      var r = Number(raw.rate);
+      raw.rate = RATES.indexOf(r) >= 0 ? r : 1;
+      return raw;
+    } catch (e) {
+      return { rate: 1, watched: {} };
+    }
+  }
+
+  var state = readStore();
+
+  function saveStore() {
+    try {
+      global.localStorage.setItem(STORE_KEY, JSON.stringify(state));
+    } catch (e) {
+      /* 프라이빗 모드 등 저장 불가 환경 무시 */
+    }
+  }
+
+  // ------------------------------------------------------------------ DOM 유틸
+  function el(tag, cls, text) {
+    var node = doc.createElement(tag);
+    if (cls) node.className = cls;
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+
+  function tierClass(tier) {
+    if (tier === 'S') return 'is-s';
+    if (tier === 'A') return 'is-a';
+    return 'is-b';
+  }
+
+  // ------------------------------------------------------------------ 레지스트리 · 진도율
+  var players = [];
+  var progressEls = [];
+  var activeList = CATALOG.slice();
+
+  function computeProgress() {
+    var total = activeList.length;
+    var watched = 0;
+    var totalExams = 0;
+    var coveredExams = 0;
+
+    activeList.forEach(function (ep) {
+      var ec = Number(ep.exams || ep.exam_count || 0);
+      totalExams += ec;
+      if (state.watched[ep.id]) {
+        watched += 1;
+        coveredExams += ec;
+      }
+    });
+
+    var pct = total ? Math.round((watched / total) * 100) : 0;
+    return {
+      watched: watched,
+      total: total,
+      pct: pct,
+      coveredExams: coveredExams,
+      totalExams: totalExams
+    };
+  }
+
+  function syncProgressUI() {
+    var p = computeProgress();
+    var label = '숏츠 진도 ' + p.watched + '/' + p.total + '편 (' + p.pct + '%)';
+    if (p.totalExams > 0) {
+      label += ' · 핵심 기출 ' + p.coveredExams + '/' + p.totalExams + '문항';
+    }
+    progressEls.forEach(function (ui) {
+      ui.fill.style.width = p.pct + '%';
+      ui.text.textContent = label;
+      ui.bar.setAttribute('aria-valuenow', String(p.pct));
+    });
+  }
+
+  function syncRateUI() {
+    players.forEach(function (p) {
+      if (p.video) {
+        try { p.video.playbackRate = state.rate; } catch (e) { /* 무시 */ }
+      }
+      p.rateBtns.forEach(function (btn) {
+        var r = Number(btn.getAttribute('data-rate'));
+        var on = r === state.rate;
+        btn.classList.toggle('is-on', on);
+        btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+    });
+  }
+
+  function syncWatchedUI(entry) {
+    var done = !!state.watched[entry.id];
+    entry.root.classList.toggle('is-watched', done);
+    entry.doneBtn.classList.toggle('is-on', done);
+    entry.doneBtn.setAttribute('aria-pressed', done ? 'true' : 'false');
+    entry.doneBtn.textContent = done ? '시청 완료 ✓' : '완료 표시';
+  }
+
+  function setRate(rate) {
+    if (RATES.indexOf(rate) < 0) return;
+    state.rate = rate;
+    saveStore();
+    syncRateUI();
+  }
+
+  function setWatched(id, sec, watched) {
+    if (watched) {
+      state.watched[id] = { ts: Date.now(), sec: sec || '' };
+    } else {
+      delete state.watched[id];
+    }
+    saveStore();
+    players.forEach(function (p) {
+      if (p.id === id) syncWatchedUI(p);
+    });
+    syncProgressUI();
+  }
+
+  // ------------------------------------------------------------------ 카드 빌더
+  function createProgressBlock() {
+    var wrap = el('div', 'sp-prog');
+    var top = el('div', 'sp-prog-top');
+    var text = el('span', 'sp-prog-txt', '숏츠 진도 0/0편 (0%)');
+    top.appendChild(text);
+
+    var bar = el('div', 'sp-prog-bar');
+    bar.setAttribute('role', 'progressbar');
+    bar.setAttribute('aria-label', '핵심 숏츠 학습 진도율');
+    bar.setAttribute('aria-valuemin', '0');
+    bar.setAttribute('aria-valuemax', '100');
+    bar.setAttribute('aria-valuenow', '0');
+
+    var fill = el('span', 'sp-prog-fill');
+    bar.appendChild(fill);
+
+    wrap.appendChild(top);
+    wrap.appendChild(bar);
+    progressEls.push({ wrap: wrap, fill: fill, text: text, bar: bar });
+    return wrap;
+  }
+
+  function buildCard(meta, existingCaWrap) {
+    var rootPath = assetRoot();
+    var srcUrl = meta.src || (rootPath + 'assets/videos/' + meta.id + '.mp4');
+
+    var card = el('div', 'sp-card' + (existingCaWrap ? ' has-ca' : ''));
+    card.setAttribute('data-sp-mounted', '1');
+    card.setAttribute('data-short-id', meta.id);
+
+    // 1. 헤더 (탭 전환 또는 단일 숏츠 배지 + 메타)
+    var head = el('div', 'sp-head');
+    var headLeft = el('div', 'sp-head-left');
+    var tabShortsBtn = null;
+    var tabCaBtn = null;
+
+    if (existingCaWrap) {
+      var tabs = el('div', 'sp-tabs');
+      tabs.setAttribute('role', 'tablist');
+      tabs.setAttribute('aria-label', '학습 미디어 전환');
+
+      tabShortsBtn = el('button', 'sp-tab is-on', '🎬 30초 숏츠');
+      tabShortsBtn.type = 'button';
+      tabShortsBtn.setAttribute('role', 'tab');
+      tabShortsBtn.setAttribute('data-sp-tab', 'shorts');
+      tabShortsBtn.setAttribute('aria-selected', 'true');
+
+      tabCaBtn = el('button', 'sp-tab', '🎛 인터랙티브 도식');
+      tabCaBtn.type = 'button';
+      tabCaBtn.setAttribute('role', 'tab');
+      tabCaBtn.setAttribute('data-sp-tab', 'ca');
+      tabCaBtn.setAttribute('aria-selected', 'false');
+
+      tabs.appendChild(tabShortsBtn);
+      tabs.appendChild(tabCaBtn);
+      headLeft.appendChild(tabs);
+    } else {
+      headLeft.appendChild(el('span', 'sp-mode-tag', '🎬 30초 숏츠'));
+    }
+
+    var headRight = el('div', 'sp-head-meta');
+    if (meta.tier) {
+      headRight.appendChild(el('span', 'sp-badge ' + tierClass(meta.tier), 'Tier ' + meta.tier));
+    }
+    var examCnt = Number(meta.exams || meta.exam_count || 0);
+    if (examCnt > 0) {
+      headRight.appendChild(el('span', 'sp-pill is-gold', '기출 ' + examCnt + '회'));
+    }
+    var dur = Number(meta.dur || meta.duration_sec || 0);
+    if (dur > 0) {
+      headRight.appendChild(el('span', 'sp-pill', dur + '초'));
+    }
+    head.appendChild(headLeft);
+    head.appendChild(headRight);
+    card.appendChild(head);
+
+    // 2. 패널 A: 30초 숏츠 (기본 표시)
+    var paneShorts = el('div', 'sp-pane sp-pane-shorts');
+    paneShorts.setAttribute('role', 'tabpanel');
+
+    if (meta.title || meta.short_title) {
+      paneShorts.appendChild(el('div', 'sp-title', meta.title || meta.short_title));
+    }
+
+    var stage = el('div', 'sp-stage');
+    var video = doc.createElement('video');
+    video.className = 'sp-video';
+    video.controls = true;
+    video.playsInline = true;
+    video.setAttribute('playsinline', '');
+    video.setAttribute('webkit-playsinline', '');
+    video.preload = 'metadata';
+    video.src = srcUrl;
+    if (meta.poster) video.poster = meta.poster;
+    video.setAttribute('aria-label', (meta.title || meta.id) + ' 핵심 숏츠 영상');
+
+    var fallback = el('div', 'sp-fallback');
+    fallback.hidden = true;
+
+    video.addEventListener('loadedmetadata', function () {
+      try { video.playbackRate = state.rate; } catch (e) { /* 무시 */ }
+    });
+    video.addEventListener('play', function () {
+      try { video.playbackRate = state.rate; } catch (e) { /* 무시 */ }
+    });
+    video.addEventListener('timeupdate', function () {
+      if (!state.watched[meta.id] && video.duration > 0 && (video.currentTime / video.duration) >= COMPLETE_RATIO) {
+        setWatched(meta.id, meta.sec, true);
+      }
+    });
+    video.addEventListener('ended', function () {
+      setWatched(meta.id, meta.sec, true);
+    });
+    video.addEventListener('error', function () {
+      video.hidden = true;
+      fallback.hidden = false;
+      fallback.textContent = '영상을 불러올 수 없습니다 (' + meta.id + '.mp4)';
+    });
+
+    // <video> 포커스 시 스페이스/화살표가 앱 단축키(암기모드·단원이동)와 충돌하지 않도록 보호
+    video.addEventListener('keydown', function (e) {
+      if (e.key === ' ' || e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+        e.stopPropagation();
+      }
+    });
+
+    stage.appendChild(video);
+    stage.appendChild(fallback);
+    paneShorts.appendChild(stage);
+
+    if (meta.trap || meta.trap_1line) {
+      var trap = el('div', 'sp-trap');
+      trap.appendChild(el('span', 'sp-trap-lbl', '단골 함정'));
+      trap.appendChild(el('span', 'sp-trap-txt', meta.trap || meta.trap_1line));
+      paneShorts.appendChild(trap);
+    }
+
+    // 컨트롤 바: 배속 1x/1.25x/1.5x + 완료 체크 + 바로 기출 풀기
+    var bar = el('div', 'sp-bar');
+    var rateGroup = el('div', 'sp-rates');
+    rateGroup.setAttribute('role', 'group');
+    rateGroup.setAttribute('aria-label', '재생 배속');
+    var rateBtns = RATES.map(function (r) {
+      var b = el('button', 'sp-btn sp-rate', r + 'x');
+      b.type = 'button';
+      b.setAttribute('data-rate', String(r));
+      b.setAttribute('aria-pressed', r === state.rate ? 'true' : 'false');
+      b.addEventListener('click', function () { setRate(r); });
+      rateGroup.appendChild(b);
+      return b;
+    });
+
+    var actions = el('div', 'sp-actions');
+    var doneBtn = el('button', 'sp-btn sp-done', '완료 표시');
+    doneBtn.type = 'button';
+    doneBtn.setAttribute('aria-pressed', 'false');
+    doneBtn.addEventListener('click', function () {
+      setWatched(meta.id, meta.sec, !state.watched[meta.id]);
+    });
+    actions.appendChild(doneBtn);
+
+    var examHash = meta.exam_jump_hash || (meta.part ? '#exam-' + meta.part : '#exam-p2');
+    var jump = el('a', 'sp-btn sp-exam', '바로 기출 풀기 →');
+    jump.href = examHash;
+    if (meta.sec) jump.setAttribute('data-sec', meta.sec);
+    jump.title = '관련 단원 실전 기출문제로 이동';
+    actions.appendChild(jump);
+
+    bar.appendChild(rateGroup);
+    bar.appendChild(actions);
+    paneShorts.appendChild(bar);
+    paneShorts.appendChild(createProgressBlock());
+    card.appendChild(paneShorts);
+
+    // 3. 패널 B: 기존 인터랙티브 도식(.ca-wrap) — 탭 전환 시 표시
+    var paneCa = null;
+    if (existingCaWrap) {
+      paneCa = el('div', 'sp-pane sp-pane-ca');
+      paneCa.setAttribute('role', 'tabpanel');
+      paneCa.hidden = true;
+      existingCaWrap.classList.add('sp-embedded-ca');
+      paneCa.appendChild(existingCaWrap);
+      card.appendChild(paneCa);
+
+      function switchTab(which) {
+        var isShorts = which === 'shorts';
+        paneShorts.hidden = !isShorts;
+        paneCa.hidden = isShorts;
+        tabShortsBtn.classList.toggle('is-on', isShorts);
+        tabShortsBtn.setAttribute('aria-selected', isShorts ? 'true' : 'false');
+        tabCaBtn.classList.toggle('is-on', !isShorts);
+        tabCaBtn.setAttribute('aria-selected', !isShorts ? 'true' : 'false');
+        if (!isShorts && video && !video.paused) {
+          try { video.pause(); } catch (e) { /* 무시 */ }
+        }
+        if (isShorts && existingCaWrap.__ca && existingCaWrap.__ca.playing) {
+          existingCaWrap.__ca.pause();
+        }
+      }
+
+      tabShortsBtn.addEventListener('click', function () { switchTab('shorts'); });
+      tabCaBtn.addEventListener('click', function () { switchTab('ca'); });
+    }
+
+    var entry = {
+      id: meta.id,
+      meta: meta,
+      root: card,
+      video: video,
+      rateBtns: rateBtns,
+      doneBtn: doneBtn,
+      caWrap: existingCaWrap || null
+    };
+    players.push(entry);
+    syncWatchedUI(entry);
+    syncRateUI();
+    syncProgressUI();
+    return entry;
+  }
+
+  // ------------------------------------------------------------------ 마운트
+  function mountItem(meta) {
+    var sec = doc.getElementById(meta.sec);
+    if (!sec || sec.querySelector('.sp-card[data-short-id="' + meta.id + '"]')) return null;
+
+    // .ca-slot 이 아직 마운트되지 않았다면 CryptoAnim 먼저 초기화
+    if (sec.querySelector('.ca-slot') && global.CryptoAnim && typeof global.CryptoAnim.init === 'function') {
+      global.CryptoAnim.init();
+    }
+
+    var existingCa = sec.querySelector('.ca-wrap');
+    if (existingCa && existingCa.parentNode) {
+      var host = el('div', 'sp-slot');
+      host.setAttribute('data-short', meta.id);
+      existingCa.parentNode.insertBefore(host, existingCa);
+      var entryWithCa = buildCard(meta, existingCa);
+      host.appendChild(entryWithCa.root);
+      return entryWithCa;
+    }
+
+    // .ca-wrap 이 없는 일반 단원: 명시적 .sp-slot 우선, 없으면 .g.ux-memo 직전에 자동 삽입
+    var slot = sec.querySelector('.sp-slot[data-short="' + meta.id + '"]');
+    if (!slot) {
+      var cols = sec.querySelector('.fused .cols');
+      if (!cols) return null;
+      slot = el('div', 'sp-slot');
+      slot.setAttribute('data-short', meta.id);
+      var memo = cols.querySelector(':scope > .g.ux-memo');
+      if (memo) cols.insertBefore(slot, memo);
+      else cols.appendChild(slot);
+    }
+    var entry = buildCard(meta, null);
+    while (slot.firstChild) slot.removeChild(slot.firstChild);
+    slot.appendChild(entry.root);
+    return entry;
+  }
+
+  function register(extraItems) {
+    if (!Array.isArray(extraItems)) return;
+    var existingIds = {};
+    activeList.forEach(function (x) { existingIds[x.id] = true; });
+    extraItems.forEach(function (item) {
+      if (!item || !item.id || !item.sec || existingIds[item.id]) return;
+      existingIds[item.id] = true;
+      activeList.push(item);
+      mountItem(item);
+    });
+    syncProgressUI();
+  }
+
+  var started = false;
+  function init() {
+    if (started || !doc.querySelector('section.sec')) return false;
+    started = true;
+    activeList.forEach(mountItem);
+    if (Array.isArray(global.__STUDY_SHORTS_EXTRA__)) {
+      register(global.__STUDY_SHORTS_EXTRA__);
+    }
+    syncProgressUI();
+    global.addEventListener('storage', function (e) {
+      if (e.key !== STORE_KEY) return;
+      state = readStore();
+      players.forEach(syncWatchedUI);
+      syncRateUI();
+      syncProgressUI();
+    });
+    return true;
+  }
+
+  global.StudyShorts = {
+    version: VERSION,
+    CATALOG: CATALOG,
+    init: init,
+    register: register,
+    setRate: setRate,
+    setWatched: setWatched,
+    getProgress: computeProgress,
+    players: function () { return players.slice(); }
+  };
+
+  if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', init);
+  else init();
+})(window);

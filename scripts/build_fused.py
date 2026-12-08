@@ -714,6 +714,7 @@ def add_tooltip(doc: str, root: str) -> str:
         f'{BEGIN}\n'
         f'<script src="{root}assets/ex-tooltip.js"></script>\n'
         f'<script src="{root}assets/crypto-anim.js"></script>\n'
+        f'<script src="{root}assets/shorts-player.js"></script>\n'
         f'<script src="{root}assets/study-ux.js"></script>\n'
         f'<script src="{root}assets/glossary-tip.js"></script>\n'
         f'{END}\n'
