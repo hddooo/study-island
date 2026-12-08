@@ -368,7 +368,7 @@ def render_new_section(sid: str, part: str, ch_title: str, title: str, entry: di
     )
 
 
-def apply_exam_fixes(doc: str, fixes: dict, sec_titles: dict[str, str], sec_counts: dict[str, int], part_secs: dict[str, list[str]]) -> tuple[str, int]:
+def apply_exam_fixes(doc: str, fixes: dict, sec_titles: dict[str, str], sec_counts: dict[str, int], part_secs: dict[str, list[str]], exp_upgrade: dict | None = None) -> tuple[str, int]:
     """const EXAMS, const QUIZZES, const CHAPTERS 및 정적 TOC 사이드바/배지를 최신 상태로 동기화한다."""
     em = re.search(r'(const EXAMS\s*=\s*)(\{.*?\})(;\n)', doc, re.S)
     cm = re.search(r'(const CHAPTERS\s*=\s*)(\[.*?\])(;\n)', doc, re.S)
@@ -419,6 +419,19 @@ def apply_exam_fixes(doc: str, fixes: dict, sec_titles: dict[str, str], sec_coun
             for q in items:
                 if q.get("sec") in sec_titles:
                     q["secTitle"] = sec_titles[q["sec"]]
+
+    # 단계별 해설 업그레이드 패치 적용 (exams / quizzes)
+    if exp_upgrade:
+        ex_up = exp_upgrade.get("exams") or {}
+        qz_up = exp_upgrade.get("quizzes") or {}
+        for items in exams.values():
+            for q in items:
+                if q.get("id") in ex_up:
+                    q["exp"] = ex_up[q["id"]]
+        for items in quizzes.values():
+            for q in items:
+                if q.get("id") in qz_up:
+                    q["exp"] = qz_up[q["id"]]
 
     # 퀴즈 secTitle 최신화 + 제로 트러스트 퀴즈(q1-10) 신규 소단원 p1-6 연결
     for items in quizzes.values():
@@ -522,6 +535,7 @@ def build(args) -> tuple[str, dict]:
         if tp.is_file():
             tips_raw.update(load_json(tp, f"tips_add({tp.name})"))
     fixes = load_json(Path(args.fixes), "exam_fixes") if (args.fixes and Path(args.fixes).is_file()) else {}
+    exp_upgrade = load_json(Path(args.exp_upgrade), "exp_upgrade") if (args.exp_upgrade and Path(args.exp_upgrade).is_file()) else {}
 
     secs = list(SEC_RE.finditer(src))
     total = src.count('<section class="sec"')
@@ -617,8 +631,8 @@ def build(args) -> tuple[str, dict]:
     out_parts.append(src[pos:])
     fused = "".join(out_parts)
 
-    # 기출 결함 패치 + CHAPTERS/QUIZZES/정적 TOC 동적 카운트 갱신
-    fused, fixed_cnt = apply_exam_fixes(fused, fixes, sec_titles, sec_counts, part_secs)
+    # 기출 결함 패치 + 단계별 해설 보강 + CHAPTERS/QUIZZES/정적 TOC 동적 카운트 갱신
+    fused, fixed_cnt = apply_exam_fixes(fused, fixes, sec_titles, sec_counts, part_secs, exp_upgrade)
 
     # 융합본 전용 패치(#ezb → '풀이:표시')는 항상, 보안 패치는 --no-patches 가 아니면 적용
     fp = fused_patches(args.toggle_def)
@@ -687,6 +701,7 @@ def make_parser() -> argparse.ArgumentParser:
         str(ROOT / "source/fused/tips_p4_p7_add.json"),
     ], help="추가/갱신 팁 JSON (반복 지정 가능)")
     ap.add_argument("--fixes", default=str(ROOT / "source/fused/exam_fixes.json"), help="공식 PDF 기반 기출 결함 교정 JSON (exam_fixes.json)")
+    ap.add_argument("--exp-upgrade", default=str(ROOT / "source/fused/p2_exp_upgrade.json"), help="단계별 풀이 해설 보강 JSON (exams/quizzes)")
     ap.add_argument("--source", default="source/infosec-v5.html", help="ROOT 기준 원본 경로")
     ap.add_argument("--out", default=str(ROOT / "index.html"))
     ap.add_argument("--report", help="빌드 요약 JSON 저장 경로 (dry-run 에서도 저장)")
