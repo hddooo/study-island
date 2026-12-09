@@ -1,0 +1,691 @@
+/*!
+ * study-focus.js — v27 학습자 중심 1화면 1목적 UX (Study Island)
+ *
+ *  ① GPS 바 (항상 보이는 1줄)
+ *     [← 한 칸 위로] 정보보호론 › 대단원 › 중단원 › 소단원
+ *     - Part 2-1 · 2-2 는 모두 'Part 2. 암호학' 으로 표시
+ *     - 어느 단계든 클릭 1번으로 그 단계로 복귀
+ *  ② 소단원 4탭 (기본 = ② 개념 읽기)
+ *     ① 🎬 30초 영상   : 숏츠 카드 + 주의 포인트
+ *     ② 📖 개념 읽기   : 연결고리 + 정의 + 본문 카드 (+ '🗺️ 단원 구조' 토글)
+ *     ③ ⭐ 이건 외우자 ! : .g.ux-memo + 핵심 정리
+ *     ④ ✏️ 연습 문제   : 해당 파트 연습 문제로 바로 이동
+ *     각 탭 하단 '다음 단계 →'
+ *
+ *  규칙: 외부 라이브러리 0 · innerHTML 0 · eval 0 · 인라인 핸들러 0 (CSP 'self' 호환)
+ *        원본 본문은 지우거나 고치지 않는다 — 탭 전환은 클래스/속성으로 보이기만 바꾼다.
+ *        (숏츠 카드만 같은 소단원 안의 영상 탭 칸으로 옮겨 담는다)
+ *  공개 API: window.StudyFocus { version, setTab, currentTab, refresh, bridges }
+ */
+(function (global) {
+  'use strict';
+
+  var doc = global.document;
+  var VERSION = 'v0.1.0';
+  var ROOT_LABEL = '정보보호론';
+  var BRIDGE_URL = './assets/bridges_55.json';
+  var REALWORLD_URL = './assets/realworld_55.json';
+
+  var TABS = [
+    { id: 'video', num: '①', icon: '🎬', label: '30초 영상' },
+    { id: 'read', num: '②', icon: '📖', label: '개념 읽기' },
+    { id: 'memo', num: '③', icon: '⭐', label: '이건 외우자 !' },
+    { id: 'practice', num: '④', icon: '✏️', label: '연습 문제' }
+  ];
+  var DEFAULT_TAB = 'read';
+
+  // mindmap.js 가 없을 때를 위한 중단원 사본 (StudyMindmap.TAXONOMY 가 있으면 그쪽 우선)
+  var FALLBACK_TAXONOMY = [
+    { id: 'p1', groups: [
+      { id: 'p1-g1', name: '원칙 · 위협', secs: ['p1-1', 'p1-2', 'p1-3'] },
+      { id: 'p1-g2', name: '위험 · 프라이버시 · 트렌드', secs: ['p1-4', 'p1-5', 'p1-6'] }] },
+    { id: 'p2', groups: [
+      { id: 'p2-g1', name: '암호 기초', secs: ['p2-1', 'p2-2', 'p2-3'] },
+      { id: 'p2-g2', name: '대칭키 암호', secs: ['p2-4', 'p2-5', 'p2-6'] },
+      { id: 'p2-g3', name: '비대칭키(공개키) 암호', secs: ['p2-7', 'p2-8', 'p2-9'] },
+      { id: 'p2-g4', name: '인증 및 무결성', secs: ['p2-10', 'p2-11', 'p2-12', 'p2-13', 'p2-14'] }] },
+    { id: 'p3', groups: [
+      { id: 'p3-g1', name: '식별 · 인증', secs: ['p3-1', 'p3-2', 'p3-3'] },
+      { id: 'p3-g2', name: '인가 · 보안 모델', secs: ['p3-4', 'p3-5'] }] },
+    { id: 'p4', groups: [
+      { id: 'p4-g1', name: '운영체제 보안', secs: ['p4-1', 'p4-2', 'p4-3'] },
+      { id: 'p4-g2', name: '악성 · 메모리 공격', secs: ['p4-4', 'p4-5'] },
+      { id: 'p4-g3', name: '인프라 · 플랫폼', secs: ['p4-6', 'p4-7', 'p4-8'] }] },
+    { id: 'p5', groups: [
+      { id: 'p5-g1', name: '기초 · 정찰', secs: ['p5-1', 'p5-2', 'p5-3'] },
+      { id: 'p5-g2', name: '네트워크 공격', secs: ['p5-4', 'p5-5', 'p5-6'] },
+      { id: 'p5-g3', name: '방어 · 보안 통신', secs: ['p5-7', 'p5-8', 'p5-9', 'p5-10'] }] },
+    { id: 'p6', groups: [
+      { id: 'p6-g1', name: '웹 보안', secs: ['p6-1', 'p6-2', 'p6-3'] },
+      { id: 'p6-g2', name: '서비스 · 전자상거래', secs: ['p6-4', 'p6-5', 'p6-6'] }] },
+    { id: 'p7', groups: [
+      { id: 'p7-g1', name: '관리 · 위험 · 연속성', secs: ['p7-1', 'p7-2', 'p7-3'] },
+      { id: 'p7-g2', name: '포렌식 · 평가 · 법규', secs: ['p7-4', 'p7-5', 'p7-6'] }] }
+  ];
+
+  var bridges = {};
+  var realworld = {};
+  var secTab = {};          // sid → 현재 탭 (소단원 이동 시 기본 탭으로 초기화)
+  var groupView = null;     // 허브 화면에서 중단원 단계를 보고 있을 때 group id
+  var pendingGroup = null;  // 중단원 클릭 직후 허브로 이동 중일 때
+  var gpsEl = null;
+  var observers = {};
+
+  // ------------------------------------------------------------------ 유틸
+  function el(tag, cls, text) {
+    var n = doc.createElement(tag);
+    if (cls) n.className = cls;
+    if (text !== undefined && text !== null) n.textContent = text;
+    return n;
+  }
+
+  function curHash() {
+    try { return decodeURIComponent((global.location.hash || '').replace(/^#/, '')); }
+    catch (e) { return (global.location.hash || '').replace(/^#/, ''); }
+  }
+
+  function go(hash) {
+    var target = hash ? '#' + hash : '';
+    if ((global.location.hash || '') === target || (!hash && !global.location.hash)) {
+      render();
+      return;
+    }
+    if (hash) global.location.hash = hash;
+    else global.location.hash = '';
+  }
+
+  function taxonomy() {
+    var mm = global.StudyMindmap;
+    return (mm && Array.isArray(mm.TAXONOMY) && mm.TAXONOMY.length) ? mm.TAXONOMY : FALLBACK_TAXONOMY;
+  }
+
+  function findGroupBySec(sid) {
+    var tax = taxonomy();
+    for (var i = 0; i < tax.length; i++) {
+      var gs = tax[i].groups || [];
+      for (var j = 0; j < gs.length; j++) {
+        if (gs[j].secs.indexOf(sid) !== -1) return gs[j];
+      }
+    }
+    return null;
+  }
+
+  function findGroupById(gid) {
+    var tax = taxonomy();
+    for (var i = 0; i < tax.length; i++) {
+      var gs = tax[i].groups || [];
+      for (var j = 0; j < gs.length; j++) if (gs[j].id === gid) return gs[j];
+    }
+    return null;
+  }
+
+  function sections() { return [].slice.call(doc.querySelectorAll('section.sec')); }
+
+  function secTitle(sec) {
+    var h3 = sec && sec.querySelector('.sec-bar h3');
+    return h3 ? h3.textContent.trim() : (sec ? sec.id : '');
+  }
+
+  // 'p2' · 'p2b' → 'Part 2. 암호학' / 그 외 → 목차의 'Part N. 이름'
+  function partLabel(c) {
+    if (c === 'p2' || c === 'p2b') return 'Part 2. 암호학';
+    var ch = doc.querySelector('#toc .ch[data-c="' + c + '"]');
+    if (ch) {
+      var cn = ch.querySelector('.cn'), nm = ch.querySelector('.cname');
+      if (cn && nm) return cn.textContent.trim() + '. ' + nm.textContent.trim();
+    }
+    var sec = doc.querySelector('section.sec[data-c="' + c + '"]');
+    return sec ? (sec.getAttribute('data-ct') || c) : c;
+  }
+
+  // 중단원이 속한 '반 파트'(p2 / p2b) — 허브 이동용
+  function hubOfGroup(g) {
+    var first = g && g.secs && doc.getElementById(g.secs[0]);
+    return first ? first.getAttribute('data-c') : null;
+  }
+
+  function pillCount(c, kind) {
+    var a = doc.querySelector('#meta-' + c + ' a[href="#' + kind + '-' + c + '"]');
+    var m = a && a.textContent.match(/(\d+)\s*$/);
+    return m ? m[1] : '';
+  }
+
+  // ------------------------------------------------------------------ ① GPS 바
+  function ensureGps() {
+    if (gpsEl && gpsEl.isConnected) return gpsEl;
+    var main = doc.querySelector('main');
+    if (!main) return null;
+    gpsEl = el('nav', 'sf-gps');
+    gpsEl.setAttribute('aria-label', '현재 위치');
+    var up = el('button', 'sf-up');
+    up.type = 'button';
+    up.setAttribute('aria-label', '한 칸 위로');
+    up.appendChild(el('span', 'sf-up-ico', '←'));
+    up.appendChild(el('span', 'sf-up-txt', ' 한 칸 위로'));
+    up.addEventListener('click', function () {
+      var t = gpsEl.__up;
+      if (t) t();
+    });
+    var trail = el('ol', 'sf-trail');
+    gpsEl.appendChild(up);
+    gpsEl.appendChild(trail);
+    main.insertBefore(gpsEl, main.firstChild);
+    return gpsEl;
+  }
+
+  // crumbs: [{label, act: fn|null}] (마지막 = 현재 위치)
+  function paintGps(crumbs, upAct) {
+    var g = ensureGps();
+    if (!g) return;
+    var trail = g.querySelector('.sf-trail');
+    while (trail.firstChild) trail.removeChild(trail.firstChild);
+    crumbs.forEach(function (c, i) {
+      var li = el('li', 'sf-crumb' + (i === 0 ? ' is-root' : ''));
+      var last = i === crumbs.length - 1;
+      var b = el('button', 'sf-crumb-btn', c.label);
+      b.type = 'button';
+      b.setAttribute('data-level', c.level);
+      if (last) {
+        b.setAttribute('aria-current', 'location');
+        li.classList.add('is-current');
+      }
+      b.addEventListener('click', function () { if (c.act) c.act(); });
+      li.appendChild(b);
+      trail.appendChild(li);
+    });
+    g.__up = upAct || null;
+    var up = g.querySelector('.sf-up');
+    up.disabled = !upAct;
+    up.classList.toggle('is-hidden', !upAct);
+    // 모바일: 현재 위치(끝)가 보이도록 오른쪽 끝으로
+    trail.scrollLeft = trail.scrollWidth;
+  }
+
+  function actRoot() { groupView = null; pendingGroup = null; go(''); }
+  function actHub(c) { return function () { groupView = null; pendingGroup = null; go('hub-' + c); }; }
+  function actGroup(g) {
+    return function () {
+      var hub = hubOfGroup(g);
+      if (!hub) return;
+      pendingGroup = g.id;
+      if (curHash() === 'hub-' + hub) { groupView = g.id; pendingGroup = null; render(); }
+      else go('hub-' + hub);
+    };
+  }
+  function actSec(sid) {
+    return function () {
+      if (curHash() === sid) {
+        var sec = doc.getElementById(sid);
+        if (sec) { setTab(sec, DEFAULT_TAB, true); global.scrollTo(0, 0); }
+      } else go(sid);
+    };
+  }
+
+  function updateGps() {
+    var h = curHash();
+    var B = doc.body;
+    var root = { label: ROOT_LABEL, level: 'root', act: actRoot };
+    var m;
+
+    if (B.classList.contains('v-hub') && (m = h.match(/^hub-(p\d+b?)$/))) {
+      var c = m[1];
+      if (pendingGroup) { groupView = pendingGroup; pendingGroup = null; }
+      var g = groupView && findGroupById(groupView);
+      if (g && hubOfGroup(g) !== c) g = null;
+      if (g) {
+        paintGps([root, { label: partLabel(c), level: 'part', act: actHub(c) },
+          { label: g.name, level: 'group', act: actGroup(g) }], actHub(c));
+      } else {
+        groupView = null;
+        paintGps([root, { label: partLabel(c), level: 'part', act: actHub(c) }], actRoot);
+      }
+      paintGroupPanel(g || null, c);
+      return;
+    }
+    groupView = null;
+    pendingGroup = null;
+    paintGroupPanel(null);
+
+    if (B.classList.contains('v-qe') && (m = h.match(/^(quiz|exam)-(p\d+b?)$/))) {
+      paintGps([root, { label: partLabel(m[2]), level: 'part', act: actHub(m[2]) },
+        { label: m[1] === 'quiz' ? '퀴즈' : '연습 문제', level: 'mode', act: function () { go(h); } }], actHub(m[2]));
+      return;
+    }
+    if (B.classList.contains('v-rd')) {
+      var sec = doc.getElementById(h);
+      if (sec && sec.classList.contains('sec')) {
+        var c2 = sec.getAttribute('data-c');
+        var grp = findGroupBySec(sec.id);
+        var crumbs = [root, { label: partLabel(c2), level: 'part', act: actHub(c2) }];
+        if (grp) crumbs.push({ label: grp.name, level: 'group', act: actGroup(grp) });
+        crumbs.push({ label: secTitle(sec), level: 'sec', act: actSec(sec.id) });
+        paintGps(crumbs, grp ? actGroup(grp) : actHub(c2));
+        return;
+      }
+      if ((m = h.match(/^(?:study-)?(p\d+b?)$/))) {
+        paintGps([root, { label: partLabel(m[1]), level: 'part', act: actHub(m[1]) },
+          { label: '전체 노트', level: 'mode', act: function () { go(h); } }], actHub(m[1]));
+        return;
+      }
+    }
+    paintGps([{ label: ROOT_LABEL, level: 'root', act: actRoot }], null);
+  }
+
+  // 허브 화면 위에 '중단원' 단계 카드 (그 중단원의 소단원 목록)
+  function paintGroupPanel(g, c) {
+    var hub = doc.getElementById('hub');
+    var old = doc.querySelector('.sf-group-panel');
+    if (old && (!g || old.getAttribute('data-group') !== g.id || !hub || old.parentNode !== hub)) {
+      old.parentNode.removeChild(old);
+      old = null;
+    }
+    if (!g || !hub || old) return;
+    var box = el('section', 'sf-group-panel');
+    box.setAttribute('data-group', g.id);
+    box.appendChild(el('div', 'sf-group-kicker', '📂 중단원'));
+    box.appendChild(el('h2', 'sf-group-title', partLabel(c) + ' › ' + g.name));
+    var ol = el('ol', 'sf-group-list');
+    g.secs.forEach(function (sid) {
+      var sec = doc.getElementById(sid);
+      if (!sec) return;
+      var li = el('li');
+      var a = el('a', 'sf-group-link');
+      a.href = '#' + sid;
+      a.appendChild(el('span', 'sf-group-num', sid.replace(/^p/, '').replace('-', '-')));
+      a.appendChild(el('span', 'sf-group-name', secTitle(sec)));
+      li.appendChild(a);
+      ol.appendChild(li);
+    });
+    box.appendChild(ol);
+    hub.insertBefore(box, hub.firstChild);
+  }
+
+  // ------------------------------------------------------------------ ② 소단원 4탭
+  function cautionNodes(sec) {
+    var out = [];
+    var seen = {};
+    function push(node) {
+      var key = node.textContent.replace(/\s+/g, ' ').trim();
+      if (!key || seen[key]) return;
+      seen[key] = 1;
+      out.push(node);
+    }
+    [].slice.call(sec.querySelectorAll('.fz.body .li')).forEach(function (li) {
+      var b = li.querySelector('b');
+      if (b && /주의 포인트/.test(b.textContent)) push(li);
+    });
+    [].slice.call(sec.querySelectorAll('.fz.tip li')).forEach(function (li) {
+      if (/^\s*주의 포인트/.test(li.textContent)) push(li);
+    });
+    return out;
+  }
+
+  function buildVideoPane(sec) {
+    var pane = el('div', 'sf-pane sf-pane-video');
+    pane.setAttribute('data-pane', 'video');
+    pane.appendChild(el('h4', 'sf-pane-hd', '🎬 30초 영상'));
+    var slot = el('div', 'sf-video-slot');
+    pane.appendChild(slot);
+    pane.appendChild(el('p', 'sf-video-empty', '이 소단원의 30초 영상은 준비 중입니다. 아래 주의 포인트부터 먼저 확인해 보세요.'));
+
+    var box = el('div', 'sf-caution');
+    box.appendChild(el('div', 'sf-caution-hd', '⚠️ 주의 포인트'));
+    var list = el('div', 'sf-caution-list');
+    var nodes = cautionNodes(sec);
+    nodes.forEach(function (n) {
+      var c = n.cloneNode(true);
+      [].slice.call(c.querySelectorAll('[id]')).forEach(function (x) { x.removeAttribute('id'); });
+      var item = el('div', 'sf-caution-item');
+      item.appendChild(c);
+      list.appendChild(item);
+    });
+    if (!nodes.length) {
+      list.appendChild(el('p', 'sf-caution-none', '따로 표시된 주의 포인트가 없습니다. ③ 이건 외우자 ! 표의 비교 항목을 확인해 보세요.'));
+    }
+    box.appendChild(list);
+    pane.appendChild(box);
+    return pane;
+  }
+
+  function buildPracticePane(sec) {
+    var c = sec.getAttribute('data-c');
+    var pane = el('div', 'sf-pane sf-pane-practice');
+    pane.setAttribute('data-pane', 'practice');
+    pane.appendChild(el('h4', 'sf-pane-hd', '✏️ 연습 문제'));
+    pane.appendChild(el('p', 'sf-practice-lead', partLabel(c) + ' 연습 문제로 바로 이동합니다.'));
+    var row = el('div', 'sf-practice-row');
+    var ex = el('a', 'sf-go is-primary');
+    var exN = pillCount(c, 'exam');
+    ex.href = '#exam-' + c;
+    ex.textContent = '✏️ 연습 문제 바로 풀기' + (exN ? ' (' + exN + '문제)' : '') + ' →';
+    var qz = el('a', 'sf-go');
+    var qzN = pillCount(c, 'quiz');
+    qz.href = '#quiz-' + c;
+    qz.textContent = '🧩 가벼운 퀴즈 먼저' + (qzN ? ' (' + qzN + '문제)' : '') + ' →';
+    row.appendChild(ex);
+    row.appendChild(qz);
+    pane.appendChild(row);
+    return pane;
+  }
+
+  function fillBridge(sec) {
+    var p = sec.querySelector('.sf-bridge');
+    var b = bridges[sec.id];
+    if (!p || !b || p.getAttribute('data-ready') === '1') return;
+    var text = b.text || '';
+    var parts = text.replace(/^🔗\s*앞 단원 연결고리:\s*/, '').split(/\s*→\s*/);
+    p.appendChild(el('span', 'sf-bridge-k', '🔗 앞 단원 연결고리'));
+    p.appendChild(el('span', 'sf-bridge-from', parts[0] || ''));
+    if (parts[1]) p.appendChild(el('span', 'sf-bridge-to', '→ ' + parts[1]));
+    p.setAttribute('data-ready', '1');
+  }
+
+  function fillRealworld(sec) {
+    var box = sec.querySelector('.sf-ctx');
+    var rw = realworld[sec.id];
+    if (!box || !rw || box.getAttribute('data-ready') === '1') return;
+    if (rw.groupBadge) {
+      box.appendChild(el('span', 'sf-ctx-badge', rw.groupBadge));
+    }
+    if (rw.whereUsed) {
+      var use = el('span', 'sf-ctx-use');
+      use.appendChild(el('span', 'sf-ctx-k', '💡 어디에 쓰나?'));
+      use.appendChild(el('span', 'sf-ctx-v', rw.whereUsed));
+      box.appendChild(use);
+    }
+    box.setAttribute('data-ready', '1');
+  }
+
+  function ensureSection(sec) {
+    if (!sec || sec.getAttribute('data-sf') === '1') return;
+    var fused = sec.querySelector('.fused');
+    var bar = sec.querySelector('.sec-bar');
+    if (!fused || !bar) return;
+    sec.setAttribute('data-sf', '1');
+
+    // 탭 바
+    var nav = el('div', 'sf-tabs');
+    nav.setAttribute('role', 'tablist');
+    nav.setAttribute('aria-label', '학습 단계');
+    TABS.forEach(function (t) {
+      var b = el('button', 'sf-tab');
+      b.type = 'button';
+      b.setAttribute('role', 'tab');
+      b.setAttribute('data-tab', t.id);
+      b.setAttribute('aria-selected', 'false');
+      b.appendChild(el('span', 'sf-tab-num', t.num));
+      b.appendChild(el('span', 'sf-tab-ico', t.icon));
+      b.appendChild(el('span', 'sf-tab-lbl', t.label));
+      b.addEventListener('click', function () { setTab(sec, t.id, true); });
+      nav.appendChild(b);
+    });
+    bar.parentNode.insertBefore(nav, bar.nextSibling);
+
+    // ① 영상 칸
+    fused.insertBefore(buildVideoPane(sec), fused.firstChild);
+
+    // ② 실무 용도(어디에 쓰나?) + 앞 단원 연결고리
+    var ctx = el('div', 'sf-ctx');
+    var bridge = el('p', 'sf-bridge');
+    var def = fused.querySelector(':scope > .fz.def');
+    var firstBody = def || fused.querySelector(':scope > .fz.body');
+    fused.insertBefore(ctx, firstBody);
+    fused.insertBefore(bridge, firstBody);
+    fillRealworld(sec);
+    fillBridge(sec);
+
+    // ② 단원 구조(마인드맵) 토글
+    var mapBtn = el('button', 'sf-map-btn', '🗺️ 단원 구조');
+    mapBtn.type = 'button';
+    mapBtn.setAttribute('aria-expanded', 'false');
+    mapBtn.addEventListener('click', function () {
+      var open = !sec.classList.contains('sf-map-open');
+      sec.classList.toggle('sf-map-open', open);
+      mapBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+      mapBtn.textContent = open ? '🗺️ 단원 구조 닫기' : '🗺️ 단원 구조';
+      if (open) {
+        // 숨겨진 상태에서 그려진 연결선을 다시 계산하게 한다
+        global.setTimeout(function () {
+          try { global.dispatchEvent(new Event('resize')); } catch (e) { /* noop */ }
+        }, 30);
+      }
+    });
+    var body = fused.querySelector(':scope > .fz.body');
+    var anchor = sec.querySelector('.mm-sec-wrap') || body;
+    fused.insertBefore(mapBtn, anchor && anchor.parentNode === fused ? anchor : body);
+
+    // ③ 핵심 정리 라벨 정리 ("3. (Tip) 핵심 정리" → "3. 핵심 정리")
+    var tipHd = fused.querySelector(':scope > .fz.tip > .fz-hd');
+    if (tipHd && /Tip/.test(tipHd.textContent)) tipHd.textContent = tipHd.textContent.replace(/\s*\(Tip\)\s*/, ' ').replace(/\s+/g, ' ').trim();
+
+    // ④ 연습 문제 칸
+    fused.appendChild(buildPracticePane(sec));
+
+    // 다음 단계 버튼
+    var next = el('div', 'sf-next');
+    var nb = el('button', 'sf-next-btn');
+    nb.type = 'button';
+    nb.addEventListener('click', function () { nextStep(sec); });
+    next.appendChild(nb);
+    fused.appendChild(next);
+
+    adoptShorts(sec);
+    watch(sec);
+  }
+
+  // 숏츠 카드를 같은 소단원의 영상 칸으로 옮긴다 (숏츠 모듈이 늦게 붙여도 따라감)
+  function adoptShorts(sec) {
+    var slot = sec.querySelector('.sf-video-slot');
+    if (!slot) return;
+    [].slice.call(sec.querySelectorAll('.sp-slot, .sp-card')).forEach(function (n) {
+      if (slot.contains(n)) return;
+      if (n.classList.contains('sp-card') && n.closest('.sp-slot')) return;
+      slot.appendChild(n);
+    });
+    var pane = sec.querySelector('.sf-pane-video');
+    if (pane) pane.classList.toggle('has-video', !!slot.querySelector('.sp-card'));
+  }
+
+  function watch(sec) {
+    if (observers[sec.id] || !global.MutationObserver) return;
+    var queued = false;
+    var mo = new MutationObserver(function (recs) {
+      if (queued) return;
+      for (var i = 0; i < recs.length; i++) {
+        var added = recs[i].addedNodes;
+        for (var j = 0; j < added.length; j++) {
+          var n = added[j];
+          if (n.nodeType !== 1) continue;
+          if ((n.matches && n.matches('.sp-slot, .sp-card, .mm-sec-wrap')) ||
+              (n.querySelector && n.querySelector('.sp-slot, .sp-card'))) {
+            queued = true;
+            global.requestAnimationFrame(function () {
+              queued = false;
+              adoptShorts(sec);
+              placeMapBtn(sec);
+            });
+            return;
+          }
+        }
+      }
+    });
+    mo.observe(sec, { childList: true, subtree: true });
+    observers[sec.id] = mo;
+  }
+
+  // 마인드맵이 나중에 붙으면 토글 버튼을 바로 앞에 둔다
+  function placeMapBtn(sec) {
+    var btn = sec.querySelector('.sf-map-btn');
+    var wrap = sec.querySelector('.mm-sec-wrap');
+    if (btn && wrap && wrap.parentNode === btn.parentNode && btn.nextSibling !== wrap) {
+      wrap.parentNode.insertBefore(btn, wrap);
+    }
+    if (btn) btn.hidden = !wrap;
+  }
+
+  function tabIndex(id) {
+    for (var i = 0; i < TABS.length; i++) if (TABS[i].id === id) return i;
+    return 1;
+  }
+
+  function nextSection(sec) {
+    var all = sections();
+    var i = all.indexOf(sec);
+    return i >= 0 && i < all.length - 1 ? all[i + 1] : null;
+  }
+
+  function setTab(sec, id, scroll) {
+    if (!sec) return;
+    ensureSection(sec);
+    if (tabIndex(id) < 0) id = DEFAULT_TAB;
+    secTab[sec.id] = id;
+    sec.setAttribute('data-sf-tab', id);
+    [].slice.call(sec.querySelectorAll('.sf-tab')).forEach(function (b) {
+      var on = b.getAttribute('data-tab') === id;
+      b.setAttribute('aria-selected', on ? 'true' : 'false');
+      b.classList.toggle('is-on', on);
+      b.tabIndex = on ? 0 : -1;
+    });
+    var nb = sec.querySelector('.sf-next-btn');
+    if (nb) {
+      var i = tabIndex(id);
+      if (i < TABS.length - 1) {
+        var t = TABS[i + 1];
+        nb.textContent = '다음 단계 → ' + t.num + ' ' + t.icon + ' ' + t.label;
+      } else {
+        var ns = nextSection(sec);
+        nb.textContent = ns ? '다음 소단원 → ' + secTitle(ns) : '목차로 돌아가기 →';
+      }
+    }
+    if (id === 'video') adoptShorts(sec);
+    if (id !== 'video') pauseVideos(sec);
+    if (id === 'read') placeMapBtn(sec);
+    if (scroll) {
+      var nav = sec.querySelector('.sf-tabs');
+      var top = (nav || sec).getBoundingClientRect().top + global.pageYOffset - stickyOffset() - 8;
+      if (global.pageYOffset > top) global.scrollTo(0, Math.max(0, top));
+    }
+  }
+
+  function pauseVideos(sec) {
+    [].slice.call(sec.querySelectorAll('.sf-pane-video video')).forEach(function (v) {
+      try { if (!v.paused) v.pause(); } catch (e) { /* noop */ }
+    });
+  }
+
+  function nextStep(sec) {
+    var i = tabIndex(secTab[sec.id] || DEFAULT_TAB);
+    if (i < TABS.length - 1) { setTab(sec, TABS[i + 1].id, true); return; }
+    var ns = nextSection(sec);
+    go(ns ? ns.id : '');
+  }
+
+  function stickyOffset() {
+    var g = doc.querySelector('.sf-gps');
+    var top = parseFloat(getComputedStyle(doc.documentElement).getPropertyValue('--sf-top')) || 0;
+    var tabs = doc.querySelector('section.sec.on .sf-tabs');
+    var tabH = tabs && getComputedStyle(tabs).position === 'sticky' ? tabs.offsetHeight : 0;
+    return top + (g ? g.offsetHeight : 0) + tabH;
+  }
+
+  function syncTop() {
+    var header = doc.querySelector('header');
+    var sb = doc.getElementById('subj-bar');
+    var bottom = 0;
+    if (header) {
+      var hs = getComputedStyle(header);
+      var r = header.getBoundingClientRect();
+      if (hs.display !== 'none' && hs.position === 'fixed' && r.height) {
+        bottom = Math.max(0, r.bottom);
+      }
+    }
+    if (!bottom && sb) {
+      var sr = sb.getBoundingClientRect();
+      if (sr.height) bottom = Math.max(0, sr.bottom);
+    }
+    doc.documentElement.style.setProperty('--sf-top', Math.round(bottom) + 'px');
+  }
+
+  // ------------------------------------------------------------------ 라우팅 연동
+  function render() {
+    syncTop();
+    var on = [].slice.call(doc.querySelectorAll('section.sec.on'));
+    on.forEach(function (sec) { setTab(sec, DEFAULT_TAB, false); });
+    updateGps();
+    // 단일 소단원 화면에서 브라우저 해시 앵커 스크롤이 GPS 바 아래로 파고드는 현상 방지
+    if (doc.body.classList.contains('v-rd') && doc.body.classList.contains('one') && on.length === 1) {
+      global.requestAnimationFrame(function () {
+        if (global.pageYOffset > 0 && global.pageYOffset < 260) {
+          global.scrollTo(0, 0);
+        }
+      });
+    }
+  }
+
+  function onHash() {
+    // 앱 route() → 다른 모듈(setTimeout 0) 다음에 실행
+    global.setTimeout(render, 0);
+  }
+
+  function loadBridges() {
+    if (global.STUDY_BRIDGES && typeof global.STUDY_BRIDGES === 'object') {
+      bridges = global.STUDY_BRIDGES;
+      sections().forEach(fillBridge);
+      return;
+    }
+    if (!global.fetch) return;
+    global.fetch(BRIDGE_URL, { credentials: 'same-origin' })
+      .then(function (r) { return r.ok ? r.json() : {}; })
+      .then(function (data) {
+        bridges = data || {};
+        sections().forEach(fillBridge);
+      })
+      .catch(function () { /* 연결고리 없이도 동작 */ });
+  }
+
+  function loadRealworld() {
+    if (global.STUDY_REALWORLD && typeof global.STUDY_REALWORLD === 'object') {
+      realworld = global.STUDY_REALWORLD;
+      sections().forEach(fillRealworld);
+      return;
+    }
+    if (!global.fetch) return;
+    global.fetch(REALWORLD_URL, { credentials: 'same-origin' })
+      .then(function (r) { return r.ok ? r.json() : {}; })
+      .then(function (data) {
+        realworld = data || {};
+        sections().forEach(fillRealworld);
+      })
+      .catch(function () { /* 실무 용도 없이도 동작 */ });
+  }
+
+  var started = false;
+  function init() {
+    if (started || !doc.querySelector('section.sec')) return;
+    started = true;
+    doc.body.classList.add('sf-on');
+    ensureGps();
+    loadBridges();
+    loadRealworld();
+    global.addEventListener('hashchange', onHash);
+    var rt = null;
+    global.addEventListener('resize', function () {
+      if (rt) global.clearTimeout(rt);
+      rt = global.setTimeout(syncTop, 120);
+    });
+    render();
+    // 글자 크기(A-/A+) 버튼 등으로 헤더 높이가 바뀌는 경우
+    global.setTimeout(syncTop, 400);
+  }
+
+  global.StudyFocus = {
+    version: VERSION,
+    setTab: function (sid, id) { setTab(doc.getElementById(sid), id, true); },
+    currentTab: function (sid) { return secTab[sid] || null; },
+    refresh: render,
+    bridges: function () { return bridges; }
+  };
+
+  if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', init);
+  else init();
+})(window);

@@ -1,0 +1,856 @@
+/* ==========================================================================
+ * Study Island v0.1.0 — Studio Editorial Dark Theme Override (v010-theme.css)
+ * --------------------------------------------------------------------------
+ * - Linear Docs · Stripe Docs · Vercel Docs 감성의 저피로 에디토리얼 다크 톤
+ * - 본문 텍스트 고대비(#E5E7EB ~ #F1F5F9) + 저채도 헤어라인 보더/배지로 시각 소음 제거
+ * - 행간 1.80 · word-break: keep-all · 1화면 1목적 슬림 상단 바 단일화
+ * - 데스크톱 1280px · 모바일 375px 가로 오버플로우 0px 보장
+ * - study-island-v2.css / study-ux.css / mindmap.css 뒤에서 안전하게 오버라이드
+ * ========================================================================== */
+
+/* --------------------------------------------------------------------------
+ * 1. Editorial Dark 디자인 토큰 (WCAG AAA 본문 대비 · 저채도 절제 팔레트)
+ * -------------------------------------------------------------------------- */
+:root {
+  color-scheme: dark;
+
+  /* 슬림 상단 바 & 단일 읽기 축 */
+  --page-w: 820px;
+  --sb-h: 44px;
+  --hd-h: 44px;
+
+  /* 3단 차분한 다크 서피스 (순흑 배제 · 블루-슬레이트 할레이션 억제) */
+  --bg: #0d1016;
+  --surface: #141821;
+  --surface-2: #1a1f2b;
+  --surface-3: #202636;
+  --bar-bg: rgba(13, 16, 22, 0.88);
+  --header-bg: rgba(18, 22, 31, 0.90);
+
+  /* 절제된 헤어라인 보더 & 부드러운 깊이감 */
+  --line: rgba(148, 163, 184, 0.13);
+  --line-hi: rgba(148, 163, 184, 0.24);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.28);
+  --shadow-md: 0 12px 32px rgba(0, 0, 0, 0.48);
+
+  /* 에디토리얼 고대비 텍스트 3계층 (#E5E7EB ~ #F1F5F9 본문) */
+  --ink-strong: #f1f5f9;   /* ~16.2:1 on #141821 */
+  --ink: #e5e7eb;          /* ~14.4:1 on #141821 — 본문 피로 없는 선명 대비 */
+  --ink-muted: #9aa5b6;    /*  ~6.8:1 on #141821 */
+  --ink-faint: #6c778a;
+
+  /* 절제된 Warm Gold 강조 */
+  --accent: #e5c169;
+  --accent-strong: #f5e0a3;
+  --accent-bg: rgba(229, 193, 105, 0.10);
+  --accent-bg-hi: rgba(229, 193, 105, 0.17);
+  --accent-bd: rgba(229, 193, 105, 0.30);
+
+  /* 1단 개념 정의 & 툴팁 앵커 — 차분한 스카이 틴트 */
+  --sky: #38bdf8;
+  --def-bg: rgba(56, 189, 248, 0.055);
+  --def-bd: rgba(56, 189, 248, 0.22);
+  --def-hd: #7dd3fc;
+  --def-ink: #edf2f7;
+  --ex-line: rgba(125, 211, 252, 0.36);
+  --ex-hover-bg: rgba(56, 189, 248, 0.10);
+
+  /* 하단 정리/주의 박스 — 저채도 웜 틴트 */
+  --tip-bg: rgba(229, 193, 105, 0.06);
+  --tip-bd: rgba(229, 193, 105, 0.22);
+  --tip-stripe: rgba(229, 193, 105, 0.65);
+  --tip-hd: #f0d07e;
+  --tip-ink: #e5e7eb;
+
+  /* <mark> 강조 — 눈부심 없는 부드러운 골드 워시 */
+  --mark-ink: #f4d98c;
+  --mark-bg: rgba(229, 193, 105, 0.10);
+  --mark-dim-ink: #cbb47c;
+  --mark-dim-bg: rgba(229, 193, 105, 0.05);
+
+  /* 시맨틱 피드백 — 채도 절제 */
+  --ok-bg: rgba(52, 211, 153, 0.08);
+  --ok-bd: rgba(52, 211, 153, 0.28);
+  --ok-ink: #7ee2b8;
+  --ng-bg: rgba(248, 113, 113, 0.09);
+  --ng-bd: rgba(248, 113, 113, 0.30);
+  --ng-ink: #f6a4a4;
+
+  /* 코드 & 도식 */
+  --code-bg: rgba(148, 163, 184, 0.10);
+  --code-ink: #e2e8f0;
+
+  /* 호환 별칭 동기화 */
+  --si-bg: var(--bg);
+  --si-surface: var(--surface);
+  --si-surface-2: var(--surface-2);
+  --si-line: var(--line);
+  --si-line-strong: var(--line-hi);
+  --si-ink-strong: var(--ink-strong);
+  --si-ink: var(--ink);
+  --si-ink-muted: var(--ink-muted);
+  --hi: var(--ink-strong);
+  --dim: var(--ink-muted);
+}
+
+/* --------------------------------------------------------------------------
+ * 2. 전역 타이포그래피 & 0-Overflow 안전장치
+ * -------------------------------------------------------------------------- */
+html {
+  background: var(--bg);
+  overflow-x: clip;
+  scroll-padding-top: calc(var(--sb-h) + var(--hd-h) + var(--sf-gps-h, 44px) + 28px);
+}
+
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-size: 15.5px;
+  line-height: 1.80;
+  letter-spacing: -0.008em;
+  word-break: keep-all;
+  overflow-wrap: break-word;
+  overflow-x: clip;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+
+body > main {
+  flex: 1 0 auto;
+  width: 100%;
+  padding: 24px clamp(16px, 3vw, 32px) 56px;
+}
+
+/* --------------------------------------------------------------------------
+ * 3. 상단 바 슬림 단일화 (AGENTS.md 5항: 1화면 1목적 · 상단 소음 최소화)
+ * -------------------------------------------------------------------------- */
+#subj-bar {
+  height: var(--sb-h);
+  padding: 0 20px;
+  gap: 14px;
+  background: var(--bar-bg);
+  border-bottom: 1px solid var(--line);
+  backdrop-filter: blur(14px) saturate(130%);
+  -webkit-backdrop-filter: blur(14px) saturate(130%);
+}
+
+#subj-bar .sb-brand {
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--ink-strong);
+}
+
+#subj-bar .sb-list {
+  gap: 4px;
+}
+
+#subj-bar .sb-item {
+  height: 28px;
+  padding: 0 11px;
+  border-radius: 7px;
+  border: 1px solid transparent;
+  font-size: 12.8px;
+  font-weight: 600;
+  color: var(--ink-muted);
+  transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+#subj-bar .sb-item:hover {
+  color: var(--ink-strong);
+  background: rgba(148, 163, 184, 0.08);
+}
+
+#subj-bar .sb-item.on {
+  color: var(--ink-strong);
+  background: rgba(148, 163, 184, 0.12);
+  border-color: var(--line-hi);
+}
+
+/* 홈 화면(v-toc)에서는 중복 2단 헤더 제거 → 단일 슬림 바 유지 */
+body.v-toc {
+  padding-top: var(--sb-h) !important;
+}
+
+body.v-toc > header {
+  display: none !important;
+}
+
+body.v-toc > main {
+  padding-top: 16px;
+}
+
+/* 학습/퀴즈 화면(v-rd / v-hub / v-qe)의 슬림 보조 헤더 */
+body:not(.v-toc) {
+  padding-top: calc(var(--sb-h) + var(--hd-h)) !important;
+}
+
+body:not(.v-toc) > header {
+  inset: var(--sb-h) 0 auto 0;
+  height: var(--hd-h);
+  padding: 0 20px;
+  gap: 6px;
+  background: var(--header-bg);
+  border-bottom: 1px solid var(--line);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+body:not(.v-toc) > header .pr {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+body:not(.v-toc) > header button {
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 7px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--ink);
+  font-size: 12.2px;
+  font-weight: 600;
+}
+
+body:not(.v-toc) > header button:hover {
+  background: rgba(148, 163, 184, 0.12);
+  border-color: var(--line-hi);
+  color: var(--ink-strong);
+}
+
+body:not(.v-toc) > header button.act {
+  background: var(--accent-bg);
+  border-color: var(--accent-bd);
+  color: var(--accent-strong);
+}
+
+/* --------------------------------------------------------------------------
+ * 4. 에디토리얼 본문 타이포그래피 & 카드 시각 소음 절제
+ * -------------------------------------------------------------------------- */
+.sec-bar {
+  margin: 0 0 14px;
+  padding: 15px 20px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--accent);
+  border-radius: 12px;
+  box-shadow: var(--shadow-sm);
+}
+
+/* study-focus.js 활성 시 .sec 외곽 박스를 투명 컨테이너로 풀어 이중 카드 여백 제거 */
+body.sf-on .sec.on {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+}
+
+.sec-bar h3,
+.sec h3 {
+  font-size: 1.24em;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  line-height: 1.4;
+  color: var(--ink-strong);
+}
+
+.sec-bar button {
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 7px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.025);
+  color: var(--ink-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.sec-bar button:hover {
+  border-color: var(--line-hi);
+  color: var(--ink-strong);
+}
+
+.sec-bar button.done-on {
+  background: var(--ok-bg);
+  border-color: var(--ok-bd);
+  color: var(--ok-ink);
+}
+
+.sec-bar button.hard-on {
+  background: var(--accent-bg);
+  border-color: var(--accent-bd);
+  color: var(--accent-strong);
+}
+
+/* 본문 섹션 & 융합 카드 여백 균형 */
+.fused .fz.def {
+  padding: 18px 22px;
+  background: var(--def-bg);
+  border: 1px solid var(--def-bd);
+  border-left: 3px solid rgba(56, 189, 248, 0.72);
+  border-radius: 12px;
+  margin-bottom: 18px;
+}
+
+.fused .fz.def .fz-hd {
+  font-size: 0.84em;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--def-hd);
+  margin-bottom: 8px;
+}
+
+.fused .fz-txt,
+.fused .cols .def,
+.fused .cols .li,
+.fused .cols .li2,
+.fused .cols .ux-4v,
+.fused .cols p,
+.sec > .cols .def,
+.sec > .cols .li {
+  color: var(--ink);
+  line-height: 1.80;
+  letter-spacing: -0.008em;
+}
+
+.fused .cols .dim,
+.sec > .cols .dim {
+  color: var(--ink-muted);
+  line-height: 1.76;
+}
+
+.fused .fz.body,
+.sec > .cols {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 24px 26px 28px;
+  box-shadow: var(--shadow-sm);
+}
+
+.fused .cols > .g,
+.sec > .cols > .g {
+  margin: 22px 0 6px;
+}
+
+.fused .cols > .g:first-child,
+.sec > .cols > .g:first-child {
+  margin-top: 0;
+}
+
+.fused .cols h4,
+.sec > .cols h4 {
+  font-size: 1.06em;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+  line-height: 1.48;
+  color: var(--ink-strong);
+  margin: 0 0 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line);
+}
+
+/* 독립 기술 카드(.ux-tech) — 테두리·채도 절제, 스캔 가독성 강화 */
+.ux-tech {
+  margin-top: 18px;
+  padding: 16px 18px;
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.022);
+  border: 1px solid var(--line);
+  border-left: 2px solid rgba(125, 211, 252, 0.42);
+}
+
+.ux-tech-hd {
+  margin: 0 0 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.10);
+  font-size: 1.0em;
+  font-weight: 750;
+  line-height: 1.48;
+  color: var(--ink-strong);
+}
+
+/* 4단(개념·배경·강점·약점) 2열 그리드 — 채도 절제 + 선명 본문 */
+.ux-4s {
+  gap: 10px;
+}
+
+.ux-4r {
+  grid-template-columns: 3.6rem minmax(0, 1fr);
+  column-gap: 14px;
+}
+
+.ux-4k {
+  width: 3.6rem;
+  min-height: 23px;
+  margin-top: 3px;
+  border-radius: 6px;
+  font-size: 11.5px;
+  font-weight: 700;
+  background: rgba(148, 163, 184, 0.08);
+  border-color: rgba(148, 163, 184, 0.20);
+  color: #cbd5e1;
+}
+
+.ux-4k.is-concept {
+  background: rgba(56, 189, 248, 0.09);
+  border-color: rgba(56, 189, 248, 0.24);
+  color: #93dafd;
+}
+
+.ux-4k.is-bg {
+  background: rgba(148, 163, 184, 0.09);
+  border-color: rgba(148, 163, 184, 0.22);
+  color: #cbd5e1;
+}
+
+.ux-4k.is-pro {
+  background: rgba(52, 211, 153, 0.09);
+  border-color: rgba(52, 211, 153, 0.24);
+  color: #86e6be;
+}
+
+.ux-4k.is-con {
+  background: rgba(248, 113, 113, 0.09);
+  border-color: rgba(248, 113, 113, 0.24);
+  color: #f6b0b0;
+}
+
+.ux-4v {
+  color: var(--ink);
+  line-height: 1.80;
+}
+
+/* 이건 외우자 ! 암기 표(.ux-memo) — 차분한 골드 액센트 */
+.g.ux-memo {
+  margin-top: 24px;
+  padding: 18px 20px;
+  border-radius: 12px;
+  background: var(--tip-bg);
+  border: 1px solid var(--tip-bd);
+}
+
+.g.ux-memo > h4 {
+  color: var(--tip-hd);
+  border-bottom-color: rgba(229, 193, 105, 0.18);
+}
+
+/* 표 가독성 정제 */
+table {
+  background: rgba(13, 16, 22, 0.65);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font-size: 0.92em;
+  line-height: 1.70;
+}
+
+th {
+  background: rgba(255, 255, 255, 0.035);
+  color: var(--ink-strong);
+  font-weight: 700;
+  border-bottom: 1px solid var(--line-hi);
+  padding: 10px 12px;
+}
+
+td {
+  color: var(--ink);
+  border-bottom: 1px solid var(--line);
+  padding: 10px 12px;
+}
+
+/* --------------------------------------------------------------------------
+ * 5. 마인드맵 홈 캔버스 & 툴바 정제 (단일 헤더에 맞춰 여유 공간 확장)
+ * -------------------------------------------------------------------------- */
+body.v-toc.mm-mode-map #toc {
+  margin-top: 4px;
+}
+
+body.v-toc.mm-mode-map .mm-stage {
+  height: calc(100dvh - 168px);
+  min-height: 540px;
+}
+
+.mm-wrap,
+.mm-panel {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: var(--shadow-sm);
+}
+
+.mm-head,
+.mm-panel-hd {
+  background: rgba(13, 16, 22, 0.72);
+  border-bottom: 1px solid var(--line);
+}
+
+.mm-legend {
+  padding-right: 78px;
+}
+
+.mm-btn,
+.mm-pill-link {
+  border-color: var(--line);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--ink);
+}
+
+.mm-btn:hover,
+.mm-pill-link:hover {
+  border-color: var(--line-hi);
+  background: rgba(148, 163, 184, 0.11);
+  color: var(--ink-strong);
+}
+
+/* --------------------------------------------------------------------------
+ * 6. v0.1.0 크롬 컴포넌트 — 버전 배지 · 파트 소개 영상 버튼/모달 · 저작권 푸터
+ * -------------------------------------------------------------------------- */
+
+/* (a) 상단 로고 옆 v0.1.0 버전 배지 */
+.v010-ver {
+  display: inline-flex;
+  align-items: center;
+  height: 19px;
+  margin-left: 2px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.10);
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  color: #cbd5e1;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  line-height: 1;
+  white-space: nowrap;
+  flex: none;
+}
+
+/* (b) 마인드맵 Depth 1 슬림 파트 소개 영상 버튼 */
+.v010-ov-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 29px;
+  padding: 0 11px;
+  border-radius: 8px;
+  border: 1px solid rgba(229, 193, 105, 0.36) !important;
+  background: rgba(229, 193, 105, 0.11) !important;
+  color: #f5e0a3 !important;
+  font-size: 12.2px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+}
+
+.v010-ov-btn:hover {
+  background: rgba(229, 193, 105, 0.19) !important;
+  border-color: rgba(229, 193, 105, 0.56) !important;
+  color: #fef3c7 !important;
+}
+
+.v010-ov-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.v010-ov-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: #e5c169;
+  flex: none;
+}
+
+/* (c) 파트 소개 영상 모달 플레이어 */
+.v010-modal-backdrop[hidden] {
+  display: none !important;
+}
+
+.v010-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px 16px;
+  background: rgba(7, 9, 14, 0.78);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  opacity: 0;
+  transition: opacity 0.18s ease;
+}
+
+.v010-modal-backdrop.is-open {
+  opacity: 1;
+}
+
+.v010-modal {
+  width: 100%;
+  max-width: 820px;
+  max-height: calc(100dvh - 40px);
+  display: flex;
+  flex-direction: column;
+  background: #141821;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  border-radius: 16px;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+  overflow: hidden;
+  transform: translateY(8px) scale(0.985);
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.v010-modal-backdrop.is-open .v010-modal {
+  transform: translateY(0) scale(1);
+}
+
+.v010-modal-hd {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--line);
+  background: rgba(13, 16, 22, 0.72);
+}
+
+.v010-modal-hd-l {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.v010-modal-pill {
+  flex: none;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(229, 193, 105, 0.12);
+  border: 1px solid rgba(229, 193, 105, 0.32);
+  color: #f5e0a3;
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.v010-modal-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 750;
+  color: var(--ink-strong);
+  letter-spacing: -0.015em;
+  line-height: 1.35;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.v010-modal-close {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--ink-muted);
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+.v010-modal-close:hover {
+  background: rgba(148, 163, 184, 0.14);
+  border-color: var(--line-hi);
+  color: var(--ink-strong);
+}
+
+.v010-modal-body {
+  padding: 16px 18px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow-y: auto;
+}
+
+.v010-video-shell {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #0a0c11;
+  border: 1px solid var(--line);
+}
+
+.v010-video {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: contain;
+  background: #0a0c11;
+}
+
+.v010-video-err {
+  display: none;
+  padding: 12px 14px;
+  border-radius: 9px;
+  background: var(--ng-bg);
+  border: 1px solid var(--ng-bd);
+  color: var(--ng-ink);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.v010-video-err.is-show {
+  display: block;
+}
+
+.v010-modal-ft {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 12.5px;
+  color: var(--ink-muted);
+  line-height: 1.5;
+}
+
+/* (d) 하단 저작권 푸터 */
+.v010-footer {
+  flex: none;
+  width: 100%;
+  margin-top: auto;
+  padding: 18px 20px calc(22px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--line);
+  background: rgba(13, 16, 22, 0.72);
+  text-align: center;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--ink-faint);
+  letter-spacing: -0.005em;
+}
+
+.v010-footer-in {
+  max-width: var(--page-w);
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+
+.v010-footer-brand {
+  color: var(--ink-muted);
+  font-weight: 600;
+}
+
+.v010-footer-sep {
+  opacity: 0.45;
+}
+
+/* --------------------------------------------------------------------------
+ * 7. 모바일 375px 대응 (0-Overflow 보장) & 모션 축소 대응
+ * -------------------------------------------------------------------------- */
+@media (max-width: 640px) {
+  :root {
+    --sb-h: 44px;
+    --hd-h: 42px;
+  }
+
+  #subj-bar {
+    padding: 0 12px;
+    gap: 8px;
+  }
+
+  #subj-bar .sb-brand {
+    font-size: 13px;
+    gap: 6px;
+  }
+
+  .v010-ver {
+    height: 18px;
+    padding: 0 6px;
+    font-size: 10px;
+  }
+
+  body > main {
+    padding: 16px 12px 44px;
+  }
+
+  .fused .fz.def,
+  .fused .fz.body,
+  .sec > .cols {
+    padding: 16px 14px 18px;
+  }
+
+  .sec-bar {
+    padding: 13px 14px;
+  }
+
+  .ux-tech {
+    padding: 13px 13px;
+  }
+
+  .ux-4r {
+    grid-template-columns: 3.3rem minmax(0, 1fr);
+    column-gap: 10px;
+  }
+
+  .ux-4k {
+    width: 3.3rem;
+    font-size: 11px;
+  }
+
+  .v010-ov-btn {
+    height: 28px;
+    padding: 0 9px;
+    font-size: 11.5px;
+  }
+
+  .v010-modal-backdrop[hidden] {
+  display: none !important;
+}
+
+.v010-modal-backdrop {
+    padding: 12px 10px;
+  }
+
+  .v010-modal-hd {
+    padding: 12px 14px;
+  }
+
+  .v010-modal-title {
+    font-size: 13.5px;
+  }
+
+  .v010-modal-body {
+    padding: 12px 14px 14px;
+  }
+
+  .v010-footer {
+    padding: 16px 14px calc(18px + env(safe-area-inset-bottom));
+    font-size: 11.8px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .v010-modal-backdrop,
+  .v010-modal,
+  .v010-ov-btn,
+  .v010-modal-close {
+    transition: none !important;
+  }
+}
