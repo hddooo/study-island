@@ -173,13 +173,16 @@
         while (h4.firstChild) titleWrap.appendChild(h4.firstChild);
         h4.appendChild(titleWrap);
         h4.insertBefore(fb, titleWrap);
-        var cb = btn('ux-cloze-btn', '가리기', '이 개념의 빈칸만 가리기 (c)');
-        cb.setAttribute('aria-pressed', 'false');
-        h4.appendChild(cb);
+        var cb = null;
+        if (g.querySelector('mark')) {
+          cb = btn('ux-cloze-btn', '가리기', '이 개념의 빈칸만 가리기 (c)');
+          cb.setAttribute('aria-pressed', 'false');
+          h4.appendChild(cb);
+        }
         var info = { sec: sec, g: g, key: key, h4: h4, btn: fb, clozeBtn: cb };
         groups.push(info);
         fb.addEventListener('click', function () { setFold(info, !g.classList.contains('ux-folded'), true); });
-        cb.addEventListener('click', function () { toggleCloze(info); });
+        if (cb) cb.addEventListener('click', function () { toggleCloze(info); });
         if (ux.fold[key]) setFold(info, true, false);
 
         var si = 0;
@@ -222,6 +225,7 @@
     return [rev, ms.length];
   }
   function updateCloze(info) {
+    if (!info.clozeBtn) return;
     var on = info.g.classList.contains('ux-cloze');
     var c = clozeCount(info);
     info.clozeBtn.textContent = on ? '확인 ' + c[0] + '/' + c[1] : '가리기';
@@ -382,11 +386,28 @@
     var help = btn('ux-help-btn', '단축키 ?', '단축키 도움말 (?)');
     help.addEventListener('click', function () { toggleHelp(); });
     panel.appendChild(modes); panel.appendChild(nav); panel.appendChild(help);
-    toggle.addEventListener('click', function () {
+    function flipDock() {
       panel.hidden = !panel.hidden;
-      toggle.setAttribute('aria-expanded', panel.hidden ? 'false' : 'true');
+      var exp = panel.hidden ? 'false' : 'true';
+      toggle.setAttribute('aria-expanded', exp);
+      if (hdBtn) hdBtn.setAttribute('aria-expanded', exp);
       if (!panel.hidden) renderDock();
-    });
+    }
+    toggle.addEventListener('click', flipDock);
+
+    // 1120px 미만(모바일·태블릿)에서는 플로팅 FAB 대신 상단 툴바에 '복습' 버튼 도킹 (콘텐츠 가림 0%)
+    var hdBtn = null;
+    var header = doc.querySelector('body > header');
+    if (header && !doc.getElementById('ux-dock-hd-btn')) {
+      hdBtn = btn('ux-dock-hd-btn', '복습', '빠른 복습 큐 열기');
+      hdBtn.id = 'ux-dock-hd-btn';
+      hdBtn.setAttribute('aria-expanded', 'false');
+      hdBtn.addEventListener('click', flipDock);
+      var fm = header.querySelector('#fm');
+      if (fm && fm.parentNode === header) header.insertBefore(hdBtn, fm);
+      else header.appendChild(hdBtn);
+    }
+
     dock.appendChild(panel);
     dock.appendChild(toggle);
     dock.panel = panel;

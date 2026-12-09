@@ -708,7 +708,17 @@
 .ux-btn:hover, .ux-btn:focus-visible { color: var(--ink-strong, #edf1f7); border-color: var(--line-hi, #343b4c); }
 .ux-btn.is-on { color: var(--accent-strong, #f6df9e); border-color: var(--accent-bd, rgba(229, 189, 94, .4)); background: var(--accent-bg, rgba(229, 189, 94, .12)); }
 .ux-fold-btn { border: 0; padding: 2px 4px 2px 0; font-size: .95em; vertical-align: 1px; color: var(--sky, #38bdf8); flex: none; }
-.ux-cloze-btn { margin-left: auto; vertical-align: 1px; font-weight: 600; flex: none; }
+.ux-cloze-btn {
+  margin-left: auto;
+  vertical-align: 1px;
+  font-weight: 700;
+  flex: none;
+  border-radius: 999px;
+  padding: 4px 10px;
+  color: #cbd5e1;
+  border-color: rgba(148, 163, 184, 0.30);
+  background: rgba(255, 255, 255, 0.04);
+}
 .cols h4:has(.ux-fold-btn)::before { display: none; }
 .g.ux-folded > :not(h4) { display: none !important; }
 .g.ux-folded > h4 { opacity: .9; }
@@ -842,9 +852,15 @@ th.ux-th:focus-visible { outline: 2px solid var(--sky, #38bdf8); outline-offset:
 .ux-dimcol { opacity: .28; }
 .ux-focuscol { background: var(--accent-bg, rgba(229, 189, 94, .12)); }
 
-/* 4) 빠른 복습 큐 */
+/* 4) 빠른 복습 큐 — 홈(v-toc) 숨김 · 1120px 이상 넓은 화면만 우하단 플로팅, 미만은 헤더 도킹 */
 .ux-dock { position: fixed; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom)); z-index: 40; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
-body.v-qe .ux-dock, body.v-hub .ux-dock { display: none; }
+body.v-toc .ux-dock, body.v-qe .ux-dock, body.v-hub .ux-dock { display: none !important; }
+.ux-dock-hd-btn { display: none; flex: none; font-weight: 700; }
+@media (max-width: 1119px) {
+  body.v-rd .ux-dock-hd-btn { display: inline-flex; align-items: center; }
+  .ux-dock-toggle { display: none !important; }
+  .ux-dock { top: calc(var(--sb-h, 42px) + var(--hd-h, 38px) + 6px); right: 10px; bottom: auto; }
+}
 .ux-dock-toggle { font-size: 13px; padding: 8px 14px; border-radius: 999px; background: var(--surface-2, #1e222e); color: var(--ink-strong, #edf1f7); box-shadow: var(--shadow-md, 0 8px 24px rgba(0, 0, 0, .42)); }
 .ux-dock-panel { width: min(320px, calc(100vw - 32px)); padding: 12px; border-radius: 12px; background: var(--surface, #161922); border: 1px solid var(--line-hi, #343b4c); box-shadow: var(--shadow-md, 0 8px 24px rgba(0, 0, 0, .42)); display: grid; gap: 10px; }
 .ux-dock-panel[hidden] { display: none; }
@@ -858,7 +874,7 @@ body.v-qe .ux-dock, body.v-hub .ux-dock { display: none; }
 .ux-progress { position: fixed; left: 0; right: 0; top: calc(var(--sb-h, 42px) + var(--hd-h, 48px)); height: 2px; z-index: 30; pointer-events: none; opacity: 0; }
 .ux-progress.is-on { opacity: 1; }
 .ux-progress > i { display: block; height: 100%; width: 0; background: var(--accent, #e5bd5e); }
-.g.ux-current { box-shadow: -3px 0 0 0 var(--accent-bd, rgba(229, 189, 94, .4)); }
+.g.ux-current { box-shadow: none; }
 
 /* 6) 도움말 · 알림 */
 .ux-help { position: fixed; inset: auto 16px 80px auto; z-index: 50; width: min(360px, calc(100vw - 32px)); padding: 14px 16px; border-radius: 12px; background: var(--surface-2, #1e222e); border: 1px solid var(--line-hi, #343b4c); box-shadow: var(--shadow-md, 0 8px 24px rgba(0, 0, 0, .42)); color: var(--ink, #b9c2d0); }
@@ -871,10 +887,8 @@ body.v-qe .ux-dock, body.v-hub .ux-dock { display: none; }
 .ux-toast.is-on { opacity: 1; }
 
 @media (max-width: 640px) {
-  .ux-cloze-btn { margin-left: 6px; }
+  .ux-cloze-btn { margin-left: 6px; min-height: 28px; padding: 4px 10px; }
   .ux-ex-notes { margin-left: 10px; }
-  .ux-dock { right: 10px; bottom: calc(10px + env(safe-area-inset-bottom)); }
-  .ux-dock-toggle { padding: 6px 11px; font-size: 12px; }
 }
 @media (prefers-reduced-motion: reduce) { .ux-toast { transition: none; } }
 @media print { .ux-dock, .ux-progress, .ux-help, .ux-toast, .ux-btn { display: none !important; } }
@@ -934,6 +948,10 @@ body:not(.quiz) .ux-cloze mark:not(.ux-rev) .gl-a {
 }
 
 .ux-tech-hd {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
   margin: 0 0 10px;
   padding-bottom: 6px;
   border-bottom: 1px solid rgba(148, 163, 184, 0.12);
@@ -1046,6 +1064,16 @@ body:not(.quiz) .ux-cloze mark:not(.ux-rev) .gl-a {
 .ux-4r > .ux-ex-notes {
   grid-column: 2;
   margin: 2px 0 0;
+}
+
+.ux-4r > .ux-sub-lbl {
+  grid-column: 2;
+  margin: 2px 0 0;
+  font-size: inherit;
+  font-weight: 400;
+  letter-spacing: inherit;
+  color: inherit;
+  opacity: 1;
 }
 
 .ux-detail > .dim {

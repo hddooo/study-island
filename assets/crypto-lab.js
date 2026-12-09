@@ -904,39 +904,34 @@
   }
 
   function mountPart2Entries() {
-    // p2-3 / p2-4 / p2-5: 각 해당 개념 카드(.ux-tech) 바로 아래에만 깔끔한 인라인 실습 버튼 배치
-    // (p2-7 은 RSA·DH 카드 직하단에 접힘 암산 토글 + 인라인 실습 버튼이 직접 배치되며 하단 .ux-memo 배너는 주입하지 않음)
+    // 각 기술 카드 헤더(.ux-tech-hd / h4) 우측에 슬림 '[🧮 실습하기]' 필 버튼 배치 (하단 별도 줄 제거)
     var cardSpecs = [
-      { sec: 'p2-3', match: '대칭키 암호', tab: 'keys', label: '🧮 키 개수 공식 1단계씩 실습 (Lv.4)' },
-      { sec: 'p2-4', match: '스트림 암호', tab: 'xor',  label: '🧮 XOR 1단계씩 실습 (Lv.4)' },
-      { sec: 'p2-4', match: 'S-Box',       tab: 'sbox', label: '🧮 DES S-Box 1단계씩 실습 (Lv.4)' },
-      { sec: 'p2-5', match: 'DES (1977)',  tab: 'sbox', label: '🧮 DES S-Box 1단계씩 실습 (Lv.4)' }
+      { sec: 'p2-3', kind: 'tech', match: '대칭키 암호',    tab: 'keys', label: '키 개수 공식 1단계씩 실습' },
+      { sec: 'p2-4', kind: 'tech', match: '스트림 암호',    tab: 'xor',  label: 'XOR 1단계씩 실습' },
+      { sec: 'p2-4', kind: 'tech', match: 'S-Box',          tab: 'sbox', label: 'DES S-Box 1단계씩 실습' },
+      { sec: 'p2-5', kind: 'tech', match: 'DES (1977)',     tab: 'sbox', label: 'DES S-Box 1단계씩 실습' },
+      { sec: 'p2-7', kind: 'h4',   match: 'RSA',            tab: 'rsa',  label: 'RSA 1단계씩 실습' },
+      { sec: 'p2-7', kind: 'tech', match: 'Diffie-Hellman', tab: 'dh',   label: 'Diffie-Hellman 1단계씩 실습' }
     ];
     cardSpecs.forEach(function (sp) {
       var sec = doc.getElementById(sp.sec);
       if (!sec) return;
-      var techs = sec.querySelectorAll('.ux-tech');
-      for (var i = 0; i < techs.length; i++) {
-        var hd = techs[i].querySelector('.ux-tech-hd');
+      var nodes = sec.querySelectorAll(sp.kind === 'h4' ? '.cols > .g > h4' : '.ux-tech > .ux-tech-hd');
+      for (var i = 0; i < nodes.length; i++) {
+        var hd = nodes[i];
         if (!hd || hd.textContent.indexOf(sp.match) < 0) continue;
-        if (techs[i].querySelector('.cl-card-inline')) break;
-        var row = el('div', 'cl-card-inline');
-        var btn = el('button', 'cl-open-btn is-sm', sp.label);
-        btn.type = 'button';
-        btn.setAttribute('data-open-crypto-lab', sp.tab);
-        row.appendChild(btn);
-        techs[i].appendChild(row);
+        if (hd.querySelector('.cl-hd-pill')) break;
+        var pill = el('button', 'cl-hd-pill', '🧮 실습하기');
+        pill.type = 'button';
+        pill.setAttribute('data-open-crypto-lab', sp.tab);
+        pill.title = sp.label;
+        pill.setAttribute('aria-label', sp.label);
+        var clozeBtn = hd.querySelector('.ux-cloze-btn');
+        if (clozeBtn) hd.insertBefore(pill, clozeBtn);
+        else hd.appendChild(pill);
         break;
       }
     });
-
-    var p27Bar = doc.querySelector('#p2-7 .sec-bar');
-    if (p27Bar && !p27Bar.querySelector('[data-open-crypto-lab]')) {
-      var topBtn = el('button', 'cl-open-btn is-sm', '🧮 계산 튜터');
-      topBtn.type = 'button';
-      topBtn.setAttribute('data-open-crypto-lab', 'dh');
-      p27Bar.appendChild(topBtn);
-    }
   }
 
   var eventsBound = false;

@@ -114,6 +114,49 @@ body:not(.v-toc) #cl-home-bar {
   font-size: 12.5px;
 }
 
+/* v0.6.0: 기술 카드 타이틀 우측 인라인 '[🧮 실습하기]' 필 버튼 */
+.cl-hd-pill {
+  appearance: none;
+  margin-left: auto;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 27px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(56, 189, 248, 0.48);
+  background: rgba(56, 189, 248, 0.14);
+  color: #bae6fd;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.cl-hd-pill:hover,
+.cl-hd-pill:focus-visible {
+  background: rgba(56, 189, 248, 0.26);
+  border-color: #38bdf8;
+  color: #ffffff;
+  outline: none;
+}
+
+.cols h4 .cl-hd-pill + .ux-cloze-btn {
+  margin-left: 6px;
+}
+
+@media (max-width: 640px) {
+  .cl-hd-pill {
+    min-height: 28px;
+    padding: 0 10px;
+    font-size: 11.5px;
+  }
+}
+
 .cl-sec-cta {
   margin-top: 14px;
   padding: 13px 16px;

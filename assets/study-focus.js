@@ -21,7 +21,7 @@
   'use strict';
 
   var doc = global.document;
-  var VERSION = 'v0.4.0';
+  var VERSION = 'v0.6.0';
   var ROOT_LABEL = '정보보호론';
   var BRIDGE_URL = './assets/bridges_55.json';
   var REALWORLD_URL = './assets/realworld_55.json';
@@ -572,20 +572,21 @@
     p.appendChild(el('span', 'sf-bridge-from', parts[0] || ''));
     if (parts[1]) p.appendChild(el('span', 'sf-bridge-to', '→ ' + parts[1]));
     p.setAttribute('data-ready', '1');
+    var mc = p.closest && p.closest('.sf-meta-card');
+    if (mc) mc.classList.add('has-content');
   }
 
   function fillRealworld(sec) {
     var box = sec.querySelector('.sf-ctx');
     var rw = realworld[sec.id];
     if (!box || !rw || box.getAttribute('data-ready') === '1') return;
-    if (rw.groupBadge) {
-      box.appendChild(el('span', 'sf-ctx-badge', rw.groupBadge));
-    }
     if (rw.whereUsed) {
       var use = el('span', 'sf-ctx-use');
       use.appendChild(el('span', 'sf-ctx-k', '💡 어디에 쓰나?'));
       use.appendChild(el('span', 'sf-ctx-v', rw.whereUsed));
       box.appendChild(use);
+      var mc = box.closest && box.closest('.sf-meta-card');
+      if (mc) mc.classList.add('has-content');
     }
     box.setAttribute('data-ready', '1');
   }
@@ -683,29 +684,13 @@
     return out.slice(0, 12);
   }
 
-  function buildTreeCard(sec) {
-    var c = sec.getAttribute('data-c');
-    var grp = findGroupBySec(sec.id);
+  function buildTreeCard(sec, mapBtn) {
     var leaves = extractTreeLeaves(sec);
     var card = el('div', 'sf-tree-card');
-    card.appendChild(el('div', 'sf-tree-hd', '🌳 개념 계보 트리 — 지금 보는 기술의 위치'));
-
-    var tree = el('div', 'sf-tree-body');
-    var r1 = el('div', 'sf-tree-lvl sf-tree-l1');
-    r1.appendChild(el('span', 'sf-tree-pill is-part', partLabel(c)));
-    tree.appendChild(r1);
-
-    if (grp) {
-      var r2 = el('div', 'sf-tree-lvl sf-tree-l2');
-      r2.appendChild(el('span', 'sf-tree-branch', '└─'));
-      r2.appendChild(el('span', 'sf-tree-pill is-grp', grp.name));
-      tree.appendChild(r2);
-    }
-
-    var r3 = el('div', 'sf-tree-lvl sf-tree-l3');
-    r3.appendChild(el('span', 'sf-tree-branch', '└─'));
-    r3.appendChild(el('span', 'sf-tree-pill is-sec', '▶ ' + secTitle(sec)));
-    tree.appendChild(r3);
+    var hd = el('div', 'sf-tree-hd');
+    hd.appendChild(el('span', 'sf-tree-title', '🌳 이 단원 핵심 개념'));
+    if (mapBtn) hd.appendChild(mapBtn);
+    card.appendChild(hd);
 
     if (leaves.length) {
       var r4 = el('div', 'sf-tree-leaves');
@@ -727,9 +712,8 @@
         });
         r4.appendChild(btn);
       });
-      tree.appendChild(r4);
+      card.appendChild(r4);
     }
-    card.appendChild(tree);
     return card;
   }
 
@@ -804,42 +788,42 @@
     // ① 영상 칸
     fused.insertBefore(buildVideoPane(sec), fused.firstChild);
 
-    // ② 개념 계보 트리 + 실무 용도(어디에 쓰나?) + 앞 단원 연결고리
-    var treeCard = buildTreeCard(sec);
-    var ctx = el('div', 'sf-ctx');
-    var bridge = el('p', 'sf-bridge');
-    var def = fused.querySelector(':scope > .fz.def');
-    var firstBody = def || fused.querySelector(':scope > .fz.body');
-    fused.insertBefore(treeCard, firstBody);
-    fused.insertBefore(ctx, firstBody);
-    fused.insertBefore(bridge, firstBody);
-    fillRealworld(sec);
-    fillBridge(sec);
-
-    // ③ 중단원 통합 동등 비교 암기표 컨테이너 (memo 탭 최상단)
-    var gmemo = el('div', 'sf-gmemo-card');
-    fused.insertBefore(gmemo, firstBody);
-    fillGroupMemo(sec);
-
-    // ② 단원 구조(마인드맵) 토글
-    var mapBtn = el('button', 'sf-map-btn', '🗺️ 단원 구조');
+    // ② 단원 구조(마인드맵) 토글 — 핵심 개념 카드 헤더 우측에 슬림 통합
+    var mapBtn = el('button', 'sf-map-btn', '🗺️ 구조도');
     mapBtn.type = 'button';
     mapBtn.setAttribute('aria-expanded', 'false');
     mapBtn.addEventListener('click', function () {
       var open = !sec.classList.contains('sf-map-open');
       sec.classList.toggle('sf-map-open', open);
       mapBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
-      mapBtn.textContent = open ? '🗺️ 단원 구조 닫기' : '🗺️ 단원 구조';
+      mapBtn.textContent = open ? '🗺️ 구조도 닫기' : '🗺️ 구조도';
       if (open) {
-        // 숨겨진 상태에서 그려진 연결선을 다시 계산하게 한다
         global.setTimeout(function () {
           try { global.dispatchEvent(new Event('resize')); } catch (e) { /* noop */ }
         }, 30);
       }
     });
-    var body = fused.querySelector(':scope > .fz.body');
-    var anchor = sec.querySelector('.mm-sec-wrap') || body;
-    fused.insertBefore(mapBtn, anchor && anchor.parentNode === fused ? anchor : body);
+
+    // ② 핵심 개념 점프 카드 + 통합 컨텍스트/연결고리 카드
+    var treeCard = buildTreeCard(sec, mapBtn);
+    var metaCard = el('div', 'sf-meta-card');
+    var ctx = el('div', 'sf-ctx');
+    var bridge = el('p', 'sf-bridge');
+    metaCard.appendChild(ctx);
+    metaCard.appendChild(bridge);
+
+    var def = fused.querySelector(':scope > .fz.def');
+    var firstBody = def || fused.querySelector(':scope > .fz.body');
+    fused.insertBefore(treeCard, firstBody);
+    fused.insertBefore(metaCard, firstBody);
+    fillRealworld(sec);
+    fillBridge(sec);
+    placeMapBtn(sec);
+
+    // ③ 중단원 통합 동등 비교 암기표 컨테이너 (memo 탭 최상단)
+    var gmemo = el('div', 'sf-gmemo-card');
+    fused.insertBefore(gmemo, firstBody);
+    fillGroupMemo(sec);
 
     // ③ 핵심 정리 라벨 정리 ("3. (Tip) 핵심 정리" → "3. 핵심 정리")
     var tipHd = fused.querySelector(':scope > .fz.tip > .fz-hd');
@@ -900,13 +884,10 @@
     observers[sec.id] = mo;
   }
 
-  // 마인드맵이 나중에 붙으면 토글 버튼을 바로 앞에 둔다
+  // 마인드맵이 나중에 붙으면 토글 버튼을 노출한다 (위치는 .sf-tree-hd 우측 고정)
   function placeMapBtn(sec) {
     var btn = sec.querySelector('.sf-map-btn');
     var wrap = sec.querySelector('.mm-sec-wrap');
-    if (btn && wrap && wrap.parentNode === btn.parentNode && btn.nextSibling !== wrap) {
-      wrap.parentNode.insertBefore(btn, wrap);
-    }
     if (btn) btn.hidden = !wrap;
   }
 
@@ -997,6 +978,10 @@
       if (sr.height) bottom = Math.max(0, sr.bottom);
     }
     doc.documentElement.style.setProperty('--sf-top', Math.round(bottom) + 'px');
+    var gps = doc.querySelector('.sf-gps');
+    if (gps && gps.offsetHeight > 0) {
+      doc.documentElement.style.setProperty('--sf-gps-h', Math.round(gps.offsetHeight) + 'px');
+    }
   }
 
   // ------------------------------------------------------------------ 라우팅 연동
@@ -1017,6 +1002,7 @@
     var on = [].slice.call(doc.querySelectorAll('section.sec.on'));
     on.forEach(function (sec) { setTab(sec, DEFAULT_TAB, false); });
     updateGps();
+    syncTop();
     // 단일 소단원 화면에서 브라우저 해시 앵커 스크롤이 GPS 바 아래로 파고드는 현상 방지
     if (doc.body.classList.contains('v-rd') && doc.body.classList.contains('one') && on.length === 1) {
       global.requestAnimationFrame(function () {
