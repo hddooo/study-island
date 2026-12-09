@@ -31,7 +31,7 @@
       title: '정보보호 3대 목표 (CIA) — 단계별 포인팅 계좌 송금 애니메이션',
       tier: 'A',
       exams: 5,
-      dur: 96,
+      dur: 175,
       trap: "'신뢰성'은 정보보호 3대 목표(CIA)가 아니며, 부인(Repudiation)과 재전송(Replaying)은 적극적 공격으로 무결성 위협에 포함된다."
     },
     {
@@ -122,7 +122,7 @@
       title: '스트림 vs 블록 · Feistel vs SPN — 단계별 포인팅 애니메이션',
       tier: 'A',
       exams: 6,
-      dur: 138,
+      dur: 307,
       trap: 'RC4·A5/1·AES-CFB는 스트림, RC5·IDEA·Blowfish는 블록 암호이며 모든 블록 암호가 Feistel은 아니다(AES·ARIA는 SPN).'
     },
     {
@@ -142,7 +142,7 @@
       title: '블록 암호 운용 모드 — 단계별 포인팅 ECB·CBC·CTR 애니메이션',
       tier: 'S',
       exams: 10,
-      dur: 96,
+      dur: 189,
       trap: 'CFB·OFB·CTR은 복호화에도 복호 함수(DK)가 아닌 암호화 함수(EK)를 쓰며, CCM은 CTR+CBC-MAC에 동일한 키 1개를 사용한다.'
     },
     {
@@ -152,7 +152,7 @@
       title: '공개키 3대장 — 단계별 포인팅 RSA·DH 물감·ECC 애니메이션',
       tier: 'S',
       exams: 19,
-      dur: 114,
+      dur: 230,
       trap: 'Diffie-Hellman은 키 교환 전용이라 전자서명 불가 + 상대 인증이 없어 MITM에 취약하다.'
     },
     {
