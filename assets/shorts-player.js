@@ -20,7 +20,7 @@
   var doc = global.document;
 
   /* =========================================================================
-   * 숏츠 카탈로그 — Part 1~7 전 과목 33/33 풀 라인업 (핵심 개념 33편)
+   * 숏츠 카탈로그 — Part 1~7 전 과목 42편 라인업 (핵심 개념 42편)
    * ========================================================================= */
   var CATALOG = [
     /* Part 1 */
@@ -187,6 +187,16 @@
       trap: '솔팅(Salting)은 레인보우·사전 공격은 막지만 단일 계정 전수(Brute-force) 공격까지 완전히 차단하진 못하며, 지문·망막·얼굴·정맥은 모두 생리학적 특성이다.'
     },
     {
+      id: 'otp-sso-oauth',
+      sec: 'p3-3',
+      part: 'p3',
+      title: 'OTP · 영지식 증명 · SSO · SAML · OAuth 2.0 · OIDC',
+      tier: 'A',
+      exams: 4,
+      dur: 40,
+      trap: 'OAuth 2.0은 인가(권한 위임) 전용이고 OIDC(JSON)·SAML(XML)이 인증 프로토콜이며, 영지식 증명(ZKP)은 반복 수행이 필수다.'
+    },
+    {
       id: 'access-control',
       sec: 'p3-4',
       part: 'p3',
@@ -228,6 +238,26 @@
       trap: '매스메일러형 웜(Bagle·Netsky·Sobig)은 버퍼 오버플로우가 아니라 이메일·주소록으로 확산되며, 트로이목마는 자가 복제 능력이 없다.'
     },
     {
+      id: 'memory-attacks',
+      sec: 'p4-5',
+      part: 'p4',
+      title: '메모리 공격 — BOF · 포맷스트링 · 레이스컨디션 · 방어 3총사',
+      tier: 'A',
+      exams: 5,
+      dur: 43,
+      trap: 'Canary는 버퍼와 복귀 주소(RET) 사이에 삽입하고, DEP/NX는 스택·힙 코드 실행 금지, ASLR은 메모리 주소를 실행마다 무작위화한다.'
+    },
+    {
+      id: 'db-security',
+      sec: 'p4-6',
+      part: 'p4',
+      title: 'DB 보안 — 추론 · 집성 · GRANT/REVOKE · 암호화 방식',
+      tier: 'A',
+      exams: 4,
+      dur: 38,
+      trap: '추론은 통계·오류 메시지로 비밀을 유추(대응: 다중 인스턴스화), 집성은 낮은 등급 조각을 모아 비밀을 도출하며 View는 접근 제어와 논리적 독립성을 제공한다.'
+    },
+    {
       id: 'mobile-iot',
       sec: 'p4-7',
       part: 'p4',
@@ -259,6 +289,26 @@
       trap: 'IPSec은 3계층(네트워크), PPTP·L2TP는 2계층, SSL/TLS는 전송~응용, Kerberos·SET은 응용 계층이며 네트워크 장비 SW 가상화는 NFV다.'
     },
     {
+      id: 'sniffing-spoofing',
+      sec: 'p5-4',
+      part: 'p5',
+      title: '스니핑 · 스푸핑 — ARP · DNS 스푸핑 · 세션 하이재킹',
+      tier: 'A',
+      exams: 5,
+      dur: 43,
+      trap: "ARP 스푸핑은 정상 IP에 '공격자 MAC'을 매핑(정적 arp -s로 대응)하며, TCP 세션 하이재킹 대표 징후는 시퀀스 불일치로 인한 ACK Storm이다."
+    },
+    {
+      id: 'dos-ddos',
+      sec: 'p5-5',
+      part: 'p5',
+      title: 'DoS · DDoS — SYN Flooding · Smurf · Land · DRDoS · Slowloris',
+      tier: 'A',
+      exams: 6,
+      dur: 36,
+      trap: 'Land 공격은 출발지와 목적지 IP를 같게 위조하고, Teardrop은 단편 오프셋을 겹치게 조작하며, DRDoS는 좀비 에이전트 없이 정상 서버 반사 증폭을 악용한다.'
+    },
+    {
       id: 'apt-social',
       sec: 'p5-6',
       part: 'p5',
@@ -267,6 +317,16 @@
       exams: 5,
       dur: 30,
       trap: '파밍은 PC가 DNS 서버보다 로컬 Hosts 파일을 먼저 조회하는 원리를 악용하며, 고위 임원·고위직 표적 공격은 웨일링(Whaling)이다.'
+    },
+    {
+      id: 'firewall',
+      sec: 'p5-7',
+      part: 'p5',
+      title: '방화벽 — 패킷필터링 · 상태기반 · 프록시 · DMZ · 베스천호스트',
+      tier: 'A',
+      exams: 5,
+      dur: 36,
+      trap: '스크린드 서브넷은 라우터 2대 사이에 DMZ를 두는 가장 안전한 구조이며, 기본 정책은 화이트리스트(기본 차단)지만 내부자 위협은 방화벽만으로 막지 못한다.'
     },
     {
       id: 'ids-ips-fw',
@@ -287,6 +347,16 @@
       exams: 5,
       dur: 35,
       trap: 'AH는 기밀성(암호화)을 제공하지 않고 ESP만 암호화를 지원하며, IPSec 재전송 방지는 Authentication Data가 아니라 순서번호(Sequence Number) 필드가 담당한다.'
+    },
+    {
+      id: 'wireless-sec',
+      sec: 'p5-10',
+      part: 'p5',
+      title: '무선랜 보안 — WEP · WPA · WPA2 · WPA3 · 802.1X · 4-Way',
+      tier: 'A',
+      exams: 5,
+      dur: 38,
+      trap: 'WEP와 WPA(TKIP)는 RC4 기반이고 WPA2(CCMP)부터 AES를 쓰며, WPA3는 SAE 핸드셰이크로 오프라인 사전 공격을 막고 전방향 비밀성(PFS)을 제공한다.'
     },
     /* Part 6 */
     {
@@ -339,6 +409,26 @@
       exams: 4,
       dur: 35,
       trap: "ISMS-P 유효기간은 3년(매년 1회 이상 사후 심사)이며 직무 분리는 '정책·조직·자산 관리' 분야이고, 관리등급 심사기준에 '수립·운영 방법과 절차'는 포함되지 않는다."
+    },
+    {
+      id: 'bcp-drs',
+      sec: 'p7-3',
+      part: 'p7',
+      title: 'BCP · BIA · RTO vs RPO · 재해복구센터 4종 (Mirror~Cold)',
+      tier: 'A',
+      exams: 4,
+      dur: 39,
+      trap: "RTO는 복구 완료까지 허용 '시간', RPO는 허용 데이터 손실 '시점'이며, 복구 속도·비용 순서는 Mirror > Hot > Warm > Cold 사이트다."
+    },
+    {
+      id: 'forensics',
+      sec: 'p7-4',
+      part: 'p7',
+      title: '침해사고 대응 · 디지털 포렌식 5원칙 · 휘발성 수집 순서',
+      tier: 'A',
+      exams: 5,
+      dur: 39,
+      trap: "휘발성 데이터(레지스터·캐시·RAM) 우선 수집은 '신속성' 원칙이며, 해시 검증은 무결성·연계보관성(CoC), 삭제 파일 복구는 카빙(Carving)이다."
     },
     {
       id: 'cc-eval',

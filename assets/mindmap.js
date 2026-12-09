@@ -99,11 +99,13 @@
     'p2-4': 'feistel', 'p2-5': 'des-aes', 'p2-6': 'modes', 'p2-7': 'rsa-dh',
     'p2-8': 'hybrid-prng', 'p2-9': 'cryptanalysis', 'p2-10': 'sha3', 'p2-11': 'mac-hmac',
     'p2-12': 'digital-sig', 'p2-13': 'pki-x509', 'p2-14': 'kerberos', 'p3-2': 'user-auth',
-    'p3-4': 'access-control', 'p3-5': 'security-models', 'p4-3': 'unix-linux', 'p4-4': 'malware',
-    'p4-7': 'mobile-iot', 'p4-8': 'cloud-container', 'p5-1': 'osi-tcpip', 'p5-6': 'apt-social',
-    'p5-8': 'ids-ips-fw', 'p5-9': 'vpn-ipsec', 'p6-2': 'web-attacks', 'p6-3': 'ssl-tls',
-    'p6-5': 'email-sec', 'p6-6': 'ecommerce-set', 'p7-1': 'isms-p-risk', 'p7-5': 'cc-eval',
-    'p7-6': 'law-privacy'
+    'p3-3': 'otp-sso-oauth', 'p3-4': 'access-control', 'p3-5': 'security-models',
+    'p4-3': 'unix-linux', 'p4-4': 'malware', 'p4-5': 'memory-attacks', 'p4-6': 'db-security',
+    'p4-7': 'mobile-iot', 'p4-8': 'cloud-container', 'p5-1': 'osi-tcpip',
+    'p5-4': 'sniffing-spoofing', 'p5-5': 'dos-ddos', 'p5-6': 'apt-social', 'p5-7': 'firewall',
+    'p5-8': 'ids-ips-fw', 'p5-9': 'vpn-ipsec', 'p5-10': 'wireless-sec', 'p6-2': 'web-attacks',
+    'p6-3': 'ssl-tls', 'p6-5': 'email-sec', 'p6-6': 'ecommerce-set', 'p7-1': 'isms-p-risk',
+    'p7-3': 'bcp-drs', 'p7-4': 'forensics', 'p7-5': 'cc-eval', 'p7-6': 'law-privacy'
   };
 
   var ATTR_STOP = {

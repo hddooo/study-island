@@ -1134,3 +1134,19 @@ body:not(.quiz) .ux-cloze mark:not(.ux-rev) .gl-a {
     white-space: normal;
   }
 }
+
+/* 수식 기호 한글 풀이 보조 텍스트 (.ux-fp) */
+.ux-fp {
+  color: #9bb3cf;
+  font-size: 0.88em;
+  font-weight: 500;
+  line-height: 1.65;
+  word-break: keep-all;
+}
+
+.ux-memo td .ux-fp {
+  display: inline-block;
+  margin-top: 3px;
+  font-size: 0.84em;
+  line-height: 1.55;
+}
