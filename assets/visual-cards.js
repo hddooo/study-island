@@ -13,6 +13,26 @@
 
   var ITEMS = [
     {
+      id: 'xor-magic',
+      sec: 'p2-1',
+      src: './assets/img/xor_magic.jpg',
+      alt: 'XOR 연산의 가역성(같은 키로 두 번 XOR하면 평문 복원) 인포그래픽',
+      badge: '기초 원리',
+      title: 'XOR 연산 가역성 — 같은 열쇠로 잠그고 풀기',
+      caption: 'XOR은 두 비트가 같으면 0, 다르면 1이 나오며 암호문에 같은 키를 한 번 더 XOR하면 원래 평문이 그대로 복원됩니다.',
+      mount: { kind: 'end-group', match: '혼돈 · 확산' }
+    },
+    {
+      id: 'feistel-vs-spn',
+      sec: 'p2-4',
+      src: './assets/img/feistel_vs_spn.jpg',
+      alt: 'Feistel 네트워크(DES·SEED)와 SPN 구조(AES·ARIA) 비교 인포그래픽',
+      badge: '한눈에 비교',
+      title: 'Feistel 구조 vs SPN 구조 비교',
+      caption: 'Feistel(DES·SEED)은 절반씩 교차해 암·복호 회로가 같고, SPN(AES·ARIA)은 블록 전체를 S-Box·P-Box로 동시에 섞어 더 빠르고 강합니다.',
+      mount: { kind: 'after-tech', match: 'SPN 구조' }
+    },
+    {
       id: 'ecb-vs-cbc',
       sec: 'p2-6',
       src: './assets/img/ecb_vs_cbc.jpg',
@@ -41,6 +61,16 @@
       title: '하이브리드 암호 — 대칭키 속도 + 공개키 키 전달',
       caption: '대용량 데이터는 빠른 대칭키(AES)로 암호화하고, 그 세션키만 수신자 공개키(RSA)로 잠가 함께 보내 속도와 안전을 동시에 잡습니다.',
       mount: { kind: 'end-group', match: '하이브리드 암호' }
+    },
+    {
+      id: 'hash-mac-sig',
+      sec: 'p2-11',
+      src: './assets/img/hash_mac_sig.jpg',
+      alt: '해시 함수, MAC/HMAC, 전자서명의 무결성·인증·부인방지 비교 인포그래픽',
+      badge: '한눈에 비교',
+      title: '해시 vs MAC/HMAC vs 전자서명 — 3종 보안 목표 비교',
+      caption: '해시는 키 없이 무결성만, MAC/HMAC은 공유 비밀키로 무결성·인증까지, 전자서명은 송신자 개인키로 부인방지까지 보장합니다.',
+      mount: { kind: 'end-group', match: 'MAC(Message' }
     },
     {
       id: 'pki-crl-ocsp',

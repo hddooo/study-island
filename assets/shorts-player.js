@@ -20,10 +20,10 @@
   var doc = global.document;
 
   /* =========================================================================
-   * 숏츠 카탈로그 — Part 1~7 전 과목 42편 라인업 (핵심 개념 42편)
+   * 숏츠 카탈로그 — Part 1~7 전 55/55 소단원 100% 완주 (+ 7대 파트 개요 7편 = 62편)
    * ========================================================================= */
   var CATALOG = [
-    /* Part 1 */
+    /* Part 1 (6/6) */
     {
       id: 'cia-triad',
       sec: 'p1-1',
@@ -33,6 +33,56 @@
       exams: 5,
       dur: 30,
       trap: "'신뢰성'은 정보보호 3대 목표(CIA)가 아니며, 부인(Repudiation)과 재전송(Replaying)은 적극적 공격으로 무결성 위협에 포함된다."
+    },
+    {
+      id: 'attack-types',
+      sec: 'p1-2',
+      part: 'p1',
+      title: '보안 공격 유형 — 소극적 vs 적극적 · 4대 정보 흐름 침해',
+      tier: 'B',
+      exams: 3,
+      dur: 40,
+      trap: '트래픽 분석은 데이터를 변조하지 않는 소극적 공격(예방 중심)이며, 변조·위조·가로막기 같은 적극적 공격은 탐지와 복구 중심이다.'
+    },
+    {
+      id: 'x800-sec',
+      sec: 'p1-3',
+      part: 'p1',
+      title: '보안 서비스와 보안 메커니즘 — ITU-T X.800',
+      tier: 'B',
+      exams: 3,
+      dur: 43,
+      trap: 'X.800 5대 보안 서비스에 가용성은 포함되지 않으며, 라우팅 제어는 보안 메커니즘이고 기밀성은 수동적 공격 방어에 해당한다.'
+    },
+    {
+      id: 'risk-basics',
+      sec: 'p1-4',
+      part: 'p1',
+      title: '위험 관리 기본 용어 — 자산 · 위협 · 취약점 · 위험 · 보호대책',
+      tier: 'B',
+      exams: 3,
+      dur: 42,
+      trap: '위협은 손실을 일으키는 원인, 취약점은 시스템의 약점, 위험은 손실 발생 가능성(위협×취약점)이며 보호대책은 기술·물리·관리 3대 축으로 나뉜다.'
+    },
+    {
+      id: 'oecd-privacy',
+      sec: 'p1-5',
+      part: 'p1',
+      title: 'OECD 프라이버시 8원칙 — 수집 · 이용 · 안전 · 권리',
+      tier: 'B',
+      exams: 3,
+      dur: 42,
+      trap: '목적 명확화 원칙은 수집 시점에 이용 목적을 미리 알리는 것이고, 이용 제한 원칙은 고지한 목적 외 사용 금지, 개인 참가 원칙은 열람·정정·삭제 권리다.'
+    },
+    {
+      id: 'zero-trust',
+      sec: 'p1-6',
+      part: 'p1',
+      title: '공급망 보안 · 제로 트러스트(ZTA) · 최신 침투 위협',
+      tier: 'A',
+      exams: 4,
+      dur: 43,
+      trap: '제로 트러스트(ZTA)는 중앙집중 정책 결정 지점(PDP = PE + PA)이 핵심이며, PEP는 실제 접근을 시행·차단하고 PIP는 컨텍스트 정보를 제공한다.'
     },
     /* Part 2 (14/14 전 단원) */
     {
@@ -175,7 +225,17 @@
       dur: 39,
       trap: '커버로스는 공개키가 아닌 대칭키 기반 중앙집중 SSO(KDC=AS+TGS)이며, 시간 동기화가 필수이고 KDC는 단일 실패 지점(SPOF)이다.'
     },
-    /* Part 3 */
+    /* Part 3 (5/5) */
+    {
+      id: 'ac-basics',
+      sec: 'p3-1',
+      part: 'p3',
+      title: '접근통제 기본 — 4단계 절차 · 주체/객체 · 3대 원칙',
+      tier: 'B',
+      exams: 3,
+      dur: 42,
+      trap: 'Authentication(인증)은 신원 확인, Authorization(인가)은 권한 부여이며 주체는 접근을 요청하는 능동 개체, 객체는 보호 대상인 수동 자원이다.'
+    },
     {
       id: 'user-auth',
       sec: 'p3-2',
@@ -216,7 +276,27 @@
       dur: 35,
       trap: "BLP는 기밀성(No Read Up·No Write Down), Biba는 무결성(정반대)이며, 클락-윌슨도 상업용 '무결성' 모델이다."
     },
-    /* Part 4 */
+    /* Part 4 (8/8) */
+    {
+      id: 'os-sec-basics',
+      sec: 'p4-1',
+      part: 'p4',
+      title: '운영체제 보안 기초 — 참조 모니터 · 이중 모드 · 설계 원칙',
+      tier: 'B',
+      exams: 3,
+      dur: 43,
+      trap: "안전한 기본값 원칙은 '기본 거부(Default Deny)'가 기준이며, 참조 모니터는 추상 개념이고 이를 실제 OS에 구현한 것이 보안 커널이다."
+    },
+    {
+      id: 'windows-sec',
+      sec: 'p4-2',
+      part: 'p4',
+      title: '윈도우 보안 — FAT vs NTFS · 인증 구조 · 백업 · RAID',
+      tier: 'B',
+      exams: 3,
+      dur: 42,
+      trap: '호환성 위주는 FAT·보안/권한 관리는 NTFS이며, 증분 백업은 백업 속도가 가장 빠르지만 복구가 느리고 RAID 1은 실시간 복제(미러링)다.'
+    },
     {
       id: 'unix-linux',
       sec: 'p4-3',
@@ -289,6 +369,26 @@
       trap: 'IPSec은 3계층(네트워크), PPTP·L2TP는 2계층, SSL/TLS는 전송~응용, Kerberos·SET은 응용 계층이며 네트워크 장비 SW 가상화는 NFV다.'
     },
     {
+      id: 'net-commands',
+      sec: 'p5-2',
+      part: 'p5',
+      title: '네트워크 명령어 — ping · traceroute · netstat · ifconfig',
+      tier: 'B',
+      exams: 3,
+      dur: 41,
+      trap: '리눅스 ifconfig는 PROMISC 플래그로 스니핑 여부를 감지할 수 있지만 윈도우 ipconfig는 감지하지 못하며, netstat는 열린 포트와 연결 상태를 조회한다.'
+    },
+    {
+      id: 'recon-scan',
+      sec: 'p5-3',
+      part: 'p5',
+      title: '정보 수집 — 풋프린팅 · TCP Connect · SYN · 스텔스 스캔',
+      tier: 'B',
+      exams: 3,
+      dur: 43,
+      trap: 'SYN 스캔은 SYN+ACK 수신 후 RST를 보내 로그를 회피하고, FIN·Xmas·Null 스텔스 스캔은 포트가 열려 있으면 무응답·닫혀 있으면 RST를 받는다.'
+    },
+    {
       id: 'sniffing-spoofing',
       sec: 'p5-4',
       part: 'p5',
@@ -358,7 +458,17 @@
       dur: 38,
       trap: 'WEP와 WPA(TKIP)는 RC4 기반이고 WPA2(CCMP)부터 AES를 쓰며, WPA3는 SAE 핸드셰이크로 오프라인 사전 공격을 막고 전방향 비밀성(PFS)을 제공한다.'
     },
-    /* Part 6 */
+    /* Part 6 (6/6) */
+    {
+      id: 'web-basics',
+      sec: 'p6-1',
+      part: 'p6',
+      title: '웹 보안 기초 — HTTP · 쿠키/세션 · OWASP · 시큐어 코딩',
+      tier: 'B',
+      exams: 3,
+      dur: 40,
+      trap: 'HTTP는 평문·무상태(Stateless) 프로토콜이며 쿠키는 클라이언트·세션은 서버에 저장되고, 상태코드 403은 접근 금지(Forbidden)·404는 리소스 없음이다.'
+    },
     {
       id: 'web-attacks',
       sec: 'p6-2',
@@ -378,6 +488,16 @@
       exams: 7,
       dur: 35,
       trap: '데이터 단편화·압축·MAC(HMAC, CBC-MAC 아님)·암호화를 수행하는 것은 Record 프로토콜이며, 핸드셰이크에서 서버 인증이 클라이언트 인증보다 먼저다.'
+    },
+    {
+      id: 'ssh-ftp',
+      sec: 'p6-4',
+      part: 'p6',
+      title: '원격 접속과 파일 전송 — Telnet · SSH · FTP · SFTP · FTPS',
+      tier: 'B',
+      exams: 3,
+      dur: 41,
+      trap: 'SSH는 TCP 22번, FTP는 20(데이터)·21(제어), TFTP는 UDP 69번(인증 없음)이며 방화벽 환경에서는 클라이언트가 데이터 연결을 여는 Passive 모드를 쓴다.'
     },
     {
       id: 'email-sec',
@@ -409,6 +529,16 @@
       exams: 4,
       dur: 35,
       trap: "ISMS-P 유효기간은 3년(매년 1회 이상 사후 심사)이며 직무 분리는 '정책·조직·자산 관리' 분야이고, 관리등급 심사기준에 '수립·운영 방법과 절차'는 포함되지 않는다."
+    },
+    {
+      id: 'risk-process',
+      sec: 'p7-2',
+      part: 'p7',
+      title: '위험 관리 — 5단계 절차 · 4대 접근법 · 정량 vs 정성 분석',
+      tier: 'B',
+      exams: 3,
+      dur: 41,
+      trap: 'ALE(SLE×ARO)는 금액으로 계산하는 정량적 분석, 델파이·시나리오법은 등급 기반 정성적 분석이며 실무에서는 핵심 자산만 정밀 평가하는 복합 접근법을 쓴다.'
     },
     {
       id: 'bcp-drs',
@@ -451,6 +581,82 @@
       trap: "개보법 유출 통지는 72시간(망법 침해사고 24시간)이며, 제3자 제공 고지에 '수집 출처'·유출 통지에 '운영 시스템 정보'는 포함되지 않는다."
     }
   ];
+
+  /* =========================================================================
+   * 7대 파트 개요 소개 영상 (part1-overview ~ part7-overview)
+   * ========================================================================= */
+  var PART_OVERVIEWS = {
+    part1: {
+      id: 'part1-overview',
+      part: 'p1',
+      title: 'Part 1 정보보호 개요 — 보안 목표부터 제로 트러스트까지',
+      dur: 39,
+      summary: 'CIA(목표) → 공격·X.800(분류·표준) → 위험·OECD(원칙) → 제로 트러스트(최신)'
+    },
+    part2: {
+      id: 'part2-overview',
+      part: 'p2',
+      title: 'Part 2 암호학 — 기초 · 대칭키 · 공개키 · 무결성 · PKI',
+      dur: 38,
+      summary: '대칭키(기밀·속도) · 공개키(키교환·서명) · 해시/MAC(무결성) · PKI(인증서 신뢰)'
+    },
+    part3: {
+      id: 'part3-overview',
+      part: 'p3',
+      title: 'Part 3 접근통제 — 식별 · 인증 · 인가 · 보안 모델',
+      dur: 38,
+      summary: '신원(인증·OTP·OIDC) → 권한(DAC·MAC·RBAC) → 규칙(BLP 기밀 · Biba 무결)'
+    },
+    part4: {
+      id: 'part4-overview',
+      part: 'p4',
+      title: 'Part 4 시스템 보안 — OS · 악성/메모리 · 인프라',
+      dur: 39,
+      summary: 'OS 기초(윈도우·리눅스) → 위협(악성코드·BOF) → 인프라(DB·모바일·클라우드)'
+    },
+    part5: {
+      id: 'part5-overview',
+      part: 'p5',
+      title: 'Part 5 네트워크 보안 — 기초/정찰 · 공격 · 방어/VPN/무선랜',
+      dur: 39,
+      summary: '계층·정찰(p5-1~3) → 공격(스푸핑·DoS·APT) → 다층 방어(방화벽·IPS·IPSec·WPA3)'
+    },
+    part6: {
+      id: 'part6-overview',
+      part: 'p6',
+      title: 'Part 6 애플리케이션 보안 — 웹 · 프로토콜 · 메일 · 전자상거래',
+      dur: 38,
+      summary: '웹 공격 방어(SQLi~CSRF) · 통로 암호화(TLS·SSH) · 응용 보안(PGP/S-MIME·SET)'
+    },
+    part7: {
+      id: 'part7-overview',
+      part: 'p7',
+      title: 'Part 7 관리 및 법규 — 거버넌스 · 대응 · 평가 · 법률',
+      dur: 38,
+      summary: '예방(ISMS-P·위험·BCP) → 대응(포렌식) → 검증·준수(CC 평가·개보법/망법)'
+    }
+  };
+
+  function getPartOverview(partKey) {
+    if (!partKey) return null;
+    var k = String(partKey).toLowerCase().trim();
+    if (k === 'p2b') k = 'part2';
+    var m = k.match(/^(?:part|p)?([1-7])$/);
+    if (m) k = 'part' + m[1];
+    var item = PART_OVERVIEWS[k];
+    if (!item) return null;
+    var root = assetRoot();
+    return {
+      id: item.id,
+      key: k,
+      part: item.part,
+      title: item.title,
+      dur: item.dur,
+      summary: item.summary,
+      src: root + 'assets/videos/' + item.id + '.mp4',
+      poster: root + 'assets/videos/posters/' + item.id + '.jpg'
+    };
+  }
 
   // ------------------------------------------------------------------ 경로 · 저장소
   function assetRoot() {
@@ -878,6 +1084,8 @@
   global.StudyShorts = {
     version: VERSION,
     CATALOG: CATALOG,
+    PART_OVERVIEWS: PART_OVERVIEWS,
+    getPartOverview: getPartOverview,
     init: init,
     register: register,
     setRate: setRate,

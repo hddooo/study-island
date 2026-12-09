@@ -1150,3 +1150,38 @@ body:not(.quiz) .ux-cloze mark:not(.ux-rev) .gl-a {
   font-size: 0.84em;
   line-height: 1.55;
 }
+
+/* 용어 툴팁 원 단원 출처 바로가기 (#ex-tip 하단) */
+#ex-tip .gl-src-foot {
+  margin-top: 9px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(148, 163, 184, 0.22);
+}
+
+#ex-tip .gl-src-link {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  width: 100%;
+  padding: 6px 9px;
+  border-radius: 7px;
+  border: 1px solid rgba(56, 189, 248, 0.36);
+  background: rgba(56, 189, 248, 0.12);
+  color: #7dd3fc;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.45;
+  text-align: left;
+  word-break: keep-all;
+  cursor: pointer;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+#ex-tip .gl-src-link:hover,
+#ex-tip .gl-src-link:focus-visible {
+  background: rgba(56, 189, 248, 0.24);
+  border-color: rgba(56, 189, 248, 0.65);
+  color: #e0f2fe;
+  outline: none;
+}

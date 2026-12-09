@@ -77,6 +77,26 @@
 
   function show(a, x, y) {
     tip.textContent = a.__ex;
+    if (a.__srcSec && a.__srcPath) {
+      var curSec = a.closest && a.closest('section.sec[id]');
+      if (!curSec || curSec.id !== a.__srcSec) {
+        var foot = document.createElement('div');
+        foot.className = 'gl-src-foot';
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'gl-src-link';
+        btn.setAttribute('data-gl-src-sec', a.__srcSec);
+        btn.textContent = '📍 출처: ' + a.__srcPath + ' →';
+        btn.addEventListener('click', function (ev) {
+          ev.stopPropagation();
+          var targetSec = a.__srcSec;
+          hide();
+          window.location.hash = '#' + targetSec;
+        });
+        foot.appendChild(btn);
+        tip.appendChild(foot);
+      }
+    }
     tip.hidden = false;
     var vw = document.documentElement.clientWidth, sx = window.scrollX, sy = window.scrollY;
     var w = tip.offsetWidth, h = tip.offsetHeight, gap = 14;
