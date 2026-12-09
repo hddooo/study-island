@@ -699,7 +699,33 @@
 
   function extractPreviewData(item) {
     var data = { concept: '', keywords: [], points: [] };
-    if (!item || !item.targetEl) return data;
+    if (!item) return data;
+    if (item.isSub && item.secId) {
+      var subObj = graph.secMap[item.secId];
+      var secEl = doc.getElementById(item.secId);
+      if (secEl) {
+        var defP = secEl.querySelector('.fz.def p, .fz.def .li, .fz.def');
+        if (defP) {
+          var dTxt = extractNodeText(defP, false).replace(/^\s*1\.\s*정의\s*/, '').replace(/^(한 줄 개념|개념)\s*:\s*/, '').trim();
+          data.concept = shortSentence(dTxt, 118);
+        }
+        if (subObj && subObj.leaves && subObj.leaves.length) {
+          subObj.leaves.slice(0, 8).forEach(function (lf) {
+            if (lf.title) data.keywords.push(lf.title);
+          });
+        }
+        var tips = [].slice.call(secEl.querySelectorAll('.fz.tip li'));
+        tips.slice(0, 2).forEach(function (li) {
+          var tTxt = extractNodeText(li, false).replace(/^핵심 정리\s*:\s*/, '').replace(/^주의 포인트\s*:\s*/, '').trim();
+          if (tTxt) {
+            var isW = /주의|불가|없|취약|아닌|금지/.test(tTxt);
+            data.points.push({ kind: isW ? 'warn' : 'pro', label: isW ? '주의' : '핵심', text: shortSentence(tTxt, 96) });
+          }
+        });
+      }
+      return data;
+    }
+    if (!item.targetEl) return data;
     var targetEl = item.targetEl;
     data.keywords = extractKeyTerms(targetEl, item.title);
 
@@ -1054,9 +1080,13 @@
     var sec = doc.getElementById(info.secId);
     if (!sec) return;
 
-    if (info.mode === 'shorts') {
-      var slot = sec.querySelector('.sp-slot, .sp-card');
-      if (slot) scrollCardIntoView(slot);
+    var desiredTab = info.tab || (info.mode === 'shorts' ? 'video' : (info.targetEl ? 'read' : 'video'));
+    if (global.StudyFocus && typeof global.StudyFocus.setTab === 'function') {
+      global.StudyFocus.setTab(info.secId, desiredTab);
+    }
+
+    if (desiredTab === 'video' || info.mode === 'shorts') {
+      global.scrollTo(0, 0);
       return;
     }
 
@@ -1076,6 +1106,23 @@
       target.classList.add('mm-card-pulse');
       scrollCardIntoView(target);
     }
+  }
+
+  function launchGroupStudy(grp) {
+    if (!grp || !grp.subs || !grp.subs.length) return;
+    closePreviewDrawer();
+    jumpToSectionTarget({ secId: grp.subs[0].id, tab: 'video' });
+  }
+
+  function openSubPreview(sub) {
+    if (!sub) return;
+    openPreviewDrawer({
+      isSub: true,
+      nodeId: 'sub:' + sub.id,
+      secId: sub.id,
+      title: sub.title,
+      color: sub.color
+    });
   }
 
   function jumpToSectionTarget(info) {
@@ -1298,10 +1345,19 @@
       tocRefs.drawerBody.appendChild(ptSec);
     }
 
-    // 하단 버튼(본문 카드 이동 + 숏츠 바로가기)
+    // 하단 버튼(소단원 미리보기 vs 세부 개념 리프 구분)
+    if (tocRefs.drawerJump) {
+      tocRefs.drawerJump.textContent = item.isSub ? '🎬 이해 영상으로 학습 →' : '해당 카드로 이동 →';
+    }
     if (tocRefs.drawerShort) {
       var sMap = getShortsBySec();
-      tocRefs.drawerShort.style.display = (sub && sMap[sub.id]) ? '' : 'none';
+      if (item.isSub) {
+        tocRefs.drawerShort.textContent = '📖 개념 읽기';
+        tocRefs.drawerShort.style.display = '';
+      } else {
+        tocRefs.drawerShort.textContent = '🎬 숏츠';
+        tocRefs.drawerShort.style.display = (sub && sMap[sub.id]) ? '' : 'none';
+      }
     }
 
     tocRefs.drawer.classList.add('is-open');
@@ -1653,16 +1709,9 @@
             lines: [truncateUnits(grp.name, 13.5)],
             fontSize: 12.6, isLeaf: true, matched: gMatch, dimmed: gDim,
             animate: animate, staggerMs: Math.min(200, (nodeSeq++) * 10),
-            ariaLabel: grp.name + ' 중분류 줌인 펼치기',
+            ariaLabel: grp.name + ' 중단원 바로 학습 시작',
             shouldIgnoreClick: ignoreClickAfterDrag,
-            onClick: function (gEl) {
-              transitionZoomIn(gEl, 'group:' + grp.id, function () {
-                tocState.depth = 2;
-                tocState.partId = p.id;
-                tocState.groupId = grp.id;
-                tocState.subId = null;
-              });
-            }
+            onClick: function () { launchGroupStudy(grp); }
           });
         });
       });
@@ -1781,11 +1830,7 @@
             isGroup: true,
             lines: [truncateUnits(grp.name, 13.5)], fontSize: 12.2, matched: gMatch, dimmed: gDim,
             shouldIgnoreClick: ignoreClickAfterDrag,
-            onClick: function (gEl) {
-              transitionZoomIn(gEl, 'group:' + grp.id, function () {
-                tocState.depth = 2; tocState.partId = p.id; tocState.groupId = grp.id; tocState.subId = null;
-              });
-            }
+            onClick: function () { launchGroupStudy(grp); }
           });
 
           gBlk.subs.forEach(function (sItem) {
@@ -1805,12 +1850,9 @@
               nodeId: 'sub:' + s.id, x: sX, y: sy, w: subW, h: sItem.h, color: sCol,
               badges: sBadges,
               lines: [truncateUnits(s.title, sBadges.length ? 14.5 : 18)], fontSize: 11.8, isLeaf: true, matched: sMatch, dimmed: sDim,
+              selected: tocState.selectedLeafId === ('sub:' + s.id),
               shouldIgnoreClick: ignoreClickAfterDrag,
-              onClick: function (gEl) {
-                transitionZoomIn(gEl, 'sub:' + s.id, function () {
-                  tocState.depth = 3; tocState.partId = p.id; tocState.groupId = grp.id; tocState.subId = s.id;
-                });
-              }
+              onClick: function () { openSubPreview(s); }
             });
           });
         });
@@ -1898,13 +1940,9 @@
           badges: [{ text: grp.subs.length + '단원', color: grp.color, bg: 'rgba(255,255,255,0.05)' }],
           lines: wrapKorean(grp.name, 14, 2), fontSize: 13, matched: gMatch, dimmed: gDim,
           animate: animate, staggerMs: (seq++) * 22,
-          ariaLabel: grp.name + ' 중분류 세부 기술 펼치기',
+          ariaLabel: grp.name + ' 중단원 바로 학습 시작',
           shouldIgnoreClick: ignoreClickAfterDrag,
-          onClick: function (gEl) {
-            transitionZoomIn(gEl, 'group:' + grp.id, function () {
-              tocState.depth = 2; tocState.partId = part.id; tocState.groupId = grp.id; tocState.subId = null;
-            });
-          }
+          onClick: function () { launchGroupStudy(grp); }
         });
 
         blk.subs.forEach(function (sItem) {
@@ -1924,14 +1962,11 @@
             nodeId: 'sub:' + sub.id, x: sX, y: sy, w: subW, h: sItem.h, color: sCol,
             metaLeft: sub.id, badges: sBadges,
             lines: [truncateUnits(sub.title, 18.5)], fontSize: 12.2, isLeaf: true, matched: sMatch, dimmed: sDim,
+            selected: tocState.selectedLeafId === ('sub:' + sub.id),
             animate: animate, staggerMs: Math.min(220, (seq++) * 12),
-            ariaLabel: sub.id + ' ' + sub.title + ' 세부 지도로 줌인',
+            ariaLabel: sub.id + ' ' + sub.title + ' 우측 미리보기 열기',
             shouldIgnoreClick: ignoreClickAfterDrag,
-            onClick: function (gEl) {
-              transitionZoomIn(gEl, 'sub:' + sub.id, function () {
-                tocState.depth = 3; tocState.partId = part.id; tocState.groupId = grp.id; tocState.subId = sub.id;
-              });
-            }
+            onClick: function () { openSubPreview(sub); }
           });
         });
       });
@@ -2457,11 +2492,7 @@
           lines: [truncateUnits(grp.name, 14)], fontSize: 12.2, matched: gMatch, dimmed: gDim,
           animate: animate, staggerMs: Math.min(200, (seq++) * 10),
           shouldIgnoreClick: ignoreClickAfterDrag,
-          onClick: function (gEl) {
-            transitionZoomIn(gEl, 'group:' + grp.id, function () {
-              tocState.depth = 2; tocState.partId = part.id; tocState.groupId = grp.id; tocState.subId = null;
-            });
-          }
+          onClick: function () { launchGroupStudy(grp); }
         });
 
         var prevS = ge.y + ge.h;
@@ -2480,12 +2511,9 @@
             nodeId: 'sub:' + sub.id, x: sX, y: se.y, w: sW, h: se.h, color: grp.color,
             badges: subBadges,
             lines: [truncateUnits(sub.title, subBadges.length ? 13 : 16.5)], fontSize: 11.8, isLeaf: true, matched: sMatch, dimmed: sDim,
+            selected: tocState.selectedLeafId === ('sub:' + sub.id),
             shouldIgnoreClick: ignoreClickAfterDrag,
-            onClick: function (gEl) {
-              transitionZoomIn(gEl, 'sub:' + sub.id, function () {
-                tocState.depth = 3; tocState.partId = part.id; tocState.groupId = grp.id; tocState.subId = sub.id;
-              });
-            }
+            onClick: function () { openSubPreview(sub); }
           });
         });
       });
@@ -2691,7 +2719,7 @@
       applyTransform();
     }
 
-    if ((tocState.depth === 2 || tocState.depth === 3) && tocState.drawerItem) {
+    if (tocState.drawerItem) {
       openPreviewDrawer(tocState.drawerItem);
     } else {
       closePreviewDrawer();
@@ -2828,13 +2856,21 @@
     drawerJump.type = 'button';
     drawerJump.setAttribute('data-mm-drawer-jump', '1');
     drawerJump.addEventListener('click', function () {
-      if (tocState.drawerItem) jumpToSectionTarget(tocState.drawerItem);
+      if (!tocState.drawerItem) return;
+      if (tocState.drawerItem.isSub) {
+        jumpToSectionTarget({ secId: tocState.drawerItem.secId, tab: 'video' });
+      } else {
+        jumpToSectionTarget(tocState.drawerItem);
+      }
     });
     var drawerShort = el('button', 'mm-drawer-short', '🎬 숏츠');
     drawerShort.type = 'button';
     drawerShort.setAttribute('data-mm-drawer-short', '1');
     drawerShort.addEventListener('click', function () {
-      if (tocState.drawerItem && tocState.drawerItem.secId) {
+      if (!tocState.drawerItem || !tocState.drawerItem.secId) return;
+      if (tocState.drawerItem.isSub) {
+        jumpToSectionTarget({ secId: tocState.drawerItem.secId, tab: 'read' });
+      } else {
         jumpToSectionTarget({ secId: tocState.drawerItem.secId, mode: 'shorts' });
       }
     });
@@ -2855,7 +2891,7 @@
     lgItems.appendChild(el('span', 'mm-lg-short-unwatched', '▶ 숏츠 미시청'));
     lgItems.appendChild(el('span', 'mm-lg-short', '▶ 숏츠 시청 완료'));
     legend.appendChild(lgItems);
-    legend.appendChild(el('span', '', '대영역 → 중분류 → 소단원 줌인 · 세부 개념 우측 프리뷰 · Esc 상위 복귀'));
+    legend.appendChild(el('span', '', '대영역 줌인 · 중단원 클릭 = 바로 학습 시작 · 소단원 클릭 = 우측 미리보기 · Esc 상위 복귀'));
 
     panel.appendChild(hd);
     panel.appendChild(subbar);
@@ -2869,7 +2905,7 @@
       depthSeg: depthSeg, depth2Btn: depth2Btn, depth3Btn: depth3Btn,
       searchInput: searchInput, searchClear: searchClear, matchChip: matchChip,
       zoomPct: zPct, viewport: viewport, panLayer: panLayer,
-      drawer: drawer, drawerMeta: drawerMeta, drawerBody: drawerBody, drawerShort: drawerShort
+      drawer: drawer, drawerMeta: drawerMeta, drawerBody: drawerBody, drawerJump: drawerJump, drawerShort: drawerShort
     };
 
     toc.parentNode.insertBefore(tocShell, toc);

@@ -21,11 +21,12 @@
   'use strict';
 
   var doc = global.document;
-  var VERSION = 'v0.2.0';
+  var VERSION = 'v0.4.0';
   var ROOT_LABEL = '정보보호론';
   var BRIDGE_URL = './assets/bridges_55.json';
   var REALWORLD_URL = './assets/realworld_55.json';
   var QUIZ_BANK_URL = './assets/sec_quiz_bank.json';
+  var GROUP_MEMO_URL = './assets/group_memo_tables.json';
   var GATE_STORE_KEY = 'si_gate';
   var GATE_SIZE = 5;
   var GATE_PASS_SCORE = 80;
@@ -36,7 +37,7 @@
     { id: 'memo', num: '③', icon: '⭐', label: '이건 외우자 !' },
     { id: 'practice', num: '④', icon: '✏️', label: '연습 문제' }
   ];
-  var DEFAULT_TAB = 'read';
+  var DEFAULT_TAB = 'video';
 
   // mindmap.js 가 없을 때를 위한 중단원 사본 (StudyMindmap.TAXONOMY 가 있으면 그쪽 우선)
   var FALLBACK_TAXONOMY = [
@@ -70,6 +71,7 @@
   var bridges = {};
   var realworld = {};
   var quizBank = {};
+  var groupMemos = {};
   var pendingMindmapTarget = null; // { kind: 'part'|'group', id: string }
   var secTab = {};          // sid → 현재 탭 (소단원 이동 시 기본 탭으로 초기화)
   var gpsEl = null;
@@ -254,7 +256,7 @@
     }, 60);
   }
   function actHub(c) { return function () { jumpToMindmap('part', c === 'p2b' ? 'p2' : c); }; }
-  function actGroup(g) { return function () { if (g && g.id) jumpToMindmap('group', g.id); }; }
+  function actGroup(g) { return function () { if (g && g.secs && g.secs.length) go(g.secs[0]); }; }
   function actSec(sid) {
     return function () {
       if (curHash() === sid) {
@@ -289,7 +291,7 @@
         var crumbs = [root, { label: partLabel(c2), level: 'part', act: actHub(c2) }];
         if (grp) crumbs.push({ label: grp.name, level: 'group', act: actGroup(grp) });
         crumbs.push({ label: secTitle(sec), level: 'sec', act: actSec(sec.id) });
-        paintGps(crumbs, grp ? actGroup(grp) : actHub(c2));
+        paintGps(crumbs, actHub(c2));
         return;
       }
       if ((m = h.match(/^(?:study-)?(p\d+b?)$/))) {
@@ -588,12 +590,197 @@
     box.setAttribute('data-ready', '1');
   }
 
+  function readDoneMap() {
+    try {
+      var raw = JSON.parse(global.localStorage.getItem('srv5') || '{}');
+      return (raw && raw.done && typeof raw.done === 'object') ? raw.done : {};
+    } catch (e) { return {}; }
+  }
+
+  function buildGroupStrip(sec) {
+    var grp = findGroupBySec(sec.id);
+    if (!grp || !grp.secs || !grp.secs.length) return null;
+    var strip = el('div', 'sf-grp-strip');
+    strip.setAttribute('aria-label', grp.name + ' 중단원 소단원 이동');
+    var hd = el('div', 'sf-grp-hd');
+    hd.appendChild(el('span', 'sf-grp-tag', '중단원'));
+    hd.appendChild(el('span', 'sf-grp-name', grp.name));
+    hd.appendChild(el('span', 'sf-grp-cnt', (grp.secs.indexOf(sec.id) + 1) + ' / ' + grp.secs.length));
+    strip.appendChild(hd);
+
+    var row = el('div', 'sf-grp-chips');
+    var doneMap = readDoneMap();
+    grp.secs.forEach(function (sid, idx) {
+      var target = doc.getElementById(sid);
+      var title = target ? secTitle(target) : sid;
+      var shortT = title.replace(/^\d+-\d+\.\s*/, '').replace(/\s*\([^)]*\)\s*/g, ' ').trim();
+      if (shortT.length > 22) shortT = shortT.slice(0, 21) + '…';
+      var isNow = sid === sec.id;
+      var isDone = !!doneMap[sid];
+      var btn = el('button', 'sf-grp-chip' + (isNow ? ' is-now' : '') + (isDone ? ' is-done' : ''));
+      btn.type = 'button';
+      btn.setAttribute('data-sid', sid);
+      btn.appendChild(el('span', 'sf-grp-step', isDone ? '✓' : String(idx + 1)));
+      btn.appendChild(el('span', 'sf-grp-lbl', shortT));
+      btn.addEventListener('click', function () {
+        if (sid === sec.id) { setTab(sec, 'video', true); }
+        else { go(sid); }
+      });
+      row.appendChild(btn);
+    });
+    strip.appendChild(row);
+    return strip;
+  }
+
+  function refreshGroupStrip(sec) {
+    var strip = sec && sec.querySelector('.sf-grp-strip');
+    if (!strip) return;
+    var doneMap = readDoneMap();
+    [].slice.call(strip.querySelectorAll('.sf-grp-chip')).forEach(function (b, idx) {
+      var sid = b.getAttribute('data-sid');
+      var isDone = !!doneMap[sid];
+      b.classList.toggle('is-done', isDone);
+      var st = b.querySelector('.sf-grp-step');
+      if (st) st.textContent = isDone ? '✓' : String(idx + 1);
+    });
+  }
+
+  function cleanTreeHeading(node) {
+    if (!node) return '';
+    var clone = node.cloneNode(true);
+    [].slice.call(clone.querySelectorAll('.ux-en, .ux-memo-tag, .ux-fold-btn, button')).forEach(function (n) {
+      if (n.parentNode) n.parentNode.removeChild(n);
+    });
+    var s = (clone.textContent || '').replace(/\s+/g, ' ').trim();
+    s = s.replace(/\s*[—–]\s*.*$/, '').replace(/\s*\([^)]*\)\s*/g, ' ').replace(/\s+/g, ' ').trim();
+    return s;
+  }
+
+  function extractTreeLeaves(sec) {
+    var out = [];
+    var seen = {};
+    var body = sec.querySelector('.fz.body');
+    if (!body) return out;
+    function add(hdNode, targetEl) {
+      var clean = cleanTreeHeading(hdNode);
+      if (!clean || seen[clean] || /이건 외우자|핵심 정리/.test(clean)) return;
+      if (clean.length > 26) clean = clean.slice(0, 25) + '…';
+      seen[clean] = 1;
+      out.push({ title: clean, targetEl: targetEl });
+    }
+    [].slice.call(body.querySelectorAll('.g:not(.ux-memo)')).forEach(function (g) {
+      var techs = [].slice.call(g.querySelectorAll('.ux-tech'));
+      if (techs.length) {
+        techs.forEach(function (card) {
+          var hd = card.querySelector('.ux-tech-hd');
+          if (hd) add(hd, card);
+        });
+      } else {
+        var hd = g.querySelector('.g-hd, h4');
+        if (hd) add(hd, g);
+      }
+    });
+    return out.slice(0, 12);
+  }
+
+  function buildTreeCard(sec) {
+    var c = sec.getAttribute('data-c');
+    var grp = findGroupBySec(sec.id);
+    var leaves = extractTreeLeaves(sec);
+    var card = el('div', 'sf-tree-card');
+    card.appendChild(el('div', 'sf-tree-hd', '🌳 개념 계보 트리 — 지금 보는 기술의 위치'));
+
+    var tree = el('div', 'sf-tree-body');
+    var r1 = el('div', 'sf-tree-lvl sf-tree-l1');
+    r1.appendChild(el('span', 'sf-tree-pill is-part', partLabel(c)));
+    tree.appendChild(r1);
+
+    if (grp) {
+      var r2 = el('div', 'sf-tree-lvl sf-tree-l2');
+      r2.appendChild(el('span', 'sf-tree-branch', '└─'));
+      r2.appendChild(el('span', 'sf-tree-pill is-grp', grp.name));
+      tree.appendChild(r2);
+    }
+
+    var r3 = el('div', 'sf-tree-lvl sf-tree-l3');
+    r3.appendChild(el('span', 'sf-tree-branch', '└─'));
+    r3.appendChild(el('span', 'sf-tree-pill is-sec', '▶ ' + secTitle(sec)));
+    tree.appendChild(r3);
+
+    if (leaves.length) {
+      var r4 = el('div', 'sf-tree-leaves');
+      leaves.forEach(function (lf) {
+        var btn = el('button', 'sf-tree-leaf', lf.title);
+        btn.type = 'button';
+        btn.addEventListener('click', function () {
+          if (!lf.targetEl) return;
+          var grpBox = lf.targetEl.closest && lf.targetEl.closest('.ux-folded');
+          if (grpBox) {
+            var fb = grpBox.querySelector('.ux-fold-btn');
+            if (fb) fb.click();
+            else grpBox.classList.remove('ux-folded');
+          }
+          try { lf.targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+          catch (e) { /* noop */ }
+          lf.targetEl.classList.add('sf-leaf-flash');
+          global.setTimeout(function () { lf.targetEl.classList.remove('sf-leaf-flash'); }, 1400);
+        });
+        r4.appendChild(btn);
+      });
+      tree.appendChild(r4);
+    }
+    card.appendChild(tree);
+    return card;
+  }
+
+  function fillGroupMemo(sec) {
+    var box = sec && sec.querySelector('.sf-gmemo-card');
+    if (!box || box.getAttribute('data-ready') === '1') return;
+    var grp = findGroupBySec(sec.id);
+    var data = grp ? groupMemos[grp.id] : null;
+    if (!data || !Array.isArray(data.tables) || !data.tables.length) return;
+    while (box.firstChild) box.removeChild(box.firstChild);
+
+    var top = el('div', 'sf-gmemo-hd');
+    top.appendChild(el('span', 'sf-gmemo-badge', '중단원 통합 비교'));
+    top.appendChild(el('h4', 'sf-gmemo-title', data.title));
+    box.appendChild(top);
+    if (data.subtitle) box.appendChild(el('p', 'sf-gmemo-sub', data.subtitle));
+
+    data.tables.forEach(function (tblData) {
+      if (tblData.caption) box.appendChild(el('div', 'sf-gmemo-cap', tblData.caption));
+      var wrap = el('div', 'sf-gmemo-wrap');
+      var tbl = el('table', 'sf-gmemo-tbl');
+      var thead = el('thead');
+      var trH = el('tr');
+      (tblData.headers || []).forEach(function (h) { trH.appendChild(el('th', '', h)); });
+      thead.appendChild(trH);
+      tbl.appendChild(thead);
+      var tbody = el('tbody');
+      (tblData.rows || []).forEach(function (row) {
+        var tr = el('tr');
+        row.forEach(function (cell, ci) {
+          tr.appendChild(el(ci === 0 ? 'th' : 'td', ci === 0 ? 'is-key' : '', cell));
+        });
+        tbody.appendChild(tr);
+      });
+      tbl.appendChild(tbody);
+      wrap.appendChild(tbl);
+      box.appendChild(wrap);
+    });
+    box.setAttribute('data-ready', '1');
+  }
+
   function ensureSection(sec) {
     if (!sec || sec.getAttribute('data-sf') === '1') return;
     var fused = sec.querySelector('.fused');
     var bar = sec.querySelector('.sec-bar');
     if (!fused || !bar) return;
     sec.setAttribute('data-sf', '1');
+
+    // 중단원 연속 학습 스트립 (해당 중단원의 소단원 칩들)
+    var strip = buildGroupStrip(sec);
+    if (strip) bar.parentNode.insertBefore(strip, bar.nextSibling);
 
     // 탭 바
     var nav = el('div', 'sf-tabs');
@@ -611,20 +798,28 @@
       b.addEventListener('click', function () { setTab(sec, t.id, true); });
       nav.appendChild(b);
     });
-    bar.parentNode.insertBefore(nav, bar.nextSibling);
+    var afterBar = strip || bar;
+    afterBar.parentNode.insertBefore(nav, afterBar.nextSibling);
 
     // ① 영상 칸
     fused.insertBefore(buildVideoPane(sec), fused.firstChild);
 
-    // ② 실무 용도(어디에 쓰나?) + 앞 단원 연결고리
+    // ② 개념 계보 트리 + 실무 용도(어디에 쓰나?) + 앞 단원 연결고리
+    var treeCard = buildTreeCard(sec);
     var ctx = el('div', 'sf-ctx');
     var bridge = el('p', 'sf-bridge');
     var def = fused.querySelector(':scope > .fz.def');
     var firstBody = def || fused.querySelector(':scope > .fz.body');
+    fused.insertBefore(treeCard, firstBody);
     fused.insertBefore(ctx, firstBody);
     fused.insertBefore(bridge, firstBody);
     fillRealworld(sec);
     fillBridge(sec);
+
+    // ③ 중단원 통합 동등 비교 암기표 컨테이너 (memo 탭 최상단)
+    var gmemo = el('div', 'sf-gmemo-card');
+    fused.insertBefore(gmemo, firstBody);
+    fillGroupMemo(sec);
 
     // ② 단원 구조(마인드맵) 토글
     var mapBtn = el('button', 'sf-map-btn', '🗺️ 단원 구조');
@@ -752,6 +947,8 @@
     if (id === 'video') adoptShorts(sec);
     if (id !== 'video') pauseVideos(sec);
     if (id === 'read') placeMapBtn(sec);
+    if (id === 'memo') fillGroupMemo(sec);
+    refreshGroupStrip(sec);
     if (id === 'practice') {
       var gb = sec.querySelector('.sf-gate-body');
       if (gb && !gb.querySelector('.sf-gq') && quizBank[sec.id]) renderGateQuiz(sec);
@@ -881,6 +1078,17 @@
       .catch(function () { /* 문제 은행 없이도 폴백 링크 동작 */ });
   }
 
+  function loadGroupMemos() {
+    if (!global.fetch) return;
+    global.fetch(GROUP_MEMO_URL, { credentials: 'same-origin' })
+      .then(function (r) { return r.ok ? r.json() : {}; })
+      .then(function (data) {
+        groupMemos = data || {};
+        [].slice.call(doc.querySelectorAll('section.sec[data-sf="1"]')).forEach(fillGroupMemo);
+      })
+      .catch(function () { /* 비교표 없이도 기존 암기표 동작 */ });
+  }
+
   var started = false;
   function init() {
     if (started || !doc.querySelector('section.sec')) return;
@@ -890,6 +1098,7 @@
     loadBridges();
     loadRealworld();
     loadQuizBank();
+    loadGroupMemos();
     global.addEventListener('hashchange', onHash);
     var rt = null;
     global.addEventListener('resize', function () {

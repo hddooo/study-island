@@ -184,12 +184,13 @@ body.sf-on .sec[data-sf-tab="video"] .sf-pane-video { display: block; }
 
 /* ② 개념 읽기 */
 body.sf-on .sec[data-sf-tab="read"] .fused > .fz.tip,
+body.sf-on .sec[data-sf-tab="read"] .fused > .sf-gmemo-card,
 body.sf-on .sec[data-sf-tab="read"] .fz.body .cols > .g.ux-memo,
 body.sf-on .sec[data-sf-tab="read"] .fz.body .sp-slot { display: none !important; }
 body.sf-on .sec[data-sf-tab="read"]:not(.sf-map-open) .mm-sec-wrap { display: none !important; }
 
 /* ③ 이건 외우자 ! */
-body.sf-on .sec[data-sf-tab="memo"] .fused > :not(.fz.body):not(.fz.tip):not(.sf-next) { display: none !important; }
+body.sf-on .sec[data-sf-tab="memo"] .fused > :not(.sf-gmemo-card):not(.fz.body):not(.fz.tip):not(.sf-next) { display: none !important; }
 body.sf-on .sec[data-sf-tab="memo"] .fz.body > .fz-hd,
 body.sf-on .sec[data-sf-tab="memo"] .fz.body .cols > :not(.g.ux-memo) { display: none !important; }
 body.sf-on .sec[data-sf-tab="memo"] .fz.body .cols { display: block; }
@@ -658,4 +659,216 @@ body.sf-on .sec .sf-next { margin: 14px 0 8px; }
   .sf-crumb.is-current .sf-crumb-btn { max-width: 11em; overflow: hidden; text-overflow: ellipsis; }
   .ux-found-ln { white-space: pre-wrap; word-break: keep-all; }
   .ux-found-ln.is-row { white-space: nowrap; }
+}
+
+/* ------------------------------------------------------------------ 9. v0.4.0 중단원 연속 스트립 · 계보 트리 · 동등 비교 암기표 */
+.sf-grp-strip {
+  margin: 0 0 12px;
+  padding: 10px 14px;
+  background: rgba(20, 25, 38, 0.92);
+  border: 1px solid var(--sf-line);
+  border-radius: 10px;
+}
+.sf-grp-hd {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  font-size: 12.5px;
+}
+.sf-grp-tag {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(240, 202, 114, 0.14);
+  border: 1px solid rgba(240, 202, 114, 0.34);
+  color: var(--sf-accent);
+  font-weight: 800;
+}
+.sf-grp-name { color: #F8FAFC; font-weight: 800; font-size: 13.5px; }
+.sf-grp-cnt { margin-left: auto; color: var(--sf-muted); font-family: var(--font-mono, monospace); font-weight: 700; }
+.sf-grp-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.sf-grp-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--sf-line);
+  background: var(--sf-panel-2);
+  color: var(--sf-ink-2);
+  font: inherit;
+  font-size: 12.8px;
+  font-weight: 600;
+  cursor: pointer;
+  word-break: keep-all;
+  transition: border-color 0.15s, background 0.15s, color 0.15s;
+}
+.sf-grp-chip:hover { border-color: rgba(125, 211, 252, 0.5); color: #fff; }
+.sf-grp-chip.is-now {
+  background: rgba(56, 189, 248, 0.16);
+  border-color: rgba(56, 189, 248, 0.65);
+  color: #E0F2FE;
+  font-weight: 800;
+}
+.sf-grp-chip.is-done .sf-grp-step {
+  background: rgba(52, 211, 153, 0.22);
+  color: #6EE7B7;
+}
+.sf-grp-step {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 19px;
+  height: 19px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.16);
+  color: var(--sf-ink);
+  font-size: 11px;
+  font-weight: 800;
+  flex: none;
+}
+
+/* ② 개념 계보 트리 카드 */
+.sf-tree-card {
+  margin: 0 0 14px;
+  padding: 14px 16px;
+  background: linear-gradient(180deg, rgba(20, 27, 42, 0.96), rgba(16, 21, 32, 0.96));
+  border: 1px solid rgba(56, 189, 248, 0.28);
+  border-left: 3px solid var(--sf-sky);
+  border-radius: 12px;
+}
+.sf-tree-hd {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--sf-sky);
+  margin-bottom: 10px;
+}
+.sf-tree-body { display: grid; gap: 6px; }
+.sf-tree-lvl { display: flex; align-items: center; gap: 6px; font-size: 13.5px; }
+.sf-tree-l2 { padding-left: 14px; }
+.sf-tree-l3 { padding-left: 28px; }
+.sf-tree-branch { color: #64748B; font-family: var(--font-mono, monospace); font-weight: 700; flex: none; }
+.sf-tree-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 7px;
+  font-weight: 700;
+  word-break: keep-all;
+}
+.sf-tree-pill.is-part { background: rgba(56, 189, 248, 0.14); color: #7DD3FC; }
+.sf-tree-pill.is-grp { background: rgba(240, 202, 114, 0.14); color: #FDE68A; }
+.sf-tree-pill.is-sec { background: rgba(52, 211, 153, 0.16); border: 1px solid rgba(52, 211, 153, 0.4); color: #6EE7B7; }
+.sf-tree-leaves {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 6px 0 0 46px;
+}
+.sf-tree-leaf {
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  background: rgba(255, 255, 255, 0.04);
+  color: #E2E8F0;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+.sf-tree-leaf:hover {
+  border-color: var(--sf-accent);
+  background: rgba(240, 202, 114, 0.14);
+  color: #FEF3C7;
+}
+.sf-leaf-flash {
+  outline: 2px solid var(--sf-accent) !important;
+  outline-offset: 3px;
+  box-shadow: 0 0 0 6px rgba(240, 202, 114, 0.18) !important;
+}
+
+/* ③ 중단원 통합 동등 비교 암기표 */
+.sf-gmemo-card {
+  margin: 0 0 18px;
+  padding: 16px 18px;
+  background: rgba(20, 25, 38, 0.96);
+  border: 1px solid rgba(240, 202, 114, 0.36);
+  border-left: 4px solid var(--sf-accent);
+  border-radius: 12px;
+}
+.sf-gmemo-card:empty { display: none; }
+.sf-gmemo-hd { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-bottom: 6px; }
+.sf-gmemo-badge {
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: rgba(240, 202, 114, 0.16);
+  border: 1px solid rgba(240, 202, 114, 0.4);
+  color: var(--sf-accent);
+  font-size: 12px;
+  font-weight: 800;
+}
+.sf-gmemo-title { margin: 0; font-size: 1.08em; font-weight: 800; color: #F8FAFC; word-break: keep-all; }
+.sf-gmemo-sub { margin: 0 0 12px; font-size: 13.5px; color: var(--sf-muted); line-height: 1.6; word-break: keep-all; }
+.sf-gmemo-cap {
+  margin: 14px 0 8px;
+  font-size: 13.5px;
+  font-weight: 800;
+  color: #7DD3FC;
+}
+.sf-gmemo-wrap {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  border: 1px solid var(--sf-line);
+  border-radius: 10px;
+}
+.sf-gmemo-tbl {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13.5px;
+  line-height: 1.65;
+  word-break: keep-all;
+}
+.sf-gmemo-tbl thead th {
+  padding: 9px 11px;
+  background: rgba(15, 20, 32, 0.96);
+  color: var(--sf-accent);
+  font-weight: 800;
+  text-align: left;
+  border-bottom: 1px solid var(--sf-line);
+  white-space: nowrap;
+}
+.sf-gmemo-tbl tbody th.is-key {
+  padding: 9px 11px;
+  background: rgba(255, 255, 255, 0.03);
+  color: #F8FAFC;
+  font-weight: 800;
+  text-align: left;
+  border-bottom: 1px solid rgba(42, 50, 66, 0.65);
+  white-space: nowrap;
+}
+.sf-gmemo-tbl tbody td {
+  padding: 9px 11px;
+  color: #E2E8F0;
+  border-bottom: 1px solid rgba(42, 50, 66, 0.65);
+}
+.sf-gmemo-tbl tbody tr:last-child th,
+.sf-gmemo-tbl tbody tr:last-child td { border-bottom: 0; }
+
+@media (max-width: 640px) {
+  .sf-grp-strip { padding: 8px 10px; }
+  .sf-grp-chips { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
+  .sf-grp-chips::-webkit-scrollbar { display: none; }
+  .sf-grp-chip { flex: none; font-size: 12.2px; padding: 5px 9px; }
+  .sf-tree-card { padding: 12px; }
+  .sf-tree-l2 { padding-left: 10px; }
+  .sf-tree-l3 { padding-left: 20px; }
+  .sf-tree-leaves { padding-left: 24px; }
+  .sf-gmemo-card { padding: 12px; }
+  .sf-gmemo-tbl { font-size: 12.5px; }
 }
