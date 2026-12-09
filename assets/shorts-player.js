@@ -13,11 +13,17 @@
 (function (global) {
   'use strict';
 
-  var VERSION = '1.0.0';
+  var VERSION = '1.1.0';
+  var ASSET_VER = '0.10.0';
   var STORE_KEY = 'si_shorts';
   var RATES = [1, 1.25, 1.5];
   var COMPLETE_RATIO = 0.85;
   var doc = global.document;
+
+  function withVer(url) {
+    if (!url) return '';
+    return url + (url.indexOf('?') >= 0 ? '&v=' : '?v=') + ASSET_VER;
+  }
 
   /* =========================================================================
    * 숏츠 카탈로그 — Part 1~7 전 55/55 소단원 100% 완주 (+ 7대 파트 개요 7편 = 62편)
@@ -32,6 +38,7 @@
       tier: 'A',
       exams: 5,
       dur: 175,
+      hasVertical: true,
       trap: "'신뢰성'은 정보보호 3대 목표(CIA)가 아니며, 부인(Repudiation)과 재전송(Replaying)은 적극적 공격으로 무결성 위협에 포함된다."
     },
     {
@@ -123,6 +130,7 @@
       tier: 'A',
       exams: 6,
       dur: 307,
+      hasVertical: true,
       trap: 'RC4·A5/1·AES-CFB는 스트림, RC5·IDEA·Blowfish는 블록 암호이며 모든 블록 암호가 Feistel은 아니다(AES·ARIA는 SPN).'
     },
     {
@@ -143,6 +151,7 @@
       tier: 'S',
       exams: 10,
       dur: 189,
+      hasVertical: true,
       trap: 'CFB·OFB·CTR은 복호화에도 복호 함수(DK)가 아닌 암호화 함수(EK)를 쓰며, CCM은 CTR+CBC-MAC에 동일한 키 1개를 사용한다.'
     },
     {
@@ -153,6 +162,7 @@
       tier: 'S',
       exams: 19,
       dur: 230,
+      hasVertical: true,
       trap: 'Diffie-Hellman은 키 교환 전용이라 전자서명 불가 + 상대 인증이 없어 MITM에 취약하다.'
     },
     {
@@ -815,12 +825,26 @@
 
   function buildCard(meta, existingCaWrap) {
     var rootPath = assetRoot();
-    var srcUrl = meta.src || (rootPath + 'assets/videos/' + meta.id + '.mp4');
-    var posterUrl = meta.poster !== undefined ? meta.poster : (rootPath + 'assets/videos/posters/' + meta.id + '.jpg');
+    var hasVert = !!meta.hasVertical;
+    var isVertical = !!(hasVert && global.innerWidth <= 768);
 
-    var card = el('div', 'sp-card' + (existingCaWrap ? ' has-ca' : ''));
+    function resolveMedia(vert) {
+      var suffix = (vert && hasVert) ? '-m' : '';
+      var rawSrc = meta.src || (rootPath + 'assets/videos/' + meta.id + suffix + '.mp4');
+      var rawPoster = meta.poster !== undefined
+        ? meta.poster
+        : (rootPath + 'assets/videos/posters/' + meta.id + suffix + '.jpg');
+      return { src: withVer(rawSrc), poster: withVer(rawPoster) };
+    }
+
+    var media = resolveMedia(isVertical);
+    var srcUrl = media.src;
+    var posterUrl = media.poster;
+
+    var card = el('div', 'sp-card' + (existingCaWrap ? ' has-ca' : '') + (isVertical ? ' is-vertical' : ''));
     card.setAttribute('data-sp-mounted', '1');
     card.setAttribute('data-short-id', meta.id);
+    if (hasVert) card.setAttribute('data-orient', isVertical ? 'vertical' : 'landscape');
 
     // 1. 헤더 (탭 전환 또는 단일 숏츠 배지 + 메타)
     var head = el('div', 'sp-head');
@@ -862,6 +886,24 @@
     }
 
     var headRight = el('div', 'sp-head-meta');
+    var orientVertBtn = null;
+    var orientLandBtn = null;
+    if (hasVert) {
+      var orientGrp = el('div', 'sp-orient-grp');
+      orientGrp.setAttribute('role', 'group');
+      orientGrp.setAttribute('aria-label', '영상 화면 비율');
+      orientVertBtn = el('button', 'sp-orient-btn' + (isVertical ? ' is-on' : ''), '세로형');
+      orientVertBtn.type = 'button';
+      orientVertBtn.setAttribute('data-orient-btn', 'vertical');
+      orientVertBtn.setAttribute('aria-pressed', isVertical ? 'true' : 'false');
+      orientLandBtn = el('button', 'sp-orient-btn' + (!isVertical ? ' is-on' : ''), '가로형');
+      orientLandBtn.type = 'button';
+      orientLandBtn.setAttribute('data-orient-btn', 'landscape');
+      orientLandBtn.setAttribute('aria-pressed', !isVertical ? 'true' : 'false');
+      orientGrp.appendChild(orientVertBtn);
+      orientGrp.appendChild(orientLandBtn);
+      headRight.appendChild(orientGrp);
+    }
     var examCnt = Number(meta.exams || meta.exam_count || 0);
     if (examCnt > 0) {
       headRight.appendChild(el('span', 'sp-pill is-gold', '핵심'));
@@ -927,6 +969,44 @@
     stage.appendChild(video);
     stage.appendChild(fallback);
     paneShorts.appendChild(stage);
+
+    if (hasVert && orientVertBtn && orientLandBtn) {
+      function setOrient(nextVert) {
+        if (nextVert === isVertical) return;
+        isVertical = nextVert;
+        var savedTime = 0;
+        var wasPlaying = false;
+        try {
+          savedTime = video.currentTime || 0;
+          wasPlaying = !video.paused && !video.ended;
+        } catch (e) { /* 무시 */ }
+        var nextMedia = resolveMedia(isVertical);
+        card.classList.toggle('is-vertical', isVertical);
+        card.setAttribute('data-orient', isVertical ? 'vertical' : 'landscape');
+        orientVertBtn.classList.toggle('is-on', isVertical);
+        orientVertBtn.setAttribute('aria-pressed', isVertical ? 'true' : 'false');
+        orientLandBtn.classList.toggle('is-on', !isVertical);
+        orientLandBtn.setAttribute('aria-pressed', !isVertical ? 'true' : 'false');
+        video.hidden = false;
+        fallback.hidden = true;
+        if (nextMedia.poster) video.poster = nextMedia.poster;
+        video.src = nextMedia.src;
+        video.load();
+        var restore = function () {
+          video.removeEventListener('loadedmetadata', restore);
+          try {
+            if (savedTime > 0 && video.duration && savedTime < video.duration) {
+              video.currentTime = savedTime;
+            }
+            video.playbackRate = state.rate;
+            if (wasPlaying) video.play();
+          } catch (e) { /* 무시 */ }
+        };
+        video.addEventListener('loadedmetadata', restore);
+      }
+      orientVertBtn.addEventListener('click', function () { setOrient(true); });
+      orientLandBtn.addEventListener('click', function () { setOrient(false); });
+    }
 
     if (meta.trap || meta.trap_1line) {
       var trap = el('div', 'sp-trap');

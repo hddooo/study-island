@@ -11,7 +11,7 @@
 (function (global) {
   'use strict';
 
-  var APP_VERSION = 'v0.9.1';
+  var APP_VERSION = 'v0.10.0';
   var COPYRIGHT_TEXT = '© 2026 blockmonkey. All rights reserved.';
 
   var PART_OVERVIEWS = {
@@ -216,8 +216,9 @@
     m.desc.textContent = meta.desc;
     m.err.classList.remove('is-show');
 
-    var src = getRootPrefix() + 'assets/videos/' + meta.file;
-    var poster = getRootPrefix() + 'assets/videos/posters/' + meta.file.replace(/\.mp4$/i, '.jpg');
+    var verQ = '?v=' + APP_VERSION.replace(/^v/, '');
+    var src = getRootPrefix() + 'assets/videos/' + meta.file + verQ;
+    var poster = getRootPrefix() + 'assets/videos/posters/' + meta.file.replace(/\.mp4$/i, '.jpg') + verQ;
     if (m.video.getAttribute('poster') !== poster) {
       m.video.setAttribute('poster', poster);
     }

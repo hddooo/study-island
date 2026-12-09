@@ -182,6 +182,48 @@
   max-width: 100%;
 }
 
+/* 세로형 / 가로형 비율 토글 */
+.sp-orient-grp {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 999px;
+  background: #10131b;
+  border: 1px solid var(--line-hi, #343b4c);
+}
+
+.sp-orient-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 24px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ink-muted, #828d9f);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.2;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.sp-orient-btn:hover,
+.sp-orient-btn:focus-visible {
+  color: var(--ink-strong, #edf1f7);
+  outline: none;
+}
+
+.sp-orient-btn.is-on {
+  background: rgba(56, 189, 248, 0.18);
+  border-color: rgba(56, 189, 248, 0.5);
+  color: #e0f2fe;
+}
+
 /* 비디오 스테이지 */
 .sp-stage {
   position: relative;
@@ -198,6 +240,24 @@
   width: 100%;
   max-height: 460px;
   background: #0b0e14;
+}
+
+/* 네이티브 9:16 세로형 모바일 플레이어 */
+.sp-card.is-vertical .sp-stage {
+  width: 100%;
+  max-width: 380px;
+  margin: 0 auto;
+  aspect-ratio: 9 / 16;
+  max-height: 76dvh;
+  background: #070b13;
+}
+
+.sp-card.is-vertical .sp-video {
+  width: 100%;
+  height: 100%;
+  max-height: 76dvh;
+  object-fit: contain;
+  background: #070b13;
 }
 
 .sp-fallback {
@@ -352,6 +412,15 @@
 @media (max-width: 640px) {
   .sp-card {
     padding: 12px;
+  }
+
+  .sp-card.is-vertical .sp-stage {
+    max-width: 100%;
+    max-height: 78dvh;
+  }
+
+  .sp-card.is-vertical .sp-video {
+    max-height: 78dvh;
   }
 
   .sp-tabs {
