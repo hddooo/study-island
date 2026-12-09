@@ -11,7 +11,7 @@
 (function (global) {
   'use strict';
 
-  var APP_VERSION = 'v0.2.2';
+  var APP_VERSION = 'v0.3.0';
   var COPYRIGHT_TEXT = '© 2026 blockmonkey. All rights reserved.';
 
   var PART_OVERVIEWS = {
