@@ -340,10 +340,117 @@
     return false;
   }
 
+  var STORY_STRIPS = [
+    {
+      id: 'strip-cia',
+      sec: 'p1-1',
+      title: '🎨 4컷 만화로 끝내는 정보보호 3대 목표 (CIA)',
+      subtitle: '영상에서 본 4장면을 한눈에 복습하세요 — 그림을 클릭하면 크게 확대됩니다.',
+      cuts: [
+        { step: '01 기밀성', title: '엿보기 차단 (암호화 · 접근통제)', src: './assets/img/comics/cia-triad_s1.jpg', caption: '스니핑으로 통신선을 엿봐도 암호화된 캡슐이라 못 읽습니다.' },
+        { step: '02 무결성', title: '위변조 탐지 (해시 · MAC · 서명)', src: './assets/img/comics/cia-triad_s2.jpg', caption: '10만원을 100만원으로 고치는 순간 지문(해시)이 깨져 즉시 들통납니다.' },
+        { step: '03 가용성', title: 'DDoS 방어 (이중화 · 백업)', src: './assets/img/comics/cia-triad_s3.jpg', caption: '가짜 요청 폭주를 방패로 막고 예비 서버 이중화로 24/7 유지합니다.' },
+        { step: '04 핵심 비교', title: 'CIA 3대 목표 한눈에', src: './assets/img/comics/cia-triad_s4.jpg', caption: '기밀(자물쇠) · 무결(지문) · 가용(이중화 서버) — 신뢰성은 3대 목표 아님!' }
+      ]
+    },
+    {
+      id: 'strip-feistel',
+      sec: 'p2-4',
+      title: '🎨 4컷 만화로 끝내는 스트림/블록 · Feistel vs SPN',
+      subtitle: '반쪽만 섞어 역함수 없이 푸는 Feistel과 전체를 동시에 섞는 SPN을 그림으로 각인하세요.',
+      cuts: [
+        { step: '01 스트림 vs 블록', title: '1비트 실시간 vs 상자+패딩', src: './assets/img/comics/feistel_s1.jpg', caption: '스트림은 1비트씩 실시간 XOR, 블록은 상자에 빈칸 패딩을 채워 잠급니다.' },
+        { step: '02 Feistel 마법', title: '한쪽(R)만 믹서기 F → 역함수 X', src: './assets/img/comics/feistel_s2.jpg', caption: '안 건드린 R이 그대로 남아 복호화 때도 똑같은 F로 XOR해 원상복구!' },
+        { step: '03 SPN 눈사태', title: '전체 S-Box + P-Box → 역함수 필수', src: './assets/img/comics/feistel_s3.jpg', caption: '1비트 변화가 전체로 퍼져 빠르고 강하지만 되돌릴 역함수가 필수입니다.' },
+        { step: '04 핵심 비교', title: 'Feistel(DES·SEED) vs SPN(AES·ARIA)', src: './assets/img/comics/feistel_s4.jpg', caption: '절반 교차(비가역 OK) vs 전체 동시 처리(역함수 필수)로 딱 구분!' }
+      ]
+    },
+    {
+      id: 'strip-modes',
+      sec: 'p2-6',
+      title: '🎨 4컷 만화로 끝내는 블록 암호 운용 모드 (ECB → GCM)',
+      subtitle: '펭귄 실루엣 노출부터 현대 HTTPS 표준 AES-GCM까지 4컷으로 정리합니다.',
+      cuts: [
+        { step: '01 ECB → CBC', title: '펭귄 패턴 노출 vs IV 사슬 은닉', src: './assets/img/comics/modes_s1.jpg', caption: 'ECB는 같은 평문이 드러나지만 CBC는 IV+앞 암호문 사슬로 패턴을 지웁니다.' },
+        { step: '02 CFB · OFB', title: '스트림화 · OFB 오류 전파 0!', src: './assets/img/comics/modes_s2.jpg', caption: 'OFB는 내부 출력만 되먹임해 잡음이 생겨도 그 1비트만 깨지고 전파가 없습니다.' },
+        { step: '03 CTR · GCM', title: '번호표 병렬 고속도로 + GCM 인증', src: './assets/img/comics/modes_s3.jpg', caption: '#1 #2 #3 번호표로 암·복호 모두 초고속 병렬 + 위변조 인증 태그까지!' },
+        { step: '04 5종 요약', title: 'ECB · CBC · OFB · CTR · GCM', src: './assets/img/comics/modes_s4.jpg', caption: '펭귄(ECB) · 사슬(CBC) · 위성(OFB) · 병렬(CTR) · 인증자물쇠(GCM)!' }
+      ]
+    },
+    {
+      id: 'strip-rsadh',
+      sec: 'p2-7',
+      title: '🎨 4컷 만화로 끝내는 공개키 3대장 (RSA · DH · ECC)',
+      subtitle: '자물쇠 · 물감 섞기 · 12배 초압축 열쇠 비유로 공개키 전체를 끝냅니다.',
+      cuts: [
+        { step: '01 RSA 원리', title: '곱하기 1초, 쪼개기 수억 년', src: './assets/img/comics/rsa-dh_s1.jpg', caption: '공개 자물쇠로 누구나 잠그고, 오직 소인수분해 비밀을 아는 개인키만 엽니다.' },
+        { step: '02 DH 물감 섞기', title: '도청자 앞에서 같은 공유색 완성', src: './assets/img/comics/rsa-dh_s2.jpg', caption: '공개 노랑에 각자 비밀색을 섞어 교환 → 같은 갈색 공유키(단, MITM 취약!).' },
+        { step: '03 ECC 초압축', title: 'ECC 256b = RSA 3072b 안전성', src: './assets/img/comics/rsa-dh_s3.jpg', caption: '무거운 RSA 키를 1/12로 줄여 스마트폰·IoT·TLS 1.3 표준이 되었습니다.' },
+        { step: '04 3대장 요약', title: 'RSA · DH · ECC 한눈에', src: './assets/img/comics/rsa-dh_s4.jpg', caption: 'RSA(소인수분해·범용) · DH(키교환 전용) · ECC(타원곡선·초압축 짧은 키)!' }
+      ]
+    }
+  ];
+
+  function buildStrip(strip) {
+    var box = el('section', 'vc-strip');
+    box.setAttribute('data-vc-strip', strip.id);
+    var hd = el('div', 'vc-strip-hd');
+    hd.appendChild(el('h4', 'vc-strip-title', strip.title));
+    if (strip.subtitle) hd.appendChild(el('p', 'vc-strip-sub', strip.subtitle));
+    box.appendChild(hd);
+
+    var grid = el('div', 'vc-strip-grid');
+    strip.cuts.forEach(function (cut) {
+      var card = el('figure', 'vc-cut');
+      var btn = el('button', 'vc-cut-btn');
+      btn.type = 'button';
+      btn.setAttribute('aria-label', cut.title + ' 크게 보기');
+      var img = el('img', 'vc-cut-img');
+      img.src = cut.src;
+      img.alt = cut.title + ' — ' + cut.caption;
+      img.loading = 'lazy';
+      img.decoding = 'async';
+      btn.appendChild(img);
+      btn.appendChild(el('span', 'vc-cut-step', cut.step));
+      btn.addEventListener('click', function () {
+        openLightbox({
+          src: cut.src,
+          alt: img.alt,
+          badge: cut.step,
+          title: cut.title,
+          caption: cut.caption
+        }, btn);
+      });
+      card.appendChild(btn);
+      var cap = el('figcaption', 'vc-cut-cap');
+      cap.appendChild(el('div', 'vc-cut-t', cut.title));
+      cap.appendChild(el('div', 'vc-cut-d', cut.caption));
+      card.appendChild(cap);
+      grid.appendChild(card);
+    });
+    box.appendChild(grid);
+    return box;
+  }
+
+  function mountStrips() {
+    STORY_STRIPS.forEach(function (strip) {
+      var sec = doc.getElementById(strip.sec);
+      if (!sec || sec.querySelector('[data-vc-strip="' + strip.id + '"]')) return;
+      var fused = sec.querySelector('.fused');
+      if (!fused) return;
+      var def = fused.querySelector(':scope > .fz.def');
+      var anchor = def || fused.querySelector(':scope > .fz.body');
+      var box = buildStrip(strip);
+      if (anchor && anchor.parentNode === fused) fused.insertBefore(box, anchor);
+      else fused.appendChild(box);
+    });
+  }
+
   function mountAll() {
     for (var i = 0; i < ITEMS.length; i++) {
       mountItem(ITEMS[i]);
     }
+    mountStrips();
   }
 
   function bindKeys() {
