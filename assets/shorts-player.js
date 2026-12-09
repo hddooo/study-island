@@ -28,10 +28,10 @@
       id: 'cia-triad',
       sec: 'p1-1',
       part: 'p1',
-      title: '정보보호 3대 목표 (CIA) — 공격·방어 핵심 애니메이션',
+      title: '정보보호 3대 목표 (CIA) — 실시간 계좌 송금 모션 애니메이션',
       tier: 'A',
       exams: 5,
-      dur: 85,
+      dur: 95,
       trap: "'신뢰성'은 정보보호 3대 목표(CIA)가 아니며, 부인(Repudiation)과 재전송(Replaying)은 적극적 공격으로 무결성 위협에 포함된다."
     },
     {
@@ -119,10 +119,10 @@
       id: 'feistel',
       sec: 'p2-4',
       part: 'p2',
-      title: '스트림 vs 블록 · Feistel vs SPN 핵심 원리 애니메이션',
+      title: '스트림 vs 블록 · Feistel vs SPN — 30fps 원리 모션 애니메이션',
       tier: 'A',
       exams: 6,
-      dur: 106,
+      dur: 137,
       trap: 'RC4·A5/1·AES-CFB는 스트림, RC5·IDEA·Blowfish는 블록 암호이며 모든 블록 암호가 Feistel은 아니다(AES·ARIA는 SPN).'
     },
     {
@@ -139,20 +139,20 @@
       id: 'modes',
       sec: 'p2-6',
       part: 'p2',
-      title: '블록 암호 운용 모드 — ECB→CBC→CTR·GCM 핵심 애니메이션',
+      title: '블록 암호 운용 모드 — 펭귄 ECB vs CBC 사슬 vs CTR 병렬 애니메이션',
       tier: 'S',
       exams: 10,
-      dur: 107,
+      dur: 95,
       trap: 'CFB·OFB·CTR은 복호화에도 복호 함수(DK)가 아닌 암호화 함수(EK)를 쓰며, CCM은 CTR+CBC-MAC에 동일한 키 1개를 사용한다.'
     },
     {
       id: 'rsa-dh',
       sec: 'p2-7',
       part: 'p2b',
-      title: '공개키 3대장 — RSA 자물쇠 · DH 물감 섞기 · ECC 짧은 키 애니메이션',
+      title: '공개키 3대장 — RSA 자물쇠 · DH 물감 섞기 · ECC 압축 애니메이션',
       tier: 'S',
       exams: 19,
-      dur: 106,
+      dur: 113,
       trap: 'Diffie-Hellman은 키 교환 전용이라 전자서명 불가 + 상대 인증이 없어 MITM에 취약하다.'
     },
     {
