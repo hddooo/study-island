@@ -119,10 +119,10 @@
       id: 'feistel',
       sec: 'p2-4',
       part: 'p2',
-      title: '블록 vs 스트림 암호 & Feistel vs SPN 내부 구조',
+      title: '블록 vs 스트림 암호 & Feistel 1라운드 복호화 마법 · SPN 눈사태 (24fps 애니메이션)',
       tier: 'A',
       exams: 6,
-      dur: 120,
+      dur: 210,
       trap: 'RC4·A5/1·AES-CFB는 스트림, RC5·IDEA·Blowfish는 블록 암호이며 모든 블록 암호가 Feistel은 아니다(AES·ARIA는 SPN).'
     },
     {
