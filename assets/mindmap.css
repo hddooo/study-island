@@ -1,20 +1,20 @@
 /* ==========================================================================
- * Study Island — 순수 SVG 인터랙티브 마인드맵 CSS (mindmap.css)
+ * Study Island — 3단 지식 마인드맵 다크 테마 CSS (mindmap.css · v2.2)
  * --------------------------------------------------------------------------
- * - study-island-v2.css 다크 팔레트(#0f1117 / #111318 / #161922 /
+ * - Midnight Slate 다크 팔레트(#0f1117 / #111318 / #161922 /
  *   --sky #38bdf8 / --accent #f0ca72 / --ok-ink #34d399) 100% 통일
- * - AGENTS.md 가독성 5대 원칙 준수 (keep-all · 넉넉한 여백 · 명확한 계층)
- * - 840px 단일 정렬 축 · 375px 모바일 가로 오버플로우 0px
+ * - AGENTS.md 가독성 5대 원칙(keep-all · 넉넉한 여백 · 명확한 계층) 준수
+ * - 데스크톱 1280px · 모바일 375px 가로 오버플로우 0px
  * - prefers-reduced-motion 완전 대응
  * ========================================================================== */
 
 :root {
   --mm-bg: #111318;
   --mm-card: #171b26;
-  --mm-card-hi: #1d2332;
+  --mm-card-hi: #1f2636;
   --mm-bar: #141822;
   --mm-line: #252b39;
-  --mm-line-hi: #364055;
+  --mm-line-hi: #384359;
   --mm-ink-strong: #edf1f7;
   --mm-ink: #c2cad8;
   --mm-ink-muted: #8490a4;
@@ -25,21 +25,20 @@
 }
 
 /* --------------------------------------------------------------------------
- * 1. 홈 목차(#toc) 상단 마인드맵 셸
+ * 1. 홈 목차(#toc) 상단 3단 마인드맵 셸
  * -------------------------------------------------------------------------- */
 #mm-toc-shell {
-  max-width: var(--page-w, 840px);
-  margin: 0 auto 18px;
+  max-width: 1160px;
+  width: 100%;
+  margin: 0 auto 20px;
   font-family: var(--font-sans, 'Pretendard Variable', 'Apple SD Gothic Neo', sans-serif);
   word-break: keep-all;
 }
 
-/* 목차 뷰(v-toc)가 아닐 때는 숨김 */
 body:not(.v-toc) #mm-toc-shell {
   display: none !important;
 }
 
-/* 마인드맵 탭 활성 시 기존 목록(#toc) 숨김 */
 body.v-toc.mm-toc-map #toc {
   display: none !important;
 }
@@ -51,7 +50,7 @@ body.v-toc.mm-toc-map #toc {
   flex-wrap: wrap;
   gap: 10px 14px;
   margin-bottom: 12px;
-  padding: 8px 12px;
+  padding: 9px 14px;
   background: var(--surface, #161922);
   border: 1px solid var(--mm-line);
   border-radius: 12px;
@@ -89,14 +88,15 @@ body.v-toc.mm-toc-map #toc {
 }
 
 .mm-tab[aria-selected="true"] {
-  background: rgba(56, 189, 248, 0.14);
-  border-color: rgba(56, 189, 248, 0.42);
+  background: rgba(56, 189, 248, 0.15);
+  border-color: rgba(56, 189, 248, 0.44);
   color: #e0f2fe;
 }
 
 .mm-tab:focus-visible,
 .mm-btn:focus-visible,
-.mm-pill-link:focus-visible {
+.mm-pill-link:focus-visible,
+.mm-search:focus-visible {
   outline: 2px solid var(--mm-sky);
   outline-offset: 2px;
 }
@@ -112,7 +112,7 @@ body.v-toc.mm-toc-map #toc {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 4px 9px;
+  padding: 4px 10px;
   border-radius: 999px;
   background: var(--mm-bg);
   border: 1px solid var(--mm-line);
@@ -124,31 +124,31 @@ body.v-toc.mm-toc-map #toc {
 
 .mm-stat-chip.is-ok {
   color: #86dfa1;
-  border-color: rgba(52, 211, 153, 0.32);
-  background: rgba(52, 211, 153, 0.08);
+  border-color: rgba(52, 211, 153, 0.34);
+  background: rgba(52, 211, 153, 0.09);
 }
 
 .mm-stat-chip.is-hard {
   color: #f6df9e;
-  border-color: rgba(240, 202, 114, 0.34);
-  background: rgba(240, 202, 114, 0.08);
+  border-color: rgba(240, 202, 114, 0.36);
+  background: rgba(240, 202, 114, 0.09);
 }
 
 .mm-stat-chip.is-short {
   color: #7dd3fc;
-  border-color: rgba(56, 189, 248, 0.34);
-  background: rgba(56, 189, 248, 0.08);
+  border-color: rgba(56, 189, 248, 0.36);
+  background: rgba(56, 189, 248, 0.09);
 }
 
 /* --------------------------------------------------------------------------
- * 2. 공통 마인드맵 카드 컨테이너 (TOC 캔버스 + 소단원 개념 마인드맵)
+ * 2. 마인드맵 패널 · 툴바 · 깊이 전환 · 검색 · 줌 컨트롤
  * -------------------------------------------------------------------------- */
 .mm-panel {
   background: var(--mm-bg);
   border: 1px solid var(--mm-line);
   border-radius: 14px;
   overflow: hidden;
-  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.34);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.38);
 }
 
 .mm-panel-hd {
@@ -162,19 +162,25 @@ body.v-toc.mm-toc-map #toc {
   border-bottom: 1px solid var(--mm-line);
 }
 
-.mm-hd-left {
+.mm-subbar {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   flex-wrap: wrap;
-  gap: 8px;
-  min-width: 0;
+  gap: 8px 12px;
+  padding: 9px 16px;
+  background: rgba(17, 20, 28, 0.92);
+  border-bottom: 1px solid var(--mm-line);
 }
 
-.mm-hd-right {
+.mm-hd-left,
+.mm-hd-right,
+.mm-ctrl-group {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 6px 8px;
+  min-width: 0;
 }
 
 .mm-dot {
@@ -187,7 +193,7 @@ body.v-toc.mm-toc-map #toc {
 }
 
 .mm-hd-title {
-  font-size: 14px;
+  font-size: 14.5px;
   font-weight: 800;
   color: var(--mm-ink-strong);
   letter-spacing: -0.015em;
@@ -196,7 +202,7 @@ body.v-toc.mm-toc-map #toc {
 .mm-hd-badge {
   display: inline-flex;
   align-items: center;
-  padding: 2px 8px;
+  padding: 2px 9px;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.05);
   border: 1px solid var(--mm-line-hi);
@@ -206,10 +212,126 @@ body.v-toc.mm-toc-map #toc {
   white-space: nowrap;
 }
 
+/* 깊이 전환 세그먼트 */
+.mm-depth-seg {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px;
+  background: var(--mm-bg);
+  border: 1px solid var(--mm-line);
+  border-radius: 8px;
+}
+
+.mm-depth-btn {
+  appearance: none;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--mm-ink-muted);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+.mm-depth-btn:hover {
+  color: var(--mm-ink-strong);
+}
+
+.mm-depth-btn.is-on {
+  background: rgba(240, 202, 114, 0.16);
+  border-color: rgba(240, 202, 114, 0.45);
+  color: #fef3c7;
+}
+
+/* 마인드맵 실시간 검색 */
+.mm-search-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1 1 220px;
+  max-width: 340px;
+  min-width: 170px;
+}
+
+.mm-search {
+  width: 100%;
+  height: 32px;
+  padding: 0 30px 0 11px;
+  border-radius: 8px;
+  border: 1px solid var(--mm-line-hi);
+  background: var(--mm-bg);
+  color: var(--mm-ink-strong);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.mm-search::placeholder {
+  color: #6b768b;
+}
+
+.mm-search::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.mm-search-clear {
+  position: absolute;
+  right: 6px;
+  appearance: none;
+  width: 20px;
+  height: 20px;
+  border: none;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--mm-ink);
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+  display: none;
+  align-items: center;
+  justify-content: center;
+}
+
+.mm-search-clear.is-show {
+  display: inline-flex;
+}
+
+.mm-match-chip {
+  display: none;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.14);
+  border: 1px solid rgba(56, 189, 248, 0.42);
+  color: #bae6fd;
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.mm-match-chip.is-show {
+  display: inline-flex;
+}
+
+.mm-match-chip.is-empty {
+  background: rgba(248, 113, 113, 0.14);
+  border-color: rgba(248, 113, 113, 0.4);
+  color: #fca5a5;
+}
+
+/* 공통 버튼 · 줌 컨트롤 */
 .mm-btn {
   appearance: none;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 5px;
   padding: 5px 11px;
   border-radius: 8px;
@@ -232,13 +354,13 @@ body.v-toc.mm-toc-map #toc {
 }
 
 .mm-btn.is-back {
-  border-color: rgba(56, 189, 248, 0.42);
-  background: rgba(56, 189, 248, 0.11);
+  border-color: rgba(56, 189, 248, 0.46);
+  background: rgba(56, 189, 248, 0.13);
   color: #bae6fd;
 }
 
 .mm-btn.is-back:hover {
-  background: rgba(56, 189, 248, 0.2);
+  background: rgba(56, 189, 248, 0.22);
   color: #f0f9ff;
 }
 
@@ -246,6 +368,46 @@ body.v-toc.mm-toc-map #toc {
   border-color: rgba(240, 202, 114, 0.56);
   background: rgba(240, 202, 114, 0.16);
   color: #fef3c7;
+}
+
+.mm-zoom-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px;
+  background: var(--mm-bg);
+  border: 1px solid var(--mm-line);
+  border-radius: 8px;
+}
+
+.mm-zbtn {
+  appearance: none;
+  min-width: 28px;
+  height: 26px;
+  padding: 0 7px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--mm-ink);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.mm-zbtn:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--mm-ink-strong);
+}
+
+.mm-zpct {
+  min-width: 42px;
+  text-align: center;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--mm-ink-muted);
+  font-variant-numeric: tabular-nums;
 }
 
 .mm-pill-link {
@@ -270,8 +432,34 @@ body.v-toc.mm-toc-map #toc {
 }
 
 /* --------------------------------------------------------------------------
- * 3. SVG 무대 & 노드 인터랙션
+ * 3. 인터랙티브 줌/팬 뷰포트 & SVG 요소
  * -------------------------------------------------------------------------- */
+.mm-viewport {
+  position: relative;
+  width: 100%;
+  height: 640px;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse 64% 52% at 50% 45%, rgba(56, 189, 248, 0.06), transparent 72%),
+    var(--mm-bg);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.mm-viewport.is-panning {
+  cursor: grabbing;
+}
+
+.mm-pan-layer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+  will-change: transform;
+}
+
 .mm-stage {
   position: relative;
   width: 100%;
@@ -284,18 +472,21 @@ body.v-toc.mm-toc-map #toc {
 
 .mm-svg {
   display: block;
-  width: 100%;
-  height: auto;
-  max-width: 100%;
   user-select: none;
   -webkit-user-select: none;
   font-family: var(--font-sans, 'Pretendard Variable', 'Apple SD Gothic Neo', sans-serif);
 }
 
+.mm-stage .mm-svg {
+  width: 100%;
+  height: auto;
+  max-width: 100%;
+}
+
 .mm-branch {
   fill: none;
   stroke-linecap: round;
-  opacity: 0.78;
+  opacity: 0.76;
   transition: opacity 0.18s ease, stroke-width 0.18s ease;
 }
 
@@ -304,7 +495,7 @@ body.v-toc.mm-toc-map #toc {
 }
 
 .mm-branch.is-dim {
-  opacity: 0.22;
+  opacity: 0.14;
 }
 
 .mm-node {
@@ -314,14 +505,19 @@ body.v-toc.mm-toc-map #toc {
 }
 
 .mm-node.is-dim {
-  opacity: 0.34;
+  opacity: 0.18;
 }
 
 .mm-node-box {
   fill: var(--mm-card);
   stroke: #2c3447;
-  stroke-width: 1.25;
-  transition: fill 0.16s ease, stroke 0.16s ease, stroke-width 0.16s ease;
+  stroke-width: 1.2;
+  transition: fill 0.15s ease, stroke 0.15s ease, stroke-width 0.15s ease;
+}
+
+.mm-node.is-leaf .mm-node-box {
+  fill: #141823;
+  stroke: #262e40;
 }
 
 .mm-node:hover .mm-node-box,
@@ -331,8 +527,9 @@ body.v-toc.mm-toc-map #toc {
   stroke-width: 1.9;
 }
 
-.mm-node.is-selected .mm-node-box {
-  fill: #1b2538;
+.mm-node.is-selected .mm-node-box,
+.mm-node.is-match .mm-node-box {
+  fill: #1c273b;
   stroke: var(--mm-node-accent, #38bdf8);
   stroke-width: 2.3;
 }
@@ -343,10 +540,14 @@ body.v-toc.mm-toc-map #toc {
   letter-spacing: -0.02em;
 }
 
-.mm-node-sub {
-  fill: var(--mm-ink-muted);
+.mm-node.is-leaf .mm-node-title {
+  fill: #dbe3f0;
   font-weight: 600;
-  letter-spacing: -0.01em;
+}
+
+.mm-node.is-match .mm-node-title {
+  fill: #ffffff;
+  font-weight: 800;
 }
 
 .mm-hub-ring {
@@ -357,7 +558,7 @@ body.v-toc.mm-toc-map #toc {
 .mm-hub-glow {
   fill: none;
   stroke-width: 8;
-  opacity: 0.14;
+  opacity: 0.15;
 }
 
 .mm-hub-title {
@@ -379,7 +580,7 @@ body.v-toc.mm-toc-map #toc {
   gap: 8px 14px;
   padding: 9px 16px;
   border-top: 1px solid var(--mm-line);
-  background: rgba(15, 17, 23, 0.68);
+  background: rgba(15, 17, 23, 0.72);
   font-size: 12px;
   color: var(--mm-ink-muted);
   line-height: 1.5;
@@ -420,7 +621,7 @@ body.v-toc.mm-toc-map #toc {
   gap: 8px;
   padding: 8px 16px;
   background: rgba(240, 202, 114, 0.1);
-  border-top: 1px solid rgba(240, 202, 114, 0.32);
+  border-top: 1px solid rgba(240, 202, 114, 0.34);
   color: #fef3c7;
   font-size: 12.5px;
   font-weight: 700;
@@ -448,24 +649,27 @@ body.v-toc.mm-toc-map #toc {
   background: rgba(240, 202, 114, 0.28);
 }
 
-/* 집중 필터로 숨겨진 타 가지 카드 */
 .mm-filter-hide {
   display: none !important;
 }
 
-/* 클릭 점프 대상 카드 하이라이트 링 */
 .mm-card-focus {
   position: relative;
-  border-radius: 11px;
+  border-radius: 10px;
   box-shadow:
     0 0 0 2px var(--mm-focus-color, #38bdf8),
-    0 0 22px rgba(56, 189, 248, 0.24) !important;
+    0 0 22px rgba(56, 189, 248, 0.28) !important;
   transition: box-shadow 0.24s ease;
+}
+
+tr.mm-card-focus td {
+  background: rgba(56, 189, 248, 0.16) !important;
+  color: #f8fafc !important;
 }
 
 @keyframes mmPulseRing {
   0% {
-    box-shadow: 0 0 0 0 rgba(56, 189, 248, 0.52), 0 0 0 2px var(--mm-focus-color, #38bdf8);
+    box-shadow: 0 0 0 0 rgba(56, 189, 248, 0.54), 0 0 0 2px var(--mm-focus-color, #38bdf8);
   }
   70% {
     box-shadow: 0 0 0 9px rgba(56, 189, 248, 0), 0 0 0 2px var(--mm-focus-color, #38bdf8);
@@ -480,7 +684,7 @@ body.v-toc.mm-toc-map #toc {
 }
 
 /* --------------------------------------------------------------------------
- * 5. 모바일 (≤ 640px · 375px 오버플로우 0px 보장)
+ * 5. 모바일 (≤ 640px · 375px 가로 오버플로우 0px 보장)
  * -------------------------------------------------------------------------- */
 @media (max-width: 640px) {
   .mm-toc-bar {
@@ -497,39 +701,47 @@ body.v-toc.mm-toc-map #toc {
   .mm-tab {
     text-align: center;
     padding: 8px 10px;
-    font-size: 13.5px;
+    font-size: 13px;
   }
 
-  .mm-toc-stats {
-    width: 100%;
-    justify-content: flex-start;
-  }
-
-  .mm-panel-hd {
-    padding: 10px 12px;
+  .mm-panel-hd,
+  .mm-subbar {
+    padding: 9px 11px;
     gap: 8px;
   }
 
-  .mm-hd-title {
-    font-size: 13.5px;
+  .mm-search-wrap {
+    flex: 1 1 100%;
+    max-width: 100%;
   }
 
-  .mm-btn {
-    padding: 5px 9px;
+  .mm-search {
+    height: 36px;
+    font-size: 14px;
+  }
+
+  .mm-depth-seg {
+    flex: 1 1 auto;
+  }
+
+  .mm-depth-btn {
+    flex: 1;
+    text-align: center;
+    padding: 5px 8px;
     font-size: 12px;
   }
 
-  .mm-stage {
-    padding: 6px 4px 8px;
+  .mm-viewport {
+    height: 520px;
   }
 
   .mm-legend {
-    padding: 8px 12px;
+    padding: 8px 11px;
     font-size: 11.5px;
   }
 
   .mm-focus-bar {
-    padding: 8px 12px;
+    padding: 8px 11px;
     font-size: 12px;
   }
 }
@@ -540,7 +752,7 @@ body.v-toc.mm-toc-map #toc {
 @media (prefers-reduced-motion: reduce) {
   .mm-tab,
   .mm-btn,
-  .mm-pill-link,
+  .mm-depth-btn,
   .mm-branch,
   .mm-node,
   .mm-node-box,

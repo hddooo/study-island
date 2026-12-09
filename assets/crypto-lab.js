@@ -94,6 +94,11 @@
     return s;
   }
 
+  function euro(n) {
+    var d = Math.abs(Math.floor(n)) % 10;
+    return (d === 0 || d === 3 || d === 6) ? '으로' : '로';
+  }
+
   // ------------------------------------------------------------------ DOM / SVG 유틸
   function el(tag, cls, text) {
     var e = doc.createElement(tag);
@@ -244,14 +249,14 @@
 
     var inp1 = el('div', 'cl-inputs');
     inp1.appendChild(makeNumField('숫자 a', st.a, 0, 9999, function (v) { st.a = v; renderActiveTab(); }));
-    inp1.appendChild(makeNumField('나누는 수 m', st.m, 2, 200, function (v) { st.m = v; renderActiveTab(); }));
+    inp1.appendChild(makeNumField('시계 칸수(나눌 수) m', st.m, 2, 200, function (v) { st.m = v; renderActiveTab(); }));
     c1.appendChild(inp1);
 
     var q = Math.floor(st.a / st.m);
     var rem = modPos(st.a, st.m);
     var s1 = el('div', 'cl-steps');
-    s1.appendChild(makeStep('1', ['나눗셈 분해: ', { t: st.a + ' = ' + st.m + ' × ' + q + ' + ' + rem }]));
-    s1.appendChild(makeStep('2', ['시계 바늘이 ' + q + '바퀴 돌고 멈춘 칸: ', { t: st.a + ' mod ' + st.m + ' = ' + rem }]));
+    s1.appendChild(makeStep('1단계', ['나눗셈 분해: ', { t: st.a + ' ÷ ' + st.m + ' = 몫 ' + q + ', 나머지 ' + rem }]));
+    s1.appendChild(makeStep('2단계', ['시계 바늘이 ' + q + '바퀴 돌고 멈춘 칸 (' + st.m + euro(st.m) + ' 나눈 나머지): ', { t: st.a + ' mod ' + st.m + ' = ' + rem }]));
     c1.appendChild(s1);
     c1.appendChild(buildClockSvg(st.a, st.m, rem));
     root.appendChild(c1);
@@ -290,9 +295,9 @@
     // 1-3. 모듈러 역원
     var c3 = el('div', 'cl-card');
     var hd3 = el('div', 'cl-card-hd');
-    hd3.appendChild(el('h5', 'cl-card-title', '3) 모듈러 역원 (e × ? ≡ 1 mod φ)'));
+    hd3.appendChild(el('h5', 'cl-card-title', '3) 모듈러 역원 — e × ? 를 φ로 나눈 나머지가 1 되는 수'));
     c3.appendChild(hd3);
-    c3.appendChild(el('p', 'cl-card-desc', 'RSA 개인키 d를 구하는 핵심 암산입니다. φ의 배수 + 1 이 e로 나누어떨어지는 가장 작은 수를 찾습니다.'));
+    c3.appendChild(el('p', 'cl-card-desc', 'RSA 개인키 d를 구하는 핵심 암산입니다. "시계 칸수(φ)의 배수 + 1" 중 e로 딱 나누어떨어지는 가장 작은 수를 찾습니다.'));
     c3.appendChild(makePresetRow([
       { label: '3×? ≡ 1 (mod 20)', e: 3, phi: 20 },
       { label: '4×? ≡ 1 (mod 17)', e: 4, phi: 17 },
@@ -312,17 +317,21 @@
     } else {
       var s3 = el('div', 'cl-steps');
       var kFound = (st.ie * inv - 1) / st.iphi;
-      s3.appendChild(makeStep('1', ['서로소 확인: ', { t: 'GCD(' + st.ie + ', ' + st.iphi + ') = 1 ✓' }]));
+      s3.appendChild(makeStep('1단계', ['서로소 확인: ', { t: 'GCD(' + st.ie + ', ' + st.iphi + ') = 1 ✓' }]));
       var trials = [];
       for (var k = 1; k <= Math.min(kFound, 8); k++) {
         var target = st.iphi * k + 1;
         trials.push(target + (target % st.ie === 0 ? ' (÷' + st.ie + '=' + (target / st.ie) + ' ✓)' : ' (X)'));
       }
       if (kFound > 8) trials.push('... → ' + (st.iphi * kFound + 1) + ' (÷' + st.ie + '=' + inv + ' ✓)');
-      s3.appendChild(makeStep('2', ['암산 팁 (φ×k + 1 중 ' + st.ie + '의 배수 찾기): ', { t: trials.join(' · ') }]));
-      s3.appendChild(makeStep('3', ['검산: ', { t: st.ie + ' × ' + inv + ' = ' + (st.ie * inv) + ' = ' + st.iphi + ' × ' + kFound + ' + 1 ≡ 1 (mod ' + st.iphi + ')' }]));
+      s3.appendChild(makeStep('2단계', ['시계 칸수 배수 + 1 중 ' + st.ie + '의 배수 찾기: ', { t: trials.join(' · ') }]));
+      s3.appendChild(makeStep('3단계', [
+        '검산 (' + st.iphi + euro(st.iphi) + ' 나눈 나머지가 1인지 확인): ',
+        { t: st.ie + ' × ' + inv + ' = ' + (st.ie * inv) + ' = ' + st.iphi + ' × ' + kFound + ' + 1' },
+        ' (' + st.iphi + euro(st.iphi) + ' 나눈 나머지 1 ✓)'
+      ]));
       c3.appendChild(s3);
-      c3.appendChild(el('div', 'cl-result-banner is-gold', '정답 역원: d = ' + inv));
+      c3.appendChild(el('div', 'cl-result-banner is-gold', '정답 역원: d = ' + inv + ' (' + st.ie + ' × ' + inv + '을 ' + st.iphi + euro(st.iphi) + ' 나눈 나머지 = 1)'));
     }
     root.appendChild(c3);
 
@@ -599,8 +608,8 @@
     }, function (pr) { return st.g === pr.g && st.p === pr.p && st.a === pr.a && st.b === pr.b; }));
 
     var inps = el('div', 'cl-inputs');
-    inps.appendChild(makeNumField('공개 g', st.g, 2, 100, function (v) { st.g = v; renderActiveTab(); }));
-    inps.appendChild(makeNumField('공개 소수 p', st.p, 3, 500, function (v) { st.p = v; renderActiveTab(); }));
+    inps.appendChild(makeNumField('공개 밑수 g', st.g, 2, 100, function (v) { st.g = v; renderActiveTab(); }));
+    inps.appendChild(makeNumField('시계 칸수(나눌 소수) p', st.p, 3, 500, function (v) { st.p = v; renderActiveTab(); }));
     inps.appendChild(makeNumField('Alice 비밀 a', st.a, 1, 50, function (v) { st.a = v; renderActiveTab(); }));
     inps.appendChild(makeNumField('Bob 비밀 b', st.b, 1, 50, function (v) { st.b = v; renderActiveTab(); }));
     if (st.mitm) {
@@ -617,30 +626,30 @@
     // Alice
     var alice = el('div', 'cl-actor is-alice');
     alice.appendChild(el('span', 'cl-role is-alice', 'Alice (송신자)'));
-    alice.appendChild(el('div', 'cl-actor-line', '1) 비밀 선택: a = ' + st.a + ' (외부 비공개)'));
-    alice.appendChild(el('div', 'cl-actor-line', '2) 공개 값 계산·전송: A = ' + st.g + '^' + st.a + ' mod ' + st.p + ' = ' + A));
+    alice.appendChild(el('div', 'cl-actor-line', '1단계 · 비밀 선택: a = ' + st.a + ' (외부 비공개)'));
+    alice.appendChild(el('div', 'cl-actor-line', '2단계 · 1차 계산·전송: ' + st.g + '^' + st.a + '을 ' + st.p + euro(st.p) + ' 나눈 나머지 A = ' + A));
     if (!st.mitm) {
       var sA = modPow(B, st.a, st.p);
-      alice.appendChild(el('div', 'cl-actor-line', '3) Bob에게 받은 값: B = ' + B));
-      alice.appendChild(el('div', 'cl-actor-line', '4) 공유키: ' + B + '^' + st.a + ' mod ' + st.p + ' = ' + sA));
+      alice.appendChild(el('div', 'cl-actor-line', '3단계 · Bob에게 받은 숫자: B = ' + B));
+      alice.appendChild(el('div', 'cl-actor-line', '4단계 · 내 비밀 한 번 더 곱하기: ' + B + '^' + st.a + '을 ' + st.p + euro(st.p) + ' 나눈 나머지 = ' + sA));
     } else {
       var kAT = modPow(T, st.a, st.p);
-      alice.appendChild(el('div', 'cl-actor-line', '3) 받은 값(실제는 Trudy T): T = ' + T));
-      alice.appendChild(el('div', 'cl-actor-line', '4) 계산 키(Alice↔Trudy): ' + T + '^' + st.a + ' mod ' + st.p + ' = ' + kAT));
+      alice.appendChild(el('div', 'cl-actor-line', '3단계 · 받은 숫자(실제는 Trudy 위조값): T = ' + T));
+      alice.appendChild(el('div', 'cl-actor-line', '4단계 · 계산 키(Alice↔Trudy): ' + T + '^' + st.a + '을 ' + st.p + euro(st.p) + ' 나눈 나머지 = ' + kAT));
     }
     trio.appendChild(alice);
 
     // Trudy
     var trudy = el('div', 'cl-actor is-trudy');
     trudy.appendChild(el('span', 'cl-role is-trudy', st.mitm ? 'Trudy (중간자 공격 중!)' : 'Trudy (도청자)'));
-    trudy.appendChild(el('div', 'cl-actor-line', '공개 확인: g = ' + st.g + ', p = ' + st.p));
-    trudy.appendChild(el('div', 'cl-actor-line', '전선 도청: A = ' + A + ', B = ' + B));
+    trudy.appendChild(el('div', 'cl-actor-line', '공개 규칙 확인: 밑수 g = ' + st.g + ', 시계 칸수 p = ' + st.p));
+    trudy.appendChild(el('div', 'cl-actor-line', '전선 도청 값: A = ' + A + ', B = ' + B));
     if (!st.mitm) {
       trudy.appendChild(el('div', 'cl-actor-line', '차단 원리: 큰 소수 p에서는 A에서 a를 역산하는 이산대수 문제가 극도로 어려워 공유키를 알 수 없습니다.'));
     } else {
       var kTA = modPow(A, st.t, st.p);
       var kTB = modPow(B, st.t, st.p);
-      trudy.appendChild(el('div', 'cl-actor-line', '위조 전송: 자신의 T = ' + st.g + '^' + st.t + ' mod ' + st.p + ' = ' + T + ' 를 양쪽에 대신 전달!'));
+      trudy.appendChild(el('div', 'cl-actor-line', '위조 전송: 자신의 T = ' + st.g + '^' + st.t + ' (' + st.p + euro(st.p) + ' 나눈 나머지 ' + T + ')를 양쪽에 대신 전달!'));
       trudy.appendChild(el('div', 'cl-actor-line', '양쪽 키 탈취: Alice키 = ' + kTA + ' / Bob키 = ' + kTB + ' (복호화 → 엿보기/변조 → 재암호화 전달)'));
     }
     trio.appendChild(trudy);
@@ -648,16 +657,16 @@
     // Bob
     var bob = el('div', 'cl-actor is-bob');
     bob.appendChild(el('span', 'cl-role is-bob', 'Bob (수신자)'));
-    bob.appendChild(el('div', 'cl-actor-line', '1) 비밀 선택: b = ' + st.b + ' (외부 비공개)'));
-    bob.appendChild(el('div', 'cl-actor-line', '2) 공개 값 계산·전송: B = ' + st.g + '^' + st.b + ' mod ' + st.p + ' = ' + B));
+    bob.appendChild(el('div', 'cl-actor-line', '1단계 · 비밀 선택: b = ' + st.b + ' (외부 비공개)'));
+    bob.appendChild(el('div', 'cl-actor-line', '2단계 · 1차 계산·전송: ' + st.g + '^' + st.b + '을 ' + st.p + euro(st.p) + ' 나눈 나머지 B = ' + B));
     if (!st.mitm) {
       var sB = modPow(A, st.b, st.p);
-      bob.appendChild(el('div', 'cl-actor-line', '3) Alice에게 받은 값: A = ' + A));
-      bob.appendChild(el('div', 'cl-actor-line', '4) 공유키: ' + A + '^' + st.b + ' mod ' + st.p + ' = ' + sB));
+      bob.appendChild(el('div', 'cl-actor-line', '3단계 · Alice에게 받은 숫자: A = ' + A));
+      bob.appendChild(el('div', 'cl-actor-line', '4단계 · 내 비밀 한 번 더 곱하기: ' + A + '^' + st.b + '을 ' + st.p + euro(st.p) + ' 나눈 나머지 = ' + sB));
     } else {
       var kBT = modPow(T, st.b, st.p);
-      bob.appendChild(el('div', 'cl-actor-line', '3) 받은 값(실제는 Trudy T): T = ' + T));
-      bob.appendChild(el('div', 'cl-actor-line', '4) 계산 키(Bob↔Trudy): ' + T + '^' + st.b + ' mod ' + st.p + ' = ' + kBT));
+      bob.appendChild(el('div', 'cl-actor-line', '3단계 · 받은 숫자(실제는 Trudy 위조값): T = ' + T));
+      bob.appendChild(el('div', 'cl-actor-line', '4단계 · 계산 키(Bob↔Trudy): ' + T + '^' + st.b + '을 ' + st.p + euro(st.p) + ' 나눈 나머지 = ' + kBT));
     }
     trio.appendChild(bob);
     c1.appendChild(trio);
@@ -666,10 +675,15 @@
       var sAlice = modPow(B, st.a, st.p);
       var sBob = modPow(A, st.b, st.p);
       var steps = el('div', 'cl-steps');
-      steps.appendChild(makeStep('암산', [
-        '공식: ', { t: '(상대 공개값)^(내 비밀키) mod p' },
-        ' → Alice: ', { t: B + '^' + st.a + ' mod ' + st.p + ' = ' + sAlice },
-        ' / Bob: ', { t: A + '^' + st.b + ' mod ' + st.p + ' = ' + sBob }
+      steps.appendChild(makeStep('Alice', [
+        '받은 숫자에 내 비밀 한 번 더 곱하기: ',
+        { t: B + '^' + st.a + ' mod ' + st.p + ' = ' + sAlice },
+        ' (' + st.p + euro(st.p) + ' 나눈 나머지 ' + sAlice + ')'
+      ]));
+      steps.appendChild(makeStep('Bob', [
+        '받은 숫자에 내 비밀 한 번 더 곱하기: ',
+        { t: A + '^' + st.b + ' mod ' + st.p + ' = ' + sBob },
+        ' (' + st.p + euro(st.p) + ' 나눈 나머지 ' + sBob + ')'
       ]));
       c1.appendChild(steps);
       c1.appendChild(el('div', 'cl-result-banner',
@@ -782,18 +796,22 @@
       var dec = modPow(C, d, n);
 
       var steps = el('div', 'cl-steps');
-      steps.appendChild(makeStep('1', ['Alice 공개 모듈러스: ', { t: 'n = p × q = ' + st.p + ' × ' + st.q + ' = ' + n }]));
-      steps.appendChild(makeStep('2', ['오일러 피 함수: ', { t: 'φ(n) = (p−1)(q−1) = ' + (st.p - 1) + ' × ' + (st.q - 1) + ' = ' + phi }]));
-      steps.appendChild(makeStep('3', ['Alice 개인키 d 구하기: ', { t: st.e + ' × d ≡ 1 (mod ' + phi + ')  →  d = ' + d }, ' (' + st.e + '×' + d + '=' + (st.e * d) + ')']));
+      steps.appendChild(makeStep('1단계', ['공개 시계 칸수(n) 만들기: ', { t: 'n = p × q = ' + st.p + ' × ' + st.q + ' = ' + n }]));
+      steps.appendChild(makeStep('2단계', ['비밀 계산판 크기 φ(n): ', { t: '(p−1)(q−1) = ' + (st.p - 1) + ' × ' + (st.q - 1) + ' = ' + phi }]));
+      steps.appendChild(makeStep('3단계', [
+        'Alice 개인키 d 찾기 (' + phi + euro(phi) + ' 나눈 나머지가 1): ',
+        { t: st.e + ' × d ≡ 1 (mod ' + phi + ')  →  d = ' + d },
+        ' (' + st.e + '×' + d + '=' + (st.e * d) + ', ' + phi + euro(phi) + ' 나눈 나머지 1)'
+      ]));
       c1.appendChild(steps);
 
       var trio = el('div', 'cl-trio');
 
       var bob = el('div', 'cl-actor is-bob');
       bob.appendChild(el('span', 'cl-role is-bob', 'Bob (암호화 전송)'));
-      bob.appendChild(el('div', 'cl-actor-line', 'Alice 공개키 확인: (e=' + st.e + ', n=' + n + ')'));
+      bob.appendChild(el('div', 'cl-actor-line', 'Alice 공개키 확인: (e=' + st.e + ', 시계 칸수 n=' + n + ')'));
       bob.appendChild(el('div', 'cl-actor-line', '원본 평문: M = ' + st.m));
-      bob.appendChild(el('div', 'cl-actor-line', '암호화: C = ' + st.m + '^' + st.e + ' mod ' + n + ' = ' + C));
+      bob.appendChild(el('div', 'cl-actor-line', '암호화: ' + st.m + '^' + st.e + '을 ' + n + euro(n) + ' 나눈 나머지 C = ' + C));
       trio.appendChild(bob);
 
       var trudy = el('div', 'cl-actor is-trudy');
@@ -804,9 +822,9 @@
 
       var alice = el('div', 'cl-actor is-alice');
       alice.appendChild(el('span', 'cl-role is-alice', 'Alice (개인키 복호화)'));
-      alice.appendChild(el('div', 'cl-actor-line', '보관 중인 개인키: (d=' + d + ', n=' + n + ')'));
+      alice.appendChild(el('div', 'cl-actor-line', '보관 중인 개인키: (d=' + d + ', 시계 칸수 n=' + n + ')'));
       alice.appendChild(el('div', 'cl-actor-line', '수신 암호문: C = ' + C));
-      alice.appendChild(el('div', 'cl-actor-line', '복호화: M\' = ' + C + '^' + d + ' mod ' + n + ' = ' + dec));
+      alice.appendChild(el('div', 'cl-actor-line', '복호화: ' + C + '^' + d + '을 ' + n + euro(n) + ' 나눈 나머지 M\' = ' + dec));
       trio.appendChild(alice);
 
       c1.appendChild(trio);
