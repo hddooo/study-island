@@ -1,152 +1,1018 @@
 /* ==========================================================================
- * crypto-lab.css — Study Island 암호학 계산 실습실 (Alice · Bob · Trudy)
- * Midnight Slate 다크 팔레트 통일 · AGENTS.md 가독성 5원칙 · 375px 0-overflow
+ * Study Island — 단계별 암호 계산 튜터 CSS (crypto-lab.css · v2.3)
+ * --------------------------------------------------------------------------
+ * - 브릴리언트 / 듀오링고 스타일 '1단계 1빈칸' 집중형 튜터 UI
+ * - Midnight Slate 다크 테마(#0f1117 / #161922 / #38bdf8 / #f0ca72 / #34d399) 통일
+ * - AGENTS.md 가독성 5대 원칙(keep-all · 충분한 여백 · 명확한 계층) 준수
+ * - 데스크톱 1280px · 모바일 375px 가로 오버플로우 0px
+ * - prefers-reduced-motion 완전 대응
  * ========================================================================== */
 
-/* 진입 배너 (홈 #toc 상단) */
+:root {
+  --cl-bg: #111318;
+  --cl-surface: #161922;
+  --cl-surface-2: #1c212e;
+  --cl-recess: #121620;
+  --cl-line: #262d3d;
+  --cl-line-hi: #384359;
+  --cl-ink-strong: #f1f5f9;
+  --cl-ink: #c8d1df;
+  --cl-ink-muted: #8a95aa;
+  --cl-sky: #38bdf8;
+  --cl-sky-bg: rgba(56, 189, 248, 0.13);
+  --cl-sky-bd: rgba(56, 189, 248, 0.42);
+  --cl-gold: #f0ca72;
+  --cl-gold-bg: rgba(240, 202, 114, 0.13);
+  --cl-gold-bd: rgba(240, 202, 114, 0.42);
+  --cl-ok: #34d399;
+  --cl-ok-bg: rgba(52, 211, 153, 0.13);
+  --cl-ok-bd: rgba(52, 211, 153, 0.44);
+  --cl-ng: #f87171;
+  --cl-ng-bg: rgba(248, 113, 113, 0.13);
+  --cl-ng-bd: rgba(248, 113, 113, 0.44);
+}
+
+/* --------------------------------------------------------------------------
+ * 1. 홈 / 소단원 진입 배너 & 버튼
+ * -------------------------------------------------------------------------- */
 #cl-home-bar {
-  display: none;
+  max-width: var(--page-w, 840px);
+  margin: 0 auto 14px;
+  padding: 14px 18px;
+  display: flex;
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 10px 14px;
-  max-width: 840px;
-  margin: 0 auto 14px;
-  padding: 12px 16px;
-  border-radius: 12px;
-  background: linear-gradient(135deg, rgba(56, 189, 248, 0.08), rgba(240, 202, 114, 0.07));
-  border: 1px solid rgba(56, 189, 248, 0.28);
-  box-sizing: border-box;
+  gap: 12px 16px;
+  background: linear-gradient(135deg, #151c29 0%, #161922 65%, #1d1a14 100%);
+  border: 1px solid var(--cl-line-hi);
+  border-radius: 13px;
+  font-family: var(--font-sans, 'Pretendard Variable', 'Apple SD Gothic Neo', sans-serif);
+  word-break: keep-all;
 }
-body.v-toc #cl-home-bar {
-  display: flex;
+
+body:not(.v-toc) #cl-home-bar {
+  display: none !important;
 }
+
 .cl-home-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  flex: 1 1 260px;
+}
+
+.cl-home-title {
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--cl-ink-strong);
+  letter-spacing: -0.015em;
+}
+
+.cl-home-sub {
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--cl-ink-muted);
+}
+
+.cl-home-actions,
+.cl-sec-cta-btns {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.cl-open-btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 15px;
+  border-radius: 9px;
+  border: 1px solid var(--cl-sky-bd);
+  background: var(--cl-sky-bg);
+  color: #e0f2fe;
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 800;
+  line-height: 1.25;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+}
+
+.cl-open-btn:hover {
+  background: rgba(56, 189, 248, 0.22);
+  border-color: var(--cl-sky);
+  color: #ffffff;
+}
+
+.cl-open-btn.is-sm {
+  padding: 6px 11px;
+  font-size: 12.5px;
+}
+
+.cl-sec-cta {
+  margin-top: 14px;
+  padding: 13px 16px;
+  border-radius: 11px;
+  background: #131a26;
+  border: 1px solid var(--cl-line-hi);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  word-break: keep-all;
+}
+
+.cl-sec-cta-txt {
+  font-size: 13.5px;
+  line-height: 1.65;
+  color: var(--cl-ink);
+}
+
+/* --------------------------------------------------------------------------
+ * 2. 모달 셸 (집중형 단일 컬럼 튜터)
+ * -------------------------------------------------------------------------- */
+#cl-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(7, 9, 14, 0.8);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  font-family: var(--font-sans, 'Pretendard Variable', 'Apple SD Gothic Neo', sans-serif);
+  word-break: keep-all;
+}
+
+#cl-modal[hidden] {
+  display: none !important;
+}
+
+.cl-dialog {
+  width: 100%;
+  max-width: 680px;
+  max-height: calc(100vh - 32px);
+  display: flex;
+  flex-direction: column;
+  background: var(--cl-surface);
+  border: 1px solid var(--cl-line-hi);
+  border-radius: 16px;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+  overflow: hidden;
+}
+
+.cl-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 15px 20px 13px;
+  background: var(--cl-bg);
+  border-bottom: 1px solid var(--cl-line);
+}
+
+.cl-head-left {
   display: flex;
   flex-direction: column;
   gap: 3px;
   min-width: 0;
 }
-.cl-home-title {
-  font-size: 0.96em;
+
+.cl-head-title {
+  font-size: 16.5px;
   font-weight: 800;
-  color: #edf1f7;
-  letter-spacing: -0.015em;
-  line-height: 1.4;
-}
-.cl-home-sub {
-  font-size: 0.82em;
-  color: #9aa7bc;
-  line-height: 1.5;
-  word-break: keep-all;
-}
-.cl-home-actions {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px;
+  color: var(--cl-ink-strong);
+  letter-spacing: -0.02em;
 }
 
-/* 공용 진입 CTA 버튼 (홈 · Part 2 · p2-7 하단) */
-.cl-open-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 8px 13px;
-  border-radius: 9px;
-  border: 1px solid rgba(56, 189, 248, 0.48);
-  background: rgba(56, 189, 248, 0.14);
-  color: #e0f2fe;
-  font: inherit;
-  font-size: 0.85em;
+.cl-head-sub {
+  font-size: 12.5px;
+  color: var(--cl-ink-muted);
+  line-height: 1.48;
+}
+
+.cl-close-btn {
+  appearance: none;
+  flex: none;
+  padding: 6px 11px;
+  border-radius: 8px;
+  border: 1px solid var(--cl-line-hi);
+  background: var(--cl-surface-2);
+  color: var(--cl-ink);
+  font-family: inherit;
+  font-size: 12.5px;
   font-weight: 700;
-  line-height: 1.25;
   cursor: pointer;
-  transition: background 0.16s, border-color 0.16s, transform 0.12s;
   white-space: nowrap;
 }
-.cl-open-btn:hover,
-.cl-open-btn:focus-visible {
-  background: rgba(56, 189, 248, 0.24);
-  border-color: #38bdf8;
-  outline: none;
-}
-.cl-open-btn.is-sm {
-  padding: 5px 10px;
-  font-size: 0.79em;
-  border-radius: 7px;
-  background: rgba(255, 255, 255, 0.04);
-  border-color: rgba(148, 163, 184, 0.28);
-  color: #cbd5e1;
-}
-.cl-open-btn.is-sm:hover,
-.cl-open-btn.is-sm:focus-visible {
-  background: rgba(56, 189, 248, 0.16);
-  border-color: rgba(56, 189, 248, 0.5);
-  color: #e0f2fe;
+
+.cl-close-btn:hover {
+  border-color: var(--cl-sky);
+  color: #ffffff;
 }
 
-/* 소단원 내부 바로가기 바 (Part 2 각 단원) */
-.cl-sec-cta {
+/* 4개 코스 탭 */
+.cl-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  padding: 10px 16px;
+  background: #131720;
+  border-bottom: 1px solid var(--cl-line);
+}
+
+.cl-tab {
+  appearance: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--cl-line);
+  background: var(--cl-surface);
+  color: var(--cl-ink-muted);
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  min-width: 0;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.cl-tab:hover {
+  border-color: var(--cl-line-hi);
+  color: var(--cl-ink-strong);
+}
+
+.cl-tab.is-active {
+  border-color: var(--cl-sky);
+  background: rgba(56, 189, 248, 0.14);
+  color: #f0f9ff;
+}
+
+.cl-tab-lv {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 8px 12px;
-  margin-top: 12px;
-  padding: 10px 13px;
-  border-radius: 9px;
-  background: rgba(56, 189, 248, 0.06);
-  border: 1px solid rgba(56, 189, 248, 0.24);
-  box-sizing: border-box;
+  width: 100%;
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--cl-sky);
 }
-.cl-sec-cta-txt {
-  font-size: 0.86em;
-  color: #cbd5e1;
-  line-height: 1.55;
-  word-break: keep-all;
+
+.cl-tab.is-done .cl-tab-lv {
+  color: var(--cl-ok);
 }
-.cl-sec-cta-btns {
+
+.cl-tab-name {
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1.3;
+  color: inherit;
+}
+
+/* 본문 스크롤 영역 */
+.cl-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 18px 20px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* --------------------------------------------------------------------------
+ * 3. 상단 진행바 (Duolingo 스타일 Step X / N)
+ * -------------------------------------------------------------------------- */
+.cl-prog-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cl-prog-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.cl-step-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: var(--cl-sky-bg);
+  border: 1px solid var(--cl-sky-bd);
+  color: #bae6fd;
+  font-size: 12.5px;
+  font-weight: 800;
+}
+
+.cl-step-pill.is-done {
+  background: var(--cl-ok-bg);
+  border-color: var(--cl-ok-bd);
+  color: #a7f3d0;
+}
+
+.cl-step-dots {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.cl-dot-btn {
+  appearance: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  border: 1.5px solid var(--cl-line-hi);
+  background: var(--cl-recess);
+  color: var(--cl-ink-muted);
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.cl-dot-btn.is-now {
+  border-color: var(--cl-sky);
+  background: rgba(56, 189, 248, 0.2);
+  color: #ffffff;
+}
+
+.cl-dot-btn.is-solved {
+  border-color: var(--cl-ok);
+  background: rgba(52, 211, 153, 0.18);
+  color: #a7f3d0;
+}
+
+.cl-dot-btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.cl-prog-track {
+  width: 100%;
+  height: 8px;
+  border-radius: 999px;
+  background: #202634;
+  overflow: hidden;
+}
+
+.cl-prog-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #38bdf8, #34d399);
+  transition: width 0.28s ease;
+}
+
+/* 완료된 이전 스텝 1줄 누적 요약 */
+.cl-recap {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
 }
 
-/* p2-7 하단 '핵심 계산 3공식' 1단계 1줄 가독성 요약 카드 */
-.cl-calc-3 {
+.cl-recap-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: rgba(52, 211, 153, 0.09);
+  border: 1px solid rgba(52, 211, 153, 0.3);
+  color: #a7f3d0;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+/* --------------------------------------------------------------------------
+ * 4. 현재 스텝 집중 카드 (1단계 1빈칸)
+ * -------------------------------------------------------------------------- */
+.cl-stage-card {
+  background: var(--cl-recess);
+  border: 1.5px solid var(--cl-line-hi);
+  border-radius: 14px;
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.cl-actor-strip {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.cl-actor-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--cl-surface-2);
+  border: 1px solid var(--cl-line);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--cl-ink);
+}
+
+.cl-actor-tag.is-alice {
+  border-color: rgba(56, 189, 248, 0.44);
+  background: rgba(56, 189, 248, 0.11);
+  color: #bae6fd;
+}
+
+.cl-actor-tag.is-bob {
+  border-color: rgba(52, 211, 153, 0.44);
+  background: rgba(52, 211, 153, 0.11);
+  color: #a7f3d0;
+}
+
+.cl-actor-tag.is-trudy {
+  border-color: rgba(248, 113, 113, 0.44);
+  background: rgba(248, 113, 113, 0.11);
+  color: #fecaca;
+}
+
+.cl-trudy-bubble {
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: rgba(248, 113, 113, 0.1);
+  border: 1px solid rgba(248, 113, 113, 0.36);
+  color: #fecaca;
+  font-size: 13px;
+  line-height: 1.62;
+  font-weight: 600;
+}
+
+.cl-step-title {
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--cl-ink-strong);
+  line-height: 1.48;
+  letter-spacing: -0.015em;
+}
+
+.cl-step-prompt {
+  font-size: 14.5px;
+  line-height: 1.75;
+  color: var(--cl-ink);
+}
+
+/* 시각 보조 미니 SVG / 칩 영역 */
+.cl-visual {
+  padding: 12px 14px;
+  border-radius: 11px;
+  background: #0f121a;
+  border: 1px solid var(--cl-line);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.cl-visual svg {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+.cl-bit-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-family: var(--font-mono, 'JetBrains Mono', monospace);
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--cl-ink-strong);
+}
+
+.cl-bit-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.cl-bit-lbl {
+  width: 62px;
+  font-family: var(--font-sans, sans-serif);
+  font-size: 12.5px;
+  color: var(--cl-ink-muted);
+}
+
+.cl-bit-cells {
+  display: flex;
+  gap: 6px;
+}
+
+.cl-bit-cell {
+  width: 30px;
+  height: 30px;
+  border-radius: 7px;
+  background: var(--cl-surface-2);
+  border: 1px solid var(--cl-line-hi);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.cl-bit-cell.is-edge {
+  border-color: var(--cl-gold);
+  background: var(--cl-gold-bg);
+  color: #fef3c7;
+}
+
+.cl-bit-cell.is-mid {
+  border-color: var(--cl-sky);
+  background: var(--cl-sky-bg);
+  color: #e0f2fe;
+}
+
+/* 핵심 수식 + 단일 빈칸 박스 */
+.cl-formula-box {
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: #171d2b;
+  border: 1.5px solid #2e3a52;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cl-formula-main {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: 16.5px;
+  font-weight: 800;
+  color: #f8fafc;
+  line-height: 1.5;
+}
+
+.cl-formula-sym {
+  font-size: 12.5px;
+  color: var(--cl-ink-muted);
+  font-family: var(--font-mono, 'JetBrains Mono', monospace);
+}
+
+.cl-blank-input {
+  width: 112px;
+  height: 42px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 2px solid var(--cl-sky);
+  background: #0d111a;
+  color: #ffffff;
+  font-family: var(--font-mono, 'JetBrains Mono', monospace);
+  font-size: 18px;
+  font-weight: 800;
+  text-align: center;
+  outline: none;
+  transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.cl-blank-input:focus {
+  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.24);
+}
+
+.cl-blank-input.is-ok {
+  border-color: var(--cl-ok);
+  background: rgba(52, 211, 153, 0.14);
+  color: #a7f3d0;
+}
+
+.cl-blank-input.is-ng {
+  border-color: var(--cl-ng);
+  background: rgba(248, 113, 113, 0.14);
+  color: #fecaca;
+}
+
+/* 빠른 선택지 3개 */
+.cl-choices-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.cl-choices-lbl {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--cl-ink-muted);
+}
+
+.cl-choices {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.cl-choice-btn {
+  appearance: none;
+  height: 44px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1.5px solid var(--cl-line-hi);
+  background: var(--cl-surface);
+  color: var(--cl-ink-strong);
+  font-family: var(--font-mono, 'JetBrains Mono', monospace);
+  font-size: 16px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background-color 0.14s ease, border-color 0.14s ease, transform 0.1s ease;
+}
+
+.cl-choice-btn:hover {
+  border-color: var(--cl-sky);
+  background: rgba(56, 189, 248, 0.14);
+}
+
+.cl-choice-btn.is-ok {
+  border-color: var(--cl-ok);
+  background: var(--cl-ok-bg);
+  color: #a7f3d0;
+}
+
+.cl-choice-btn.is-ng {
+  border-color: var(--cl-ng);
+  background: var(--cl-ng-bg);
+  color: #fecaca;
+}
+
+/* 액션 버튼 행 */
+.cl-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.cl-btn-primary {
+  appearance: none;
+  padding: 10px 18px;
+  border-radius: 10px;
+  border: 1px solid var(--cl-sky);
+  background: #0ea5e9;
+  color: #06131f;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.14s ease;
+}
+
+.cl-btn-primary:hover {
+  background: #38bdf8;
+}
+
+.cl-btn-primary.is-next {
+  border-color: var(--cl-ok);
+  background: #34d399;
+  color: #052016;
+}
+
+.cl-btn-primary.is-next:hover {
+  background: #6ee7b7;
+}
+
+.cl-btn-hint {
+  appearance: none;
+  padding: 9px 13px;
+  border-radius: 10px;
+  border: 1px solid var(--cl-gold-bd);
+  background: var(--cl-gold-bg);
+  color: #fef3c7;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.cl-btn-hint:hover {
+  background: rgba(240, 202, 114, 0.22);
+}
+
+.cl-btn-skip {
+  appearance: none;
+  margin-left: auto;
+  padding: 9px 13px;
+  border-radius: 10px;
+  border: 1px solid var(--cl-line-hi);
+  background: var(--cl-surface-2);
+  color: var(--cl-ink);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.cl-btn-skip:hover {
+  border-color: var(--cl-gold);
+  color: #fef3c7;
+}
+
+/* 힌트 · 피드백 · 완주 축하 박스 */
+.cl-hint-box {
+  padding: 11px 14px;
+  border-radius: 10px;
+  background: var(--cl-gold-bg);
+  border: 1px solid var(--cl-gold-bd);
+  color: #fef3c7;
+  font-size: 13.5px;
+  line-height: 1.68;
+}
+
+.cl-fb {
+  padding: 12px 15px;
+  border-radius: 11px;
+  font-size: 14px;
+  line-height: 1.68;
+  font-weight: 600;
+}
+
+.cl-fb.is-ok {
+  background: var(--cl-ok-bg);
+  border: 1px solid var(--cl-ok-bd);
+  color: #d1fae5;
+}
+
+.cl-fb.is-ng {
+  background: var(--cl-ng-bg);
+  border: 1px solid var(--cl-ng-bd);
+  color: #fee2e2;
+}
+
+/* 완주 축하 카드 & Trudy MITM 한 컷 체험 */
+.cl-complete-card {
+  padding: 18px 20px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, rgba(52, 211, 153, 0.14) 0%, rgba(56, 189, 248, 0.11) 100%);
+  border: 1.5px solid var(--cl-ok-bd);
   display: flex;
   flex-direction: column;
   gap: 12px;
-  margin-top: 14px;
 }
-.cl-calc-item {
-  padding: 12px 14px;
+
+.cl-complete-title {
+  font-size: 17px;
+  font-weight: 800;
+  color: #ecfdf5;
+  line-height: 1.45;
+}
+
+.cl-complete-desc {
+  font-size: 14px;
+  line-height: 1.72;
+  color: #d1fae5;
+}
+
+.cl-mitm-box {
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: #1c1317;
+  border: 1.5px solid rgba(248, 113, 113, 0.48);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.cl-mitm-row {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr auto 1fr;
+  align-items: center;
+  gap: 6px;
+  text-align: center;
+}
+
+.cl-mitm-node {
+  padding: 9px 8px;
   border-radius: 9px;
-  background: rgba(255, 255, 255, 0.028);
-  border: 1px solid rgba(148, 163, 184, 0.16);
-  border-left: 2.5px solid rgba(240, 202, 114, 0.6);
-  line-height: 1.76;
+  background: var(--cl-surface);
+  border: 1px solid var(--cl-line-hi);
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--cl-ink-strong);
+  line-height: 1.45;
+}
+
+.cl-mitm-node.is-trudy {
+  border-color: var(--cl-ng);
+  background: rgba(248, 113, 113, 0.15);
+  color: #fecaca;
+}
+
+.cl-mitm-arr {
+  font-size: 12px;
+  font-weight: 800;
+  color: #fca5a5;
+  white-space: nowrap;
+}
+
+.cl-mitm-note {
+  font-size: 13px;
+  line-height: 1.65;
+  color: #fecaca;
+}
+
+/* --------------------------------------------------------------------------
+ * 5. 모바일 (≤ 640px · 375px 가로 오버플로우 0px 보장)
+ * -------------------------------------------------------------------------- */
+@media (max-width: 640px) {
+  #cl-home-bar {
+    padding: 12px 14px;
+  }
+
+  .cl-open-btn {
+    width: 100%;
+    justify-content: center;
+  }
+
+  #cl-modal {
+    padding: 8px;
+    align-items: flex-end;
+  }
+
+  .cl-dialog {
+    max-height: calc(100vh - 16px);
+    border-radius: 14px;
+  }
+
+  .cl-head {
+    padding: 12px 14px;
+  }
+
+  .cl-head-title {
+    font-size: 15px;
+  }
+
+  .cl-tabs {
+    grid-template-columns: repeat(2, 1fr);
+    padding: 8px 12px;
+    gap: 6px;
+  }
+
+  .cl-tab {
+    padding: 7px 9px;
+  }
+
+  .cl-body {
+    padding: 14px 12px 18px;
+    gap: 12px;
+  }
+
+  .cl-stage-card {
+    padding: 14px 13px;
+    gap: 12px;
+  }
+
+  .cl-formula-main {
+    font-size: 15px;
+  }
+
+  .cl-blank-input {
+    width: 96px;
+    height: 40px;
+    font-size: 17px;
+  }
+
+  .cl-btn-skip {
+    margin-left: 0;
+    width: 100%;
+    justify-content: center;
+  }
+
+  .cl-mitm-row {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+}
+
+/* --------------------------------------------------------------------------
+ * 6. 모션 최소화 대응
+ * -------------------------------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  .cl-open-btn,
+  .cl-tab,
+  .cl-prog-fill,
+  .cl-blank-input,
+  .cl-choice-btn,
+  .cl-btn-primary {
+    transition: none !important;
+  }
+}
+
+/* --------------------------------------------------------------------------
+ * 7. 개념 카드 직하단 기본 접힘 암산 토글 & 인라인 실습 바 (.cl-inline-bar / .cl-fold)
+ * -------------------------------------------------------------------------- */
+.cl-card-inline {
+  margin-top: 10px;
+  padding-top: 9px;
+  border-top: 1px dashed rgba(148, 163, 184, 0.18);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.cl-inline-bar {
+  margin: 12px 0 14px;
+  padding: 11px 14px;
+  border-radius: 10px;
+  background: rgba(56, 189, 248, 0.045);
+  border: 1px solid rgba(56, 189, 248, 0.22);
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  box-sizing: border-box;
+  max-width: 100%;
+}
+
+.cl-inline-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.cl-fold {
+  margin: 0;
+  border-radius: 8px;
+  background: rgba(15, 19, 29, 0.55);
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  overflow: hidden;
+}
+
+.cl-fold-sum {
+  list-style: none;
+  cursor: pointer;
+  padding: 9px 12px;
+  font-size: 0.88em;
+  font-weight: 700;
+  color: #f6df9e;
+  line-height: 1.5;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  user-select: none;
   word-break: keep-all;
 }
-.cl-calc-hd {
-  font-size: 0.94em;
-  font-weight: 800;
-  color: #f6df9e;
-  margin-bottom: 9px;
-  padding-bottom: 6px;
-  border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+
+.cl-fold-sum::-webkit-details-marker {
+  display: none;
 }
+
+.cl-fold-sum::before {
+  content: '▸';
+  color: #38bdf8;
+  font-size: 0.95em;
+  flex: none;
+}
+
+.cl-fold[open] > .cl-fold-sum::before {
+  content: '▾';
+}
+
+.cl-fold[open] > .cl-fold-sum {
+  border-bottom: 1px solid rgba(148, 163, 184, 0.15);
+}
+
+.cl-fold-body {
+  padding: 12px 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
 .cl-calc-rows {
   display: flex;
   flex-direction: column;
   gap: 8px;
 }
+
 .cl-calc-row {
   display: grid;
   grid-template-columns: 3.4rem minmax(0, 1fr);
   column-gap: 10px;
   align-items: start;
 }
+
 .cl-calc-k {
   display: inline-flex;
   align-items: center;
@@ -164,715 +1030,45 @@ body.v-toc #cl-home-bar {
   line-height: 1.25;
   white-space: nowrap;
 }
+
 .cl-calc-v {
   min-width: 0;
   font-size: 0.9em;
   color: #cbd5e1;
   line-height: 1.76;
+  word-break: keep-all;
   overflow-wrap: anywhere;
 }
+
 .cl-calc-v b {
   color: #edf1f7;
 }
 
-/* ==========================================================================
- * 실습실 모달 오버레이 (#cl-modal)
- * ========================================================================== */
-#cl-modal {
-  position: fixed;
-  inset: 0;
-  z-index: 120;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 16px;
-  background: rgba(7, 9, 14, 0.78);
-  backdrop-filter: blur(5px);
-  box-sizing: border-box;
-}
-#cl-modal[hidden] {
-  display: none;
-}
-.cl-dialog {
-  display: flex;
-  flex-direction: column;
-  width: min(920px, 100%);
-  max-height: calc(100dvh - 32px);
-  border-radius: 14px;
-  background: #131722;
-  border: 1px solid #2b3347;
-  box-shadow: 0 22px 60px rgba(0, 0, 0, 0.62);
-  overflow: hidden;
-  box-sizing: border-box;
-  color: #cfd7e3;
-}
-.cl-dialog *,
-.cl-dialog *::before,
-.cl-dialog *::after {
-  box-sizing: border-box;
-}
-
-/* 모달 헤더 */
-.cl-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 14px 18px 12px;
-  background: #161b28;
-  border-bottom: 1px solid #252c3d;
-  flex: none;
-}
-.cl-head-left {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-.cl-head-title {
-  margin: 0;
-  font-size: 1.05em;
-  font-weight: 800;
-  color: #f2f5fa;
-  letter-spacing: -0.02em;
-  line-height: 1.35;
-}
-.cl-head-sub {
-  font-size: 0.8em;
-  color: #8f9db3;
-  line-height: 1.4;
-}
-.cl-close-btn {
-  flex: none;
-  padding: 6px 11px;
-  border-radius: 8px;
-  border: 1px solid #323b50;
-  background: #1c2231;
-  color: #cbd5e1;
-  font: inherit;
-  font-size: 0.83em;
-  font-weight: 700;
-  cursor: pointer;
-}
-.cl-close-btn:hover,
-.cl-close-btn:focus-visible {
-  background: #273046;
-  color: #fff;
-  outline: none;
-}
-
-/* 5개 탭 네비게이션 */
-.cl-tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  padding: 10px 18px;
-  background: #141824;
-  border-bottom: 1px solid #242b3c;
-  flex: none;
-}
-.cl-tab {
-  padding: 7px 11px;
-  border-radius: 8px;
-  border: 1px solid #2a3245;
-  background: #191f2e;
-  color: #9aa7bc;
-  font: inherit;
-  font-size: 0.82em;
-  font-weight: 700;
-  line-height: 1.3;
-  cursor: pointer;
-  transition: background 0.15s, border-color 0.15s, color 0.15s;
-}
-.cl-tab:hover {
-  color: #e2e8f0;
-  border-color: #3d4863;
-}
-.cl-tab.is-active {
-  background: rgba(56, 189, 248, 0.16);
-  border-color: rgba(56, 189, 248, 0.55);
-  color: #e0f2fe;
-}
-
-/* 스크롤 본문 영역 */
-.cl-body {
-  flex: 1 1 auto;
-  overflow-y: auto;
-  overflow-x: hidden;
-  padding: 16px 18px 22px;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  line-height: 1.74;
-  word-break: keep-all;
-}
-
-/* 공용 패널 카드 */
-.cl-card {
-  padding: 14px 16px;
-  border-radius: 11px;
-  background: #171c29;
-  border: 1px solid #272f42;
-  min-width: 0;
-  max-width: 100%;
-}
-.cl-card-hd {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin: 0 0 10px;
-  padding-bottom: 8px;
-  border-bottom: 1px solid #242b3c;
-}
-.cl-card-title {
-  margin: 0;
-  font-size: 0.96em;
-  font-weight: 800;
-  color: #edf1f7;
-  line-height: 1.4;
-}
-.cl-card-desc {
-  margin: 0 0 12px;
-  font-size: 0.86em;
-  color: #a6b2c6;
-  line-height: 1.65;
-}
-
-/* 프리셋 칩 & 입력 컨트롤 */
-.cl-presets {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  margin-bottom: 10px;
-}
-.cl-preset-lbl {
-  font-size: 0.78em;
-  font-weight: 700;
-  color: #8290a8;
-  margin-right: 2px;
-}
-.cl-chip {
-  padding: 4px 9px;
-  border-radius: 999px;
-  border: 1px solid #2f384e;
-  background: #1b2233;
-  color: #b7c4d8;
-  font: inherit;
-  font-size: 0.78em;
-  font-weight: 600;
-  cursor: pointer;
-}
-.cl-chip:hover,
-.cl-chip.is-on {
-  background: rgba(56, 189, 248, 0.16);
-  border-color: rgba(56, 189, 248, 0.52);
-  color: #e0f2fe;
-}
-
-.cl-inputs {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px 14px;
-  margin-bottom: 12px;
-}
-.cl-field {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 0.85em;
-  font-weight: 700;
-  color: #cbd5e1;
-}
-.cl-num {
-  width: 72px;
-  padding: 5px 8px;
-  border-radius: 7px;
-  border: 1px solid #354059;
-  background: #10141e;
-  color: #f2f5fa;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 0.94em;
-  font-weight: 700;
-  text-align: center;
-}
-.cl-num:focus {
-  outline: 2px solid rgba(56, 189, 248, 0.55);
-  border-color: #38bdf8;
-}
-.cl-num.is-wide {
-  width: 92px;
-}
-
-/* 단계별 암산 박스 */
-.cl-steps {
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-  margin-top: 8px;
-}
-.cl-step {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 8px 10px;
-  align-items: baseline;
-  padding: 8px 11px;
-  border-radius: 8px;
-  background: #131824;
-  border: 1px solid #232a3b;
-  font-size: 0.87em;
-  color: #cbd5e1;
-}
-.cl-step-num {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 22px;
-  height: 22px;
-  padding: 0 6px;
-  border-radius: 6px;
-  background: rgba(56, 189, 248, 0.16);
-  color: #7dd3fc;
-  font-size: 0.78em;
-  font-weight: 800;
-  white-space: nowrap;
-}
-.cl-mono {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-weight: 700;
-  color: #f6df9e;
-  overflow-wrap: anywhere;
-}
-.cl-result-banner {
-  margin-top: 10px;
-  padding: 10px 13px;
-  border-radius: 9px;
-  background: rgba(52, 211, 153, 0.11);
-  border: 1px solid rgba(52, 211, 153, 0.38);
-  color: #a7f3d0;
-  font-size: 0.9em;
-  font-weight: 700;
-  line-height: 1.55;
-}
-.cl-result-banner.is-warn {
-  background: rgba(251, 113, 133, 0.12);
-  border-color: rgba(251, 113, 133, 0.45);
-  color: #fecdd3;
-}
-.cl-result-banner.is-gold {
-  background: rgba(240, 202, 114, 0.11);
-  border-color: rgba(240, 202, 114, 0.42);
-  color: #fde68a;
-}
-
-/* 캐릭터 배지 (Alice · Bob · Trudy) */
-.cl-role {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 2px 9px;
-  border-radius: 999px;
-  font-size: 0.78em;
-  font-weight: 800;
-  white-space: nowrap;
-}
-.cl-role.is-alice {
-  background: rgba(56, 189, 248, 0.16);
-  border: 1px solid rgba(56, 189, 248, 0.44);
-  color: #7dd3fc;
-}
-.cl-role.is-bob {
-  background: rgba(52, 211, 153, 0.16);
-  border: 1px solid rgba(52, 211, 153, 0.44);
-  color: #86dfa1;
-}
-.cl-role.is-trudy {
-  background: rgba(251, 113, 133, 0.16);
-  border: 1px solid rgba(251, 113, 133, 0.46);
-  color: #fda4af;
-}
-
-/* Alice · Trudy · Bob 3열 보드 (DH · RSA) */
-.cl-trio {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
-  margin-top: 10px;
-}
-.cl-actor {
-  padding: 12px;
-  border-radius: 10px;
-  background: #131824;
-  border: 1px solid #262e42;
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-  min-width: 0;
-}
-.cl-actor.is-alice { border-top: 3px solid #38bdf8; }
-.cl-actor.is-trudy { border-top: 3px solid #fb7185; background: #1a151e; }
-.cl-actor.is-bob   { border-top: 3px solid #34d399; }
-.cl-actor-line {
-  font-size: 0.84em;
-  color: #cbd5e1;
-  line-height: 1.6;
-  overflow-wrap: anywhere;
-}
-
-/* MITM 토글 스위치 */
-.cl-mode-bar {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-bottom: 10px;
-}
-.cl-mode-btn {
-  padding: 6px 12px;
-  border-radius: 8px;
-  border: 1px solid #313a50;
-  background: #1a2030;
-  color: #9aa7bc;
-  font: inherit;
-  font-size: 0.82em;
-  font-weight: 700;
-  cursor: pointer;
-}
-.cl-mode-btn.is-on {
-  background: rgba(52, 211, 153, 0.16);
-  border-color: rgba(52, 211, 153, 0.52);
-  color: #a7f3d0;
-}
-.cl-mode-btn.is-danger.is-on {
-  background: rgba(251, 113, 133, 0.18);
-  border-color: rgba(251, 113, 133, 0.58);
-  color: #fecdd3;
-}
-
-/* XOR & DES S-Box 비트 토글 */
-.cl-bit-row {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 8px;
-}
-.cl-bit-lbl {
-  min-width: 78px;
-  font-size: 0.84em;
-  font-weight: 700;
-  color: #cbd5e1;
-}
-.cl-bits {
-  display: inline-flex;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-.cl-bit-btn {
-  width: 38px;
-  height: 38px;
-  border-radius: 8px;
-  border: 1px solid #354059;
-  background: #101520;
-  color: #94a3b8;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 1.05em;
-  font-weight: 800;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-.cl-bit-btn.is-1 {
-  background: rgba(56, 189, 248, 0.2);
-  border-color: #38bdf8;
-  color: #e0f2fe;
-}
-.cl-bit-btn.is-row {
-  background: rgba(240, 202, 114, 0.2);
-  border-color: #f0ca72;
-  color: #fde68a;
-}
-.cl-bit-btn.is-col {
-  background: rgba(56, 189, 248, 0.18);
-  border-color: #38bdf8;
-  color: #bae6fd;
-}
-.cl-bit-out {
-  width: 38px;
-  height: 38px;
-  border-radius: 8px;
-  border: 1px dashed rgba(240, 202, 114, 0.48);
-  background: rgba(240, 202, 114, 0.08);
-  color: #fde68a;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 1.05em;
-  font-weight: 800;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-.cl-bit-out.is-ok {
-  border-color: rgba(52, 211, 153, 0.5);
-  background: rgba(52, 211, 153, 0.1);
-  color: #a7f3d0;
-}
-
-/* DES S1 4×16 표 */
-.cl-sbox-wrap {
-  margin-top: 10px;
-  overflow-x: auto;
-  border-radius: 8px;
-  border: 1px solid #273044;
-  background: #111520;
-}
-.cl-sbox-tbl {
-  width: 100%;
-  border-collapse: collapse;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 0.77em;
-  text-align: center;
-  margin: 0;
-  border: 0;
-}
-.cl-sbox-tbl th,
-.cl-sbox-tbl td {
-  padding: 5px 4px;
-  border: 1px solid #1f2636;
-  color: #8f9db3;
-  min-width: 24px;
-}
-.cl-sbox-tbl th {
-  background: #171d2c;
-  color: #94a3b8;
-  font-weight: 700;
-}
-.cl-sbox-tbl th.is-row-hi {
-  background: rgba(240, 202, 114, 0.22);
-  color: #fde68a;
-}
-.cl-sbox-tbl th.is-col-hi {
-  background: rgba(56, 189, 248, 0.22);
-  color: #bae6fd;
-}
-.cl-sbox-tbl td.is-row-hi {
-  background: rgba(240, 202, 114, 0.07);
-}
-.cl-sbox-tbl td.is-col-hi {
-  background: rgba(56, 189, 248, 0.07);
-}
-.cl-sbox-tbl td.is-hit {
-  background: rgba(52, 211, 153, 0.28);
-  color: #ecfdf5;
-  font-weight: 800;
-  outline: 2px solid #34d399;
-}
-
-/* 시계 / 키 개수 SVG 캔버스 */
-.cl-svg-box {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 8px;
-  border-radius: 9px;
-  background: #111520;
-  border: 1px solid #232b3d;
-  margin-top: 8px;
-  overflow: hidden;
-}
-.cl-svg-box svg {
-  max-width: 100%;
-  height: auto;
-  display: block;
-}
-
-/* 키 개수 비교 바 */
-.cl-key-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-  margin-top: 10px;
-}
-.cl-key-stat {
-  padding: 12px;
-  border-radius: 10px;
-  background: #131824;
-  border: 1px solid #273044;
-}
-.cl-key-val {
-  font-size: 1.55em;
-  font-weight: 800;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  margin: 4px 0;
-}
-.cl-key-val.is-gold { color: #f6df9e; }
-.cl-key-val.is-sky  { color: #7dd3fc; }
-.cl-bar-track {
-  height: 9px;
-  border-radius: 999px;
-  background: #1d2436;
-  overflow: hidden;
-  margin-top: 6px;
-}
-.cl-bar-fill {
-  height: 100%;
-  border-radius: 999px;
-  transition: width 0.2s ease;
-}
-.cl-bar-fill.is-gold { background: #f0ca72; }
-.cl-bar-fill.is-sky  { background: #38bdf8; }
-.cl-slider {
-  width: min(320px, 100%);
-  accent-color: #38bdf8;
-  cursor: pointer;
-}
-
-/* 직접 풀어보기 (즉시 채점) 카드 */
-.cl-quiz {
-  padding: 14px 16px;
-  border-radius: 11px;
-  background: rgba(240, 202, 114, 0.055);
-  border: 1px solid rgba(240, 202, 114, 0.3);
-}
-.cl-quiz-hd {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 10px;
-}
-.cl-quiz-title {
-  font-size: 0.93em;
-  font-weight: 800;
-  color: #f6df9e;
-}
-.cl-quiz-prompt {
-  font-size: 0.87em;
-  color: #e2e8f0;
-  margin-bottom: 10px;
-  line-height: 1.65;
-}
-.cl-quiz-fields {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 12px;
-  margin-bottom: 10px;
-}
-.cl-quiz-input {
-  width: 88px;
-  padding: 6px 9px;
-  border-radius: 7px;
-  border: 1px solid #3c4762;
-  background: #0f131d;
-  color: #f8fafc;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 0.92em;
-  font-weight: 700;
-  text-align: center;
-}
-.cl-quiz-input.is-ok {
-  border-color: #34d399;
-  background: rgba(52, 211, 153, 0.12);
-}
-.cl-quiz-input.is-ng {
-  border-color: #fb7185;
-  background: rgba(251, 113, 133, 0.12);
-}
-.cl-btn-row {
+.cl-fold-foot {
+  padding-top: 8px;
+  border-top: 1px dashed rgba(148, 163, 184, 0.16);
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  align-items: center;
 }
-.cl-btn-primary {
-  padding: 7px 14px;
-  border-radius: 8px;
-  border: 1px solid rgba(240, 202, 114, 0.55);
-  background: rgba(240, 202, 114, 0.18);
-  color: #fde68a;
-  font: inherit;
-  font-size: 0.83em;
-  font-weight: 800;
-  cursor: pointer;
-}
-.cl-btn-primary:hover {
-  background: rgba(240, 202, 114, 0.28);
-}
-.cl-btn-ghost {
-  padding: 7px 12px;
-  border-radius: 8px;
-  border: 1px solid #323b52;
-  background: #1b2232;
-  color: #cbd5e1;
-  font: inherit;
-  font-size: 0.82em;
-  font-weight: 700;
-  cursor: pointer;
-}
-.cl-btn-ghost:hover {
-  background: #252e42;
-}
-.cl-fb {
-  margin-top: 9px;
-  font-size: 0.85em;
-  font-weight: 700;
-  line-height: 1.58;
-  min-height: 1.2em;
-}
-.cl-fb.is-ok { color: #86dfa1; }
-.cl-fb.is-ng { color: #fda4af; }
 
-/* 모바일 (<= 640px) — 375px 0-overflow 보장 */
 @media (max-width: 640px) {
-  #cl-home-bar {
-    padding: 11px 12px;
-    margin-bottom: 12px;
+  .cl-inline-bar {
+    padding: 10px 11px;
   }
-  #cl-modal {
-    padding: 0;
+
+  .cl-inline-bar .cl-open-btn,
+  .cl-card-inline .cl-open-btn {
+    width: auto;
   }
-  .cl-dialog {
-    width: 100%;
-    max-height: 100dvh;
-    height: 100dvh;
-    border-radius: 0;
-    border: 0;
+
+  .cl-calc-row {
+    grid-template-columns: 3.1rem minmax(0, 1fr);
+    column-gap: 8px;
   }
-  .cl-head {
-    padding: 12px 13px 10px;
-  }
-  .cl-tabs {
-    padding: 8px 12px;
-    gap: 5px;
-  }
-  .cl-tab {
-    padding: 6px 9px;
-    font-size: 0.77em;
-  }
-  .cl-body {
-    padding: 12px 12px 24px;
-    gap: 12px;
-  }
-  .cl-card,
-  .cl-quiz {
-    padding: 12px;
-  }
-  .cl-trio,
-  .cl-key-grid {
-    grid-template-columns: 1fr;
-  }
-  .cl-bit-btn,
-  .cl-bit-out {
-    width: 34px;
-    height: 34px;
-    font-size: 0.96em;
-  }
-  .cl-bit-lbl {
-    min-width: 64px;
-    font-size: 0.8em;
+
+  .cl-calc-k {
+    width: 3.1rem;
+    font-size: 11px;
   }
 }
