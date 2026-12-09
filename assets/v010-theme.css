@@ -373,49 +373,19 @@ body.sf-on .sec.on {
   color: var(--ink-strong);
 }
 
-/* 4단(개념·배경·강점·약점) 2열 그리드 — 형식 강박 완화 + 핵심/주의 스캔 강화 */
+/* 4단(개념·배경 · 강점 · 약점 · 사용처) 2열 그리드 — 직관 스캔 강화 */
 .ux-4s {
   gap: 10px;
 }
 
 .ux-4r {
-  grid-template-columns: 3.4rem minmax(0, 1fr);
+  grid-template-columns: 4.8rem minmax(0, 1fr);
   column-gap: 12px;
 }
 
-/* 기술 카드(.ux-detail .ux-tech) 안 '개념' 행은 풀폭 리드 문장으로 띄워 바로 읽히게 정돈 */
-.ux-detail .ux-tech .ux-4r:has(> .ux-4k.is-def) {
-  display: block;
-  padding-bottom: 10px;
-  margin-bottom: 2px;
-  border-bottom: 1px dashed rgba(148, 163, 184, 0.14);
-}
-
-.ux-detail .ux-tech .ux-4r:has(> .ux-4k.is-def) > .ux-4k {
-  display: none;
-}
-
-.ux-detail .ux-tech .ux-4r:has(> .ux-4k.is-def) > .ux-4v {
-  color: var(--ink-strong);
-  font-size: 1.01em;
-  font-weight: 500;
-  line-height: 1.78;
-}
-
-/* 일반 기술 카드의 '배경'은 차분한 보조 한 줄로 눌러 핵심·주의가 먼저 들어오게 */
-.ux-detail .ux-tech .ux-4r:has(> .ux-4k.is-bg) > .ux-4v {
-  color: var(--ink-muted);
-  font-size: 0.92em;
-  line-height: 1.70;
-}
-
-.ux-detail .ux-tech .ux-4r:has(> .ux-4k.is-bg) > .ux-4k {
-  opacity: 0.72;
-}
-
 .ux-4k {
-  width: 3.4rem;
-  min-height: 23px;
+  width: 4.8rem;
+  min-height: 24px;
   margin-top: 3px;
   border-radius: 6px;
   font-size: 11.5px;
@@ -425,9 +395,10 @@ body.sf-on .sec.on {
   color: #cbd5e1;
 }
 
+.ux-4k.is-def,
 .ux-4k.is-concept {
-  background: rgba(56, 189, 248, 0.09);
-  border-color: rgba(56, 189, 248, 0.24);
+  background: rgba(56, 189, 248, 0.12);
+  border-color: rgba(56, 189, 248, 0.30);
   color: #93dafd;
 }
 
@@ -438,20 +409,34 @@ body.sf-on .sec.on {
 }
 
 .ux-4k.is-pro {
-  background: rgba(52, 211, 153, 0.09);
-  border-color: rgba(52, 211, 153, 0.24);
+  background: rgba(52, 211, 153, 0.11);
+  border-color: rgba(52, 211, 153, 0.28);
   color: #86e6be;
 }
 
 .ux-4k.is-con {
-  background: rgba(248, 113, 113, 0.09);
-  border-color: rgba(248, 113, 113, 0.24);
+  background: rgba(248, 113, 113, 0.11);
+  border-color: rgba(248, 113, 113, 0.28);
   color: #f6b0b0;
+}
+
+.ux-4k.is-use {
+  background: rgba(167, 139, 250, 0.13);
+  border-color: rgba(167, 139, 250, 0.34);
+  color: #d8c8ff;
 }
 
 .ux-4v {
   color: var(--ink);
   line-height: 1.80;
+}
+
+.ux-4bg {
+  display: block;
+  margin-top: 5px;
+  color: #a9b6c9;
+  font-size: 0.94em;
+  line-height: 1.72;
 }
 
 /* 이건 외우자 ! 암기 표(.ux-memo) — 차분한 골드 액센트 */
@@ -835,12 +820,12 @@ body.v-toc.mm-mode-map .mm-stage {
   }
 
   .ux-4r {
-    grid-template-columns: 3.3rem minmax(0, 1fr);
-    column-gap: 10px;
+    grid-template-columns: 4.3rem minmax(0, 1fr);
+    column-gap: 9px;
   }
 
   .ux-4k {
-    width: 3.3rem;
+    width: 4.3rem;
     font-size: 11px;
   }
 

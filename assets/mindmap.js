@@ -762,7 +762,7 @@
         var k = kEl.textContent.trim();
         var v = extractNodeText(vEl, false);
         if (!v) return;
-        if (k === '개념') {
+        if (k === '개념' || k === '개념·배경') {
           if (!data.concept) data.concept = shortSentence(v, 110);
           return;
         }
@@ -773,8 +773,8 @@
         }
         if (k === '약점') {
           data.points.push({ kind: 'warn', label: '주의', text: shortSentence(v, 94) });
-        } else if (k === '강점' || k === '쓰임') {
-          data.points.push({ kind: 'pro', label: '핵심', text: shortSentence(v, 94) });
+        } else if (k === '강점' || k === '쓰임' || k === '사용처') {
+          data.points.push({ kind: 'pro', label: k === '사용처' ? '사용처' : '핵심', text: shortSentence(v, 94) });
         } else {
           data.points.push({ kind: 'info', label: k, text: shortSentence(v, 90) });
         }

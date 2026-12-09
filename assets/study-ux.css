@@ -968,7 +968,7 @@ body:not(.quiz) .ux-cloze mark:not(.ux-rev) .gl-a {
 
 .ux-4r {
   display: grid;
-  grid-template-columns: 3.4rem minmax(0, 1fr);
+  grid-template-columns: 4.8rem minmax(0, 1fr);
   column-gap: 10px;
   row-gap: 4px;
   align-items: start;
@@ -980,7 +980,7 @@ body:not(.quiz) .ux-cloze mark:not(.ux-rev) .gl-a {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 3.4rem;
+  width: 4.8rem;
   min-height: 22px;
   margin-top: 3px;
   padding: 2px 6px;
@@ -1019,6 +1019,20 @@ body:not(.quiz) .ux-cloze mark:not(.ux-rev) .gl-a {
   color: #f6d57a;
 }
 
+.ux-4k.is-use {
+  background: rgba(167, 139, 250, 0.15);
+  border-color: rgba(167, 139, 250, 0.40);
+  color: #d8c8ff;
+}
+
+.ux-4bg {
+  display: block;
+  margin-top: 4px;
+  color: #a9b6c9;
+  font-size: 0.94em;
+  line-height: 1.72;
+}
+
 .ux-4v {
   min-width: 0;
   color: var(--ink, #c4cddb);
@@ -1045,12 +1059,12 @@ body:not(.quiz) .ux-cloze mark:not(.ux-rev) .gl-a {
   }
 
   .ux-4r {
-    grid-template-columns: 3.1rem minmax(0, 1fr);
+    grid-template-columns: 4.3rem minmax(0, 1fr);
     column-gap: 8px;
   }
 
   .ux-4k {
-    width: 3.1rem;
+    width: 4.3rem;
     font-size: 11px;
     padding: 2px 4px;
   }
