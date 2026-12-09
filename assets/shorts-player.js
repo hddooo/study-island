@@ -20,7 +20,7 @@
   var doc = global.document;
 
   /* =========================================================================
-   * 숏츠 카탈로그 — Part 1~7 전 과목 33/33 풀 라인업 (직결 기출 214/260)
+   * 숏츠 카탈로그 — Part 1~7 전 과목 33/33 풀 라인업 (핵심 개념 33편)
    * ========================================================================= */
   var CATALOG = [
     /* Part 1 */
@@ -59,7 +59,7 @@
       id: 'sym-asym',
       sec: 'p2-3',
       part: 'p2',
-      title: '대칭키 vs 공개키 — 열쇠 개수 공식과 실전 역할 분담',
+      title: '대칭키 vs 공개키 — 열쇠 개수 공식과 실무 역할 분담',
       tier: 'B',
       exams: 4,
       dur: 35,
@@ -99,7 +99,7 @@
       id: 'rsa-dh',
       sec: 'p2-7',
       part: 'p2b',
-      title: '공개키 3대장(RSA·DH·ECC) & 경채 손계산 1컷',
+      title: '공개키 3대장(RSA·DH·ECC) & 핵심 계산 1컷',
       tier: 'S',
       exams: 19,
       dur: 38,
@@ -445,9 +445,6 @@
   function syncProgressUI() {
     var p = computeProgress();
     var label = '숏츠 진도 ' + p.watched + '/' + p.total + '편 (' + p.pct + '%)';
-    if (p.totalExams > 0) {
-      label += ' · 핵심 기출 ' + p.coveredExams + '/' + p.totalExams + '문항';
-    }
     progressEls.forEach(function (ui) {
       ui.fill.style.width = p.pct + '%';
       ui.text.textContent = label;
@@ -565,7 +562,7 @@
     }
     var examCnt = Number(meta.exams || meta.exam_count || 0);
     if (examCnt > 0) {
-      headRight.appendChild(el('span', 'sp-pill is-gold', '기출 ' + examCnt + '회'));
+      headRight.appendChild(el('span', 'sp-pill is-gold', '핵심'));
     }
     var dur = Number(meta.dur || meta.duration_sec || 0);
     if (dur > 0) {
@@ -631,12 +628,12 @@
 
     if (meta.trap || meta.trap_1line) {
       var trap = el('div', 'sp-trap');
-      trap.appendChild(el('span', 'sp-trap-lbl', '단골 함정'));
+      trap.appendChild(el('span', 'sp-trap-lbl', '주의 포인트'));
       trap.appendChild(el('span', 'sp-trap-txt', meta.trap || meta.trap_1line));
       paneShorts.appendChild(trap);
     }
 
-    // 컨트롤 바: 배속 1x/1.25x/1.5x + 완료 체크 + 바로 기출 풀기
+    // 컨트롤 바: 배속 1x/1.25x/1.5x + 완료 체크 + 연습 문제 풀기
     var bar = el('div', 'sp-bar');
     var rateGroup = el('div', 'sp-rates');
     rateGroup.setAttribute('role', 'group');
@@ -661,10 +658,10 @@
     actions.appendChild(doneBtn);
 
     var examHash = meta.exam_jump_hash || (meta.part ? '#exam-' + meta.part : '#exam-p2');
-    var jump = el('a', 'sp-btn sp-exam', '바로 기출 풀기 →');
+    var jump = el('a', 'sp-btn sp-exam', '연습 문제 풀기 →');
     jump.href = examHash;
     if (meta.sec) jump.setAttribute('data-sec', meta.sec);
-    jump.title = '관련 단원 실전 기출문제로 이동';
+    jump.title = '관련 단원 연습 문제로 이동';
     actions.appendChild(jump);
 
     bar.appendChild(rateGroup);

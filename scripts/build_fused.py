@@ -51,7 +51,7 @@ ROOT = Path(__file__).resolve().parent.parent
 
 H_DEF = "1. 정의"
 H_BODY = "2. 내용"
-H_TIP = "3. (Tip) 시험에는 이렇게 나와요"
+H_TIP = "3. (Tip) 핵심 정리"
 
 SEC_RE = re.compile(
     r'(?P<open><section class="sec" id="(?P<id>[^"]+)"[^>]*>)'
@@ -549,6 +549,22 @@ def apply_exam_fixes(doc: str, fixes: dict, sec_titles: dict[str, str], sec_coun
 
     doc = re.sub(r'<div class="ch" data-c="(p[0-9a-z]+)">.*?<div class="ch-sub"><ul>.*?</ul></div></div>', sync_toc_card, doc, flags=re.S)
 
+    # 사내 공유용 중립화: EXAMS 출처 익명화('연습 문제') 및 QUIZZES 태그 중립화('핵심 포인트')
+    for items in exams.values():
+        for q in items:
+            q["exam"] = "연습 문제"
+            if isinstance(q.get("exp"), str):
+                q["exp"] = (
+                    q["exp"]
+                    .replace("시험 출제 기준 숙지", "핵심 기준 숙지")
+                    .replace("원 시험지", "원문")
+                )
+    for items in quizzes.values():
+        for q in items:
+            tag = q.get("tag")
+            if isinstance(tag, str) and any(k in tag for k in ("기출", "출제", "시험")):
+                q["tag"] = "핵심 포인트"
+
     # JS 데이터 교체
     new_chapters = json.dumps(chapters, ensure_ascii=False, separators=(",", ":"))
     new_quizzes = json.dumps(quizzes, ensure_ascii=False, separators=(",", ":"))
@@ -674,7 +690,7 @@ def tag_high_freq_marks(doc: str) -> tuple[str, int]:
                 hits = exam_hits(sid, mm.group(1))
                 if hits >= 3:
                     hi_count += 1
-                    return f'<span class="hi" data-hits="{hits}" title="기출 {hits}회 출제">{mm.group(0)}</span>'
+                    return f'<span class="hi" data-hits="{hits}" title="핵심 개념">{mm.group(0)}</span>'
                 return mm.group(0)
             out_chunks.append(mark_re.sub(repl, part))
             if idx_p < len(svgs):
@@ -717,6 +733,7 @@ def add_tooltip(doc: str, root: str) -> str:
         f'<script src="{root}assets/shorts-player.js"></script>\n'
         f'<script src="{root}assets/study-ux.js"></script>\n'
         f'<script src="{root}assets/glossary-tip.js"></script>\n'
+        f'<script src="{root}assets/mindmap.js"></script>\n'
         f'{END}\n'
     )
     return doc.replace("</body>", tag + "</body>", 1)
