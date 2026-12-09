@@ -21,13 +21,17 @@
   'use strict';
 
   var doc = global.document;
-  var VERSION = 'v0.1.0';
+  var VERSION = 'v0.2.0';
   var ROOT_LABEL = '정보보호론';
   var BRIDGE_URL = './assets/bridges_55.json';
   var REALWORLD_URL = './assets/realworld_55.json';
+  var QUIZ_BANK_URL = './assets/sec_quiz_bank.json';
+  var GATE_STORE_KEY = 'si_gate';
+  var GATE_SIZE = 5;
+  var GATE_PASS_SCORE = 80;
 
   var TABS = [
-    { id: 'video', num: '①', icon: '🎬', label: '30초 영상' },
+    { id: 'video', num: '①', icon: '🎬', label: '이해 영상' },
     { id: 'read', num: '②', icon: '📖', label: '개념 읽기' },
     { id: 'memo', num: '③', icon: '⭐', label: '이건 외우자 !' },
     { id: 'practice', num: '④', icon: '✏️', label: '연습 문제' }
@@ -65,11 +69,28 @@
 
   var bridges = {};
   var realworld = {};
+  var quizBank = {};
+  var pendingMindmapTarget = null; // { kind: 'part'|'group', id: string }
   var secTab = {};          // sid → 현재 탭 (소단원 이동 시 기본 탭으로 초기화)
-  var groupView = null;     // 허브 화면에서 중단원 단계를 보고 있을 때 group id
-  var pendingGroup = null;  // 중단원 클릭 직후 허브로 이동 중일 때
   var gpsEl = null;
   var observers = {};
+
+  function readGateStore() {
+    try { return JSON.parse(global.localStorage.getItem(GATE_STORE_KEY) || '{}') || {}; }
+    catch (e) { return {}; }
+  }
+  function saveGateResult(sid, score, passed) {
+    try {
+      var st = readGateStore();
+      var prev = st[sid] || { best: 0, passed: false };
+      st[sid] = {
+        best: Math.max(prev.best || 0, score),
+        passed: !!(prev.passed || passed),
+        last: score
+      };
+      global.localStorage.setItem(GATE_STORE_KEY, JSON.stringify(st));
+    } catch (e) { /* noop */ }
+  }
 
   // ------------------------------------------------------------------ 유틸
   function el(tag, cls, text) {
@@ -201,17 +222,39 @@
     trail.scrollLeft = trail.scrollWidth;
   }
 
-  function actRoot() { groupView = null; pendingGroup = null; go(''); }
-  function actHub(c) { return function () { groupView = null; pendingGroup = null; go('hub-' + c); }; }
-  function actGroup(g) {
-    return function () {
-      var hub = hubOfGroup(g);
-      if (!hub) return;
-      pendingGroup = g.id;
-      if (curHash() === 'hub-' + hub) { groupView = g.id; pendingGroup = null; render(); }
-      else go('hub-' + hub);
-    };
+  function applyMindmapTarget(target) {
+    var mm = global.StudyMindmap;
+    if (!mm || !target) return;
+    if (target.kind === 'part' && typeof mm.openPart === 'function') mm.openPart(target.id);
+    else if (target.kind === 'group' && typeof mm.openGroup === 'function') mm.openGroup(target.id);
   }
+
+  function jumpToMindmap(kind, id) {
+    pendingMindmapTarget = { kind: kind, id: id };
+    if (!curHash()) {
+      var t = pendingMindmapTarget;
+      pendingMindmapTarget = null;
+      applyMindmapTarget(t);
+      return;
+    }
+    go('');
+  }
+
+  function actRoot() {
+    pendingMindmapTarget = null;
+    go('');
+    global.setTimeout(function () {
+      var mm = global.StudyMindmap;
+      if (mm && typeof mm.goUp === 'function') {
+        var st = mm.stats ? mm.stats() : null;
+        if (st && st.depth > 0) {
+          for (var i = 0; i < st.depth; i++) mm.goUp();
+        }
+      }
+    }, 60);
+  }
+  function actHub(c) { return function () { jumpToMindmap('part', c === 'p2b' ? 'p2' : c); }; }
+  function actGroup(g) { return function () { if (g && g.id) jumpToMindmap('group', g.id); }; }
   function actSec(sid) {
     return function () {
       if (curHash() === sid) {
@@ -227,28 +270,15 @@
     var root = { label: ROOT_LABEL, level: 'root', act: actRoot };
     var m;
 
-    if (B.classList.contains('v-hub') && (m = h.match(/^hub-(p\d+b?)$/))) {
-      var c = m[1];
-      if (pendingGroup) { groupView = pendingGroup; pendingGroup = null; }
-      var g = groupView && findGroupById(groupView);
-      if (g && hubOfGroup(g) !== c) g = null;
-      if (g) {
-        paintGps([root, { label: partLabel(c), level: 'part', act: actHub(c) },
-          { label: g.name, level: 'group', act: actGroup(g) }], actHub(c));
-      } else {
-        groupView = null;
-        paintGps([root, { label: partLabel(c), level: 'part', act: actHub(c) }], actRoot);
-      }
-      paintGroupPanel(g || null, c);
+    // 구 허브 화면(#hub-p1~p7) 완전 우회 → 마인드맵 해당 대단원(Depth 1)으로 직행
+    if ((m = h.match(/^hub-(p\d+b?)$/))) {
+      jumpToMindmap('part', m[1] === 'p2b' ? 'p2' : m[1]);
       return;
     }
-    groupView = null;
-    pendingGroup = null;
-    paintGroupPanel(null);
 
     if (B.classList.contains('v-qe') && (m = h.match(/^(quiz|exam)-(p\d+b?)$/))) {
       paintGps([root, { label: partLabel(m[2]), level: 'part', act: actHub(m[2]) },
-        { label: m[1] === 'quiz' ? '퀴즈' : '연습 문제', level: 'mode', act: function () { go(h); } }], actHub(m[2]));
+        { label: m[1] === 'quiz' ? '전체 퀴즈' : '전체 연습 문제', level: 'mode', act: function () { go(h); } }], actHub(m[2]));
       return;
     }
     if (B.classList.contains('v-rd')) {
@@ -269,35 +299,6 @@
       }
     }
     paintGps([{ label: ROOT_LABEL, level: 'root', act: actRoot }], null);
-  }
-
-  // 허브 화면 위에 '중단원' 단계 카드 (그 중단원의 소단원 목록)
-  function paintGroupPanel(g, c) {
-    var hub = doc.getElementById('hub');
-    var old = doc.querySelector('.sf-group-panel');
-    if (old && (!g || old.getAttribute('data-group') !== g.id || !hub || old.parentNode !== hub)) {
-      old.parentNode.removeChild(old);
-      old = null;
-    }
-    if (!g || !hub || old) return;
-    var box = el('section', 'sf-group-panel');
-    box.setAttribute('data-group', g.id);
-    box.appendChild(el('div', 'sf-group-kicker', '📂 중단원'));
-    box.appendChild(el('h2', 'sf-group-title', partLabel(c) + ' › ' + g.name));
-    var ol = el('ol', 'sf-group-list');
-    g.secs.forEach(function (sid) {
-      var sec = doc.getElementById(sid);
-      if (!sec) return;
-      var li = el('li');
-      var a = el('a', 'sf-group-link');
-      a.href = '#' + sid;
-      a.appendChild(el('span', 'sf-group-num', sid.replace(/^p/, '').replace('-', '-')));
-      a.appendChild(el('span', 'sf-group-name', secTitle(sec)));
-      li.appendChild(a);
-      ol.appendChild(li);
-    });
-    box.appendChild(ol);
-    hub.insertBefore(box, hub.firstChild);
   }
 
   // ------------------------------------------------------------------ ② 소단원 4탭
@@ -323,10 +324,10 @@
   function buildVideoPane(sec) {
     var pane = el('div', 'sf-pane sf-pane-video');
     pane.setAttribute('data-pane', 'video');
-    pane.appendChild(el('h4', 'sf-pane-hd', '🎬 30초 영상'));
+    pane.appendChild(el('h4', 'sf-pane-hd', '🎬 이해 영상'));
     var slot = el('div', 'sf-video-slot');
     pane.appendChild(slot);
-    pane.appendChild(el('p', 'sf-video-empty', '이 소단원의 30초 영상은 준비 중입니다. 아래 주의 포인트부터 먼저 확인해 보세요.'));
+    pane.appendChild(el('p', 'sf-video-empty', '이 소단원의 이해 영상은 준비 중입니다. 아래 주의 포인트부터 먼저 확인해 보세요.'));
 
     var box = el('div', 'sf-caution');
     box.appendChild(el('div', 'sf-caution-hd', '⚠️ 주의 포인트'));
@@ -347,24 +348,215 @@
     return pane;
   }
 
+  function shuffleCopy(arr) {
+    var a = arr.slice();
+    for (var i = a.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var tmp = a[i]; a[i] = a[j]; a[j] = tmp;
+    }
+    return a;
+  }
+
+  function pickGateQuestions(sid) {
+    var pool = quizBank[sid] || [];
+    if (!pool.length) return [];
+    var concepts = shuffleCopy(pool.filter(function (q) { return q.kind === '개념'; }));
+    var applied = shuffleCopy(pool.filter(function (q) { return q.kind !== '개념'; }));
+    var chosen = [];
+    // 개념 2 + 적용 3 비율 우선 선택
+    while (chosen.length < 2 && concepts.length) chosen.push(concepts.shift());
+    while (chosen.length < GATE_SIZE && applied.length) chosen.push(applied.shift());
+    while (chosen.length < GATE_SIZE && concepts.length) chosen.push(concepts.shift());
+    return chosen.slice(0, GATE_SIZE);
+  }
+
+  function markSectionDone(sec) {
+    if (!sec) return;
+    var btn = sec.querySelector('.sec-bar .b-done');
+    if (btn && !btn.classList.contains('done-on')) {
+      try { btn.click(); } catch (e) { /* noop */ }
+    }
+  }
+
+  function renderGateQuiz(sec) {
+    var pane = sec && sec.querySelector('.sf-pane-practice');
+    if (!pane) return;
+    var body = pane.querySelector('.sf-gate-body');
+    var status = pane.querySelector('.sf-gate-status');
+    if (!body) return;
+    while (body.firstChild) body.removeChild(body.firstChild);
+
+    var sid = sec.id;
+    var qs = pickGateQuestions(sid);
+    var saved = readGateStore()[sid];
+
+    if (!qs.length) {
+      body.appendChild(el('p', 'sf-practice-lead', '연습 문제를 불러오는 중입니다…'));
+      return;
+    }
+
+    var total = qs.length;
+    var state = { answered: 0, correct: 0 };
+
+    function updateStatus() {
+      if (!status) return;
+      if (state.answered === total) {
+        var sc = Math.round((state.correct / total) * 100);
+        status.textContent = sc >= GATE_PASS_SCORE ? ('✓ 통과 (' + sc + '점)') : (sc + '점 · 재도전');
+        status.className = 'sf-gate-status ' + (sc >= GATE_PASS_SCORE ? 'is-pass' : 'is-fail');
+      } else if (saved && saved.passed) {
+        status.textContent = '✓ 이전 통과 (최고 ' + saved.best + '점) · ' + state.answered + '/' + total;
+        status.className = 'sf-gate-status is-pass';
+      } else {
+        status.textContent = '진행 ' + state.answered + ' / ' + total;
+        status.className = 'sf-gate-status';
+      }
+    }
+    updateStatus();
+
+    var list = el('div', 'sf-gate-list');
+    var resultBox = el('div', 'sf-gate-result');
+    resultBox.hidden = true;
+    var nums = ['①', '②', '③', '④', '⑤'];
+
+    qs.forEach(function (q, idx) {
+      var card = el('div', 'sf-gq');
+      var top = el('div', 'sf-gq-top');
+      top.appendChild(el('span', 'sf-gq-num', 'Q' + (idx + 1)));
+      top.appendChild(el('span', 'sf-gq-kind', q.kind || '개념'));
+      card.appendChild(top);
+      card.appendChild(el('p', 'sf-gq-stem', q.stem));
+
+      if (q.img) {
+        var img = el('img', 'sf-gq-img');
+        img.src = q.img;
+        img.alt = '문제 참고 그림';
+        img.loading = 'lazy';
+        card.appendChild(img);
+      }
+
+      var chWrap = el('div', 'sf-gq-choices');
+      var expBox = el('div', 'sf-gq-exp');
+      expBox.hidden = true;
+      var locked = false;
+
+      (q.choices || []).forEach(function (chText, ci) {
+        var btn = el('button', 'sf-gq-ch');
+        btn.type = 'button';
+        btn.appendChild(el('span', 'sf-gq-ci', nums[ci] || String(ci + 1)));
+        btn.appendChild(el('span', 'sf-gq-ct', chText));
+        btn.addEventListener('click', function () {
+          if (locked) return;
+          locked = true;
+          var isOk = (ci + 1) === q.answer;
+          state.answered++;
+          if (isOk) state.correct++;
+          card.classList.add(isOk ? 'is-ok' : 'is-ng');
+
+          [].slice.call(chWrap.querySelectorAll('.sf-gq-ch')).forEach(function (b, bi) {
+            b.disabled = true;
+            if (bi + 1 === q.answer) b.classList.add('is-correct');
+            else if (bi === ci && !isOk) b.classList.add('is-wrong');
+          });
+
+          if (q.exp) {
+            expBox.textContent = (isOk ? '✓ 정답 · ' : '✕ 오답 · ') + q.exp;
+            expBox.className = 'sf-gq-exp ' + (isOk ? 'is-ok' : 'is-ng');
+            expBox.hidden = false;
+          }
+          updateStatus();
+          if (state.answered === total) showResult();
+        });
+        chWrap.appendChild(btn);
+      });
+
+      card.appendChild(chWrap);
+      card.appendChild(expBox);
+      list.appendChild(card);
+    });
+
+    function showResult() {
+      var score = Math.round((state.correct / total) * 100);
+      var passed = score >= GATE_PASS_SCORE;
+      saveGateResult(sid, score, passed);
+      if (passed) markSectionDone(sec);
+
+      while (resultBox.firstChild) resultBox.removeChild(resultBox.firstChild);
+      resultBox.className = 'sf-gate-result ' + (passed ? 'is-pass' : 'is-fail');
+      resultBox.hidden = false;
+
+      resultBox.appendChild(el('div', 'sf-gate-score',
+        (passed ? '🎉 통과! ' : '🔁 다시 공부해 보세요 · ') + score + '점 (' + state.correct + ' / ' + total + ' 정답)'));
+      resultBox.appendChild(el('p', 'sf-gate-msg', passed
+        ? '80점 통과 기준을 넘었습니다. 다음 단원으로 바로 넘어가세요!'
+        : '통과 기준(80점) 미만입니다. 틀린 개념을 영상이나 암기표로 한 번 더 짚고 재도전해 보세요.'));
+
+      var actions = el('div', 'sf-gate-actions');
+      if (passed) {
+        var ns = nextSection(sec);
+        var nextBtn = el('button', 'sf-go is-primary', ns ? ('다음 단원으로 넘어가기 → ' + secTitle(ns)) : '전체 지도로 돌아가기 →');
+        nextBtn.type = 'button';
+        nextBtn.addEventListener('click', function () { go(ns ? ns.id : ''); });
+        actions.appendChild(nextBtn);
+      } else {
+        var bVid = el('button', 'sf-go is-primary', '🎬 ① 이해 영상 다시 보기');
+        bVid.type = 'button';
+        bVid.addEventListener('click', function () { setTab(sec, 'video', true); });
+        var bRead = el('button', 'sf-go', '📖 ② 개념 읽기');
+        bRead.type = 'button';
+        bRead.addEventListener('click', function () { setTab(sec, 'read', true); });
+        var bMemo = el('button', 'sf-go', '⭐ ③ 이건 외우자 !');
+        bMemo.type = 'button';
+        bMemo.addEventListener('click', function () { setTab(sec, 'memo', true); });
+        actions.appendChild(bVid);
+        actions.appendChild(bRead);
+        actions.appendChild(bMemo);
+      }
+      var retryBtn = el('button', 'sf-go', '🔄 다시 풀기');
+      retryBtn.type = 'button';
+      retryBtn.addEventListener('click', function () { renderGateQuiz(sec); });
+      actions.appendChild(retryBtn);
+      resultBox.appendChild(actions);
+
+      global.setTimeout(function () {
+        try { resultBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (e) { /* noop */ }
+      }, 60);
+    }
+
+    body.appendChild(list);
+    body.appendChild(resultBox);
+  }
+
   function buildPracticePane(sec) {
     var c = sec.getAttribute('data-c');
     var pane = el('div', 'sf-pane sf-pane-practice');
     pane.setAttribute('data-pane', 'practice');
-    pane.appendChild(el('h4', 'sf-pane-hd', '✏️ 연습 문제'));
-    pane.appendChild(el('p', 'sf-practice-lead', partLabel(c) + ' 연습 문제로 바로 이동합니다.'));
-    var row = el('div', 'sf-practice-row');
-    var ex = el('a', 'sf-go is-primary');
-    var exN = pillCount(c, 'exam');
-    ex.href = '#exam-' + c;
-    ex.textContent = '✏️ 연습 문제 바로 풀기' + (exN ? ' (' + exN + '문제)' : '') + ' →';
-    var qz = el('a', 'sf-go');
+
+    var hdRow = el('div', 'sf-gate-hd');
+    hdRow.appendChild(el('h4', 'sf-pane-hd', '✏️ 연습 문제 · 80점 통과 관문'));
+    hdRow.appendChild(el('span', 'sf-gate-status', '진행 0 / 5'));
+    pane.appendChild(hdRow);
+    pane.appendChild(el('p', 'sf-practice-lead', '이 소단원의 핵심 5문제를 풀어 80점(4/5) 이상이면 다음 단원으로 넘어갑니다.'));
+
+    var body = el('div', 'sf-gate-body');
+    pane.appendChild(body);
+
+    // 파트 전체 문제 보조 링크 (하단 슬림)
+    var subRow = el('div', 'sf-gate-more');
+    subRow.appendChild(el('span', 'sf-gate-more-lbl', partLabel(c) + ' 전체 문제 더 풀기:'));
+    var qz = el('a', 'sf-gate-link');
     var qzN = pillCount(c, 'quiz');
     qz.href = '#quiz-' + c;
-    qz.textContent = '🧩 가벼운 퀴즈 먼저' + (qzN ? ' (' + qzN + '문제)' : '') + ' →';
-    row.appendChild(ex);
-    row.appendChild(qz);
-    pane.appendChild(row);
+    qz.textContent = '개념 퀴즈' + (qzN ? ' (' + qzN + ')' : '') + ' →';
+    var ex = el('a', 'sf-gate-link');
+    var exN = pillCount(c, 'exam');
+    ex.href = '#exam-' + c;
+    ex.textContent = '적용 문제' + (exN ? ' (' + exN + ')' : '') + ' →';
+    subRow.appendChild(qz);
+    subRow.appendChild(ex);
+    pane.appendChild(subRow);
+
+    if (quizBank[sec.id]) renderGateQuiz(sec);
     return pane;
   }
 
@@ -560,6 +752,10 @@
     if (id === 'video') adoptShorts(sec);
     if (id !== 'video') pauseVideos(sec);
     if (id === 'read') placeMapBtn(sec);
+    if (id === 'practice') {
+      var gb = sec.querySelector('.sf-gate-body');
+      if (gb && !gb.querySelector('.sf-gq') && quizBank[sec.id]) renderGateQuiz(sec);
+    }
     if (scroll) {
       var nav = sec.querySelector('.sf-tabs');
       var top = (nav || sec).getBoundingClientRect().top + global.pageYOffset - stickyOffset() - 8;
@@ -609,6 +805,18 @@
   // ------------------------------------------------------------------ 라우팅 연동
   function render() {
     syncTop();
+    var h = curHash();
+    // 구 허브 화면(#hub-p1~p7) 요청 시 즉시 마인드맵 대단원으로 우회
+    var hm = h.match(/^hub-(p\d+b?)$/);
+    if (hm) {
+      jumpToMindmap('part', hm[1] === 'p2b' ? 'p2' : hm[1]);
+      return;
+    }
+    if (doc.body.classList.contains('v-toc') && pendingMindmapTarget) {
+      var pt = pendingMindmapTarget;
+      pendingMindmapTarget = null;
+      global.setTimeout(function () { applyMindmapTarget(pt); }, 60);
+    }
     var on = [].slice.call(doc.querySelectorAll('section.sec.on'));
     on.forEach(function (sec) { setTab(sec, DEFAULT_TAB, false); });
     updateGps();
@@ -659,6 +867,20 @@
       .catch(function () { /* 실무 용도 없이도 동작 */ });
   }
 
+  function loadQuizBank() {
+    if (!global.fetch) return;
+    global.fetch(QUIZ_BANK_URL, { credentials: 'same-origin' })
+      .then(function (r) { return r.ok ? r.json() : {}; })
+      .then(function (data) {
+        quizBank = data || {};
+        [].slice.call(doc.querySelectorAll('section.sec[data-sf="1"]')).forEach(function (sec) {
+          var gb = sec.querySelector('.sf-gate-body');
+          if (gb && !gb.querySelector('.sf-gq') && quizBank[sec.id]) renderGateQuiz(sec);
+        });
+      })
+      .catch(function () { /* 문제 은행 없이도 폴백 링크 동작 */ });
+  }
+
   var started = false;
   function init() {
     if (started || !doc.querySelector('section.sec')) return;
@@ -667,6 +889,7 @@
     ensureGps();
     loadBridges();
     loadRealworld();
+    loadQuizBank();
     global.addEventListener('hashchange', onHash);
     var rt = null;
     global.addEventListener('resize', function () {

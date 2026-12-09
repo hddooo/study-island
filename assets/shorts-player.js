@@ -7,7 +7,7 @@
  *  - 상태 저장 분리: 앱('srv5')·UX('si_ux') 키 미침범, 자체 키 'si_shorts' 만 사용
  *  - 경량 로딩: <video controls playsinline preload="metadata">
  *  - 6개 .ca-wrap 단원(p2-4, p2-5, p2-6, p2-7, p2-10, p2-14):
- *      기본 탭 '🎬 30초 숏츠' + 보조 탭 '🎛 인터랙티브 도식(.ca-wrap)' 통합 카드
+ *      기본 탭 '🎬 이해 영상' + 보조 탭 '🎛 인터랙티브 도식(.ca-wrap)' 통합 카드
  *  - 확장성: .ca-slot 없는 단원도 assets/videos/<id>.mp4 + CATALOG 항목 1개 추가만으로 자동 마운트
  */
 (function (global) {
@@ -28,60 +28,60 @@
       id: 'cia-triad',
       sec: 'p1-1',
       part: 'p1',
-      title: '정보보호 3대 목표(CIA) + 위협 짝짓기 1초 컷',
+      title: '정보보호 3대 목표 (CIA) — 왜 지키고 어떻게 막을까?',
       tier: 'A',
       exams: 5,
-      dur: 30,
+      dur: 108,
       trap: "'신뢰성'은 정보보호 3대 목표(CIA)가 아니며, 부인(Repudiation)과 재전송(Replaying)은 적극적 공격으로 무결성 위협에 포함된다."
     },
     {
       id: 'attack-types',
       sec: 'p1-2',
       part: 'p1',
-      title: '보안 공격 유형 — 소극적 vs 적극적 · 4대 정보 흐름 침해',
+      title: '소극적 공격 vs 적극적 공격 — 엿보기와 건드리기',
       tier: 'B',
       exams: 3,
-      dur: 40,
+      dur: 108,
       trap: '트래픽 분석은 데이터를 변조하지 않는 소극적 공격(예방 중심)이며, 변조·위조·가로막기 같은 적극적 공격은 탐지와 복구 중심이다.'
     },
     {
       id: 'x800-sec',
       sec: 'p1-3',
       part: 'p1',
-      title: '보안 서비스와 보안 메커니즘 — ITU-T X.800',
+      title: 'ITU-T X.800 — 보안 서비스(목표) vs 메커니즘(도구)',
       tier: 'B',
       exams: 3,
-      dur: 43,
+      dur: 104,
       trap: 'X.800 5대 보안 서비스에 가용성은 포함되지 않으며, 라우팅 제어는 보안 메커니즘이고 기밀성은 수동적 공격 방어에 해당한다.'
     },
     {
       id: 'risk-basics',
       sec: 'p1-4',
       part: 'p1',
-      title: '위험 관리 기본 용어 — 자산 · 위협 · 취약점 · 위험 · 보호대책',
+      title: '위험 관리 기본 용어 — 집과 보석으로 끝내는 5개 개념',
       tier: 'B',
       exams: 3,
-      dur: 42,
+      dur: 99,
       trap: '위협은 손실을 일으키는 원인, 취약점은 시스템의 약점, 위험은 손실 발생 가능성(위협×취약점)이며 보호대책은 기술·물리·관리 3대 축으로 나뉜다.'
     },
     {
       id: 'oecd-privacy',
       sec: 'p1-5',
       part: 'p1',
-      title: 'OECD 프라이버시 8원칙 — 수집 · 이용 · 안전 · 권리',
+      title: 'OECD 프라이버시 8원칙 — 앱 회원가입 스토리로 암기',
       tier: 'B',
       exams: 3,
-      dur: 42,
+      dur: 94,
       trap: '목적 명확화 원칙은 수집 시점에 이용 목적을 미리 알리는 것이고, 이용 제한 원칙은 고지한 목적 외 사용 금지, 개인 참가 원칙은 열람·정정·삭제 권리다.'
     },
     {
       id: 'zero-trust',
       sec: 'p1-6',
       part: 'p1',
-      title: '공급망 보안 · 제로 트러스트(ZTA) · 최신 침투 위협',
+      title: '제로 트러스트(Zero Trust) & 공급망 보안 — 성벽의 붕괴',
       tier: 'A',
       exams: 4,
-      dur: 43,
+      dur: 106,
       trap: '제로 트러스트(ZTA)는 중앙집중 정책 결정 지점(PDP = PE + PA)이 핵심이며, PEP는 실제 접근을 시행·차단하고 PIP는 컨텍스트 정보를 제공한다.'
     },
     /* Part 2 (14/14 전 단원) */
@@ -89,40 +89,40 @@
       id: 'crypto-basics',
       sec: 'p2-1',
       part: 'p2',
-      title: '케르크호프스 · 정보 은닉 4형제 · 혼돈 vs 확산',
+      title: '암호학의 출발 — 자물쇠 원리 · XOR 마법 · 혼돈과 확산',
       tier: 'A',
       exams: 5,
-      dur: 35,
+      dur: 119,
       trap: '워터마킹은 저작권자(판매자) 정보, 핑거프린팅은 불법 유출자 추적용 구매자 정보를 삽입하며 키 공간은 충분히 크게 설계한다.'
     },
     {
       id: 'classical',
       sec: 'p2-2',
       part: 'p2',
-      title: '고전 암호 — 전치 · 단일 치환 · 다중 치환 · 플레이페어',
+      title: '고전 암호 — 글자 바꾸기(치환) vs 자리 섞기(전치)',
       tier: 'B',
       exams: 2,
-      dur: 35,
+      dur: 114,
       trap: '시저·아핀(ax+b mod 26)은 단일 치환이라 빈도 분석에 취약하며, 비즈네르는 트리테미우스 표의 행을 키워드마다 바꾸는 다중 치환이다.'
     },
     {
       id: 'sym-asym',
       sec: 'p2-3',
       part: 'p2',
-      title: '대칭키 vs 공개키 — 열쇠 개수 공식과 실무 역할 분담',
+      title: '대칭키 vs 공개키 — 열쇠 전달 문제와 숫자 비교',
       tier: 'B',
       exams: 4,
-      dur: 35,
+      dur: 117,
       trap: 'n명 통신 시 대칭키는 n(n-1)/2개, 공개키는 2n개가 필요하며 대칭키는 본문 고속 암호화·공개키는 키 교환과 전자서명에 쓴다.'
     },
     {
       id: 'feistel',
       sec: 'p2-4',
       part: 'p2',
-      title: '스트림 vs 블록 · Feistel 1라운드 vs SPN',
+      title: '블록 vs 스트림 암호 & Feistel vs SPN 내부 구조',
       tier: 'A',
       exams: 6,
-      dur: 33,
+      dur: 120,
       trap: 'RC4·A5/1·AES-CFB는 스트림, RC5·IDEA·Blowfish는 블록 암호이며 모든 블록 암호가 Feistel은 아니다(AES·ARIA는 SPN).'
     },
     {
@@ -132,27 +132,27 @@
       title: 'DES → 3DES → AES 세대교체 & 국산 암호 4형제',
       tier: 'S',
       exams: 11,
-      dur: 40,
+      dur: 127,
       trap: 'AES 라운드키는 키 길이(128/192/256)와 무관하게 항상 128비트이고, 마지막 라운드에서 MixColumns를 생략하며 RC4만 스트림 암호다.'
     },
     {
       id: 'modes',
       sec: 'p2-6',
       part: 'p2',
-      title: '블록 운용 모드 5종(ECB~CTR) + AEAD(GCM·CCM)',
+      title: '블록 암호 운용 모드 — 펭귄 실루엣에서 AES-GCM까지',
       tier: 'S',
       exams: 10,
-      dur: 37,
+      dur: 137,
       trap: 'CFB·OFB·CTR은 복호화에도 복호 함수(DK)가 아닌 암호화 함수(EK)를 쓰며, CCM은 CTR+CBC-MAC에 동일한 키 1개를 사용한다.'
     },
     {
       id: 'rsa-dh',
       sec: 'p2-7',
       part: 'p2b',
-      title: '공개키 3대장(RSA·DH·ECC) & 핵심 계산 1컷',
+      title: '공개키 3대장 — RSA 자물쇠 · DH 물감 섞기 · ECC 짧은 키',
       tier: 'S',
       exams: 19,
-      dur: 38,
+      dur: 133,
       trap: 'Diffie-Hellman은 키 교환 전용이라 전자서명 불가 + 상대 인증이 없어 MITM에 취약하다.'
     },
     {
@@ -162,67 +162,67 @@
       title: '하이브리드 암호 · PBE(KEK) · 종단 간 vs 링크 암호화',
       tier: 'S',
       exams: 9,
-      dur: 35,
+      dur: 115,
       trap: '종단 간 암호화는 라우팅을 위해 헤더는 평문·페이로드만 암호화하며, PBE는 KDF로 KEK를 생성해 세션키를 잠근다.'
     },
     {
       id: 'cryptanalysis',
       sec: 'p2-9',
       part: 'p2b',
-      title: '암호 해독 4대 공격 모델(COA~CCA) & 차분 · 선형 해독',
+      title: '암호 해독 4대 공격 모델 & 차분 · 선형 · 부채널 공격',
       tier: 'B',
       exams: 4,
-      dur: 35,
+      dur: 111,
       trap: '선형 해독은 기지 평문 공격(KPA), 차분 해독은 선택 평문 공격(CPA)이며 재전송 공격은 타임스탬프·순서번호·비표(nonce)로 방어한다.'
     },
     {
       id: 'sha3',
       sec: 'p2-10',
       part: 'p2b',
-      title: '해시 3대 저항성 · 생일 공격 · SHA-3 스펀지 구조',
+      title: '해시 함수 — 데이터의 지문 · 생일 공격 · SHA-3 스펀지',
       tier: 'S',
       exams: 7,
-      dur: 39,
+      dur: 118,
       trap: '생일 공격(2^(n/2))은 강한 충돌 저항성을 위협하며, SHA-1(80단계)·SHA-256(64단계)·SHA-512(80단계)와 SHA-3 입력 무제한을 구분한다.'
     },
     {
       id: 'mac-hmac',
       sec: 'p2-11',
       part: 'p2b',
-      title: '해시 vs MAC vs 전자서명 3자 대조 & HMAC',
+      title: '해시 vs MAC(HMAC) vs 전자서명 — 3형제 완벽 구분',
       tier: 'A',
       exams: 6,
-      dur: 35,
+      dur: 111,
       trap: 'MAC은 대칭키 공유로 부인방지가 불가능하며, HMAC(RFC 2104)은 SHA 계열뿐 아니라 MD5 등 어떤 반복 해시든 수정 없이 교체 가능하다.'
     },
     {
       id: 'digital-sig',
       sec: 'p2-12',
       part: 'p2b',
-      title: '전자서명 원리(기밀성 X) & 특수 전자서명 5종',
+      title: '전자서명 — 나만의 인감도장 & 특수 전자서명 5종',
       tier: 'A',
       exams: 6,
-      dur: 35,
+      dur: 106,
       trap: '전자서명은 송신자 개인키로 서명·송신자 공개키로 검증하며 기밀성은 제공하지 않는다(은닉=내용 미열람, 부인방지 서명=서명자 협조 필요).'
     },
     {
       id: 'pki-x509',
       sec: 'p2-13',
       part: 'p2b',
-      title: 'PKI(CA·RA·LDAP) · X.509 인증서 · CRL vs OCSP',
+      title: 'PKI & X.509 인증서 — 동사무소 인감증명서 비유로 끝내기',
       tier: 'A',
       exams: 6,
-      dur: 35,
+      dur: 113,
       trap: 'RA는 신원 확인만 하며 인증서·CRL을 직접 발행하지 않고, X.509 인증서에 개인키는 절대 없으며 한국거래소(KRX)는 CA가 아니다.'
     },
     {
       id: 'kerberos',
       sec: 'p2-14',
       part: 'p2b',
-      title: '니덤-슈로더 → 커버로스(AS·TGT·TGS) 6단계 흐름',
+      title: '커버로스(Kerberos) — 놀이공원 자유이용권으로 6단계 정복',
       tier: 'B',
       exams: 2,
-      dur: 39,
+      dur: 109,
       trap: '커버로스는 공개키가 아닌 대칭키 기반 중앙집중 SSO(KDC=AS+TGS)이며, 시간 동기화가 필수이고 KDC는 단일 실패 지점(SPOF)이다.'
     },
     /* Part 3 (5/5) */
@@ -833,7 +833,7 @@
       tabs.setAttribute('role', 'tablist');
       tabs.setAttribute('aria-label', '학습 미디어 전환');
 
-      tabShortsBtn = el('button', 'sp-tab is-on', '🎬 30초 숏츠');
+      tabShortsBtn = el('button', 'sp-tab is-on', '🎬 이해 영상');
       tabShortsBtn.type = 'button';
       tabShortsBtn.setAttribute('role', 'tab');
       tabShortsBtn.setAttribute('data-sp-tab', 'shorts');
@@ -849,7 +849,7 @@
       tabs.appendChild(tabCaBtn);
       headLeft.appendChild(tabs);
     } else {
-      headLeft.appendChild(el('span', 'sp-mode-tag', '🎬 30초 숏츠'));
+      headLeft.appendChild(el('span', 'sp-mode-tag', '🎬 이해 영상'));
     }
 
     var headRight = el('div', 'sp-head-meta');

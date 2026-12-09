@@ -13,6 +13,26 @@
 
   var ITEMS = [
     {
+      id: 'cia-story',
+      sec: 'p1-1',
+      src: './assets/img/cia_story.jpg',
+      alt: '정보보호 3대 목표 기밀성·무결성·가용성의 공격과 방어 비유 만화',
+      badge: '한눈에 그림',
+      title: '정보보호 3대 목표 (CIA) — 공격과 방어 한눈에',
+      caption: '기밀성(엿보기 차단→암호화·접근통제), 무결성(위변조 차단→해시·MAC·서명), 가용성(항상 접속→이중화·백업)을 비유로 한눈에 연결합니다.',
+      mount: { kind: 'end-group', match: 'CIA' }
+    },
+    {
+      id: 'zero-trust-story',
+      sec: 'p1-6',
+      src: './assets/img/zero_trust_story.jpg',
+      alt: '기존 경계 성벽 보안과 제로 트러스트 내부 검증 모델 비교 만화',
+      badge: '한눈에 비교',
+      title: '경계 성벽 보안 vs 제로 트러스트 (Never Trust, Always Verify)',
+      caption: '한 번 뚫리면 내부가 무방비인 성벽 모델과 달리, 제로 트러스트는 모든 문마다 신원·기기를 매번 검증하고 최소 권한만 부여합니다.',
+      mount: { kind: 'end-group', match: '제로 트러스트' }
+    },
+    {
       id: 'xor-magic',
       sec: 'p2-1',
       src: './assets/img/xor_magic.jpg',
@@ -21,6 +41,36 @@
       title: 'XOR 연산 가역성 — 같은 열쇠로 잠그고 풀기',
       caption: 'XOR은 두 비트가 같으면 0, 다르면 1이 나오며 암호문에 같은 키를 한 번 더 XOR하면 원래 평문이 그대로 복원됩니다.',
       mount: { kind: 'end-group', match: '혼돈 · 확산' }
+    },
+    {
+      id: 'caesar-cipher-story',
+      sec: 'p2-2',
+      src: './assets/img/caesar_cipher_story.jpg',
+      alt: '고전 암호 치환(카이사르 +3칸 밀기)과 전치(자리 섞기) 비교 그림',
+      badge: '원리 그림',
+      title: '치환 암호(글자 교체) vs 전치 암호(자리 섞기)',
+      caption: '치환(HELLO→KHOOR)은 글자 자체를 바꿔 혼돈의 원형이 되고, 전치(SECURITY→SCRTEUIY)는 글자 자리만 섞어 확산의 원형이 됩니다.',
+      mount: { kind: 'end-group', match: '전치' }
+    },
+    {
+      id: 'sym-vs-asym-story',
+      sec: 'p2-3',
+      src: './assets/img/sym_vs_asym_story.jpg',
+      alt: '대칭키(같은 열쇠 공유)와 공개키(우체통 자물쇠와 개인키) 비교 만화',
+      badge: '한눈에 비교',
+      title: '대칭키(같은 열쇠) vs 공개키(공개 자물쇠 · 개인 열쇠)',
+      caption: '대칭키는 빠르지만 열쇠 전달이 위험하고, 공개키는 누구나 자물쇠로 잠그되 주인의 개인키만 열 수 있어 키 배송 문제를 해결합니다.',
+      mount: { kind: 'end-group', match: '대칭키' }
+    },
+    {
+      id: 'block-vs-stream-story',
+      sec: 'p2-4',
+      src: './assets/img/block_vs_stream_story.jpg',
+      alt: '블록 암호(128비트 상자 포장)와 스트림 암호(1비트 실시간 XOR) 비교 만화',
+      badge: '한눈에 비교',
+      title: '블록 암호(상자 포장) vs 스트림 암호(1비트 실시간 XOR)',
+      caption: '블록 암호는 고정 크기 상자(패딩 포함)로 포장해 파일·DB에, 스트림 암호는 1비트씩 실시간 XOR해 음성·스트리밍·TLS에 쓰입니다.',
+      mount: { kind: 'after-tech', match: '스트림 암호' }
     },
     {
       id: 'feistel-vs-spn',
@@ -61,6 +111,16 @@
       title: '하이브리드 암호 — 대칭키 속도 + 공개키 키 전달',
       caption: '대용량 데이터는 빠른 대칭키(AES)로 암호화하고, 그 세션키만 수신자 공개키(RSA)로 잠가 함께 보내 속도와 안전을 동시에 잡습니다.',
       mount: { kind: 'end-group', match: '하이브리드 암호' }
+    },
+    {
+      id: 'crypto-attacks-story',
+      sec: 'p2-9',
+      src: './assets/img/crypto_attacks_story.jpg',
+      alt: '암호 해독 4단계 공격 모델 COA KPA CPA CCA 탐정 만화',
+      badge: '4단계 그림',
+      title: '암호 해독 4단계 (COA → KPA → CPA → CCA)',
+      caption: '암호문만 보는 COA가 가장 어렵고, 원하는 평문(CPA)이나 암호문(CCA)을 기계에 직접 넣어 볼수록 해독이 쉬워집니다.',
+      mount: { kind: 'end-group', match: 'COA' }
     },
     {
       id: 'hash-mac-sig',
