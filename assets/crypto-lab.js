@@ -963,7 +963,7 @@
   function init() {
     if (started) return;
     started = true;
-    mountHomeEntry();
+    // 홈 상단 중복 #cl-home-bar 배너는 마인드맵 헤더 우측 슬림 '🧮 계산 튜터' 버튼으로 통합
     mountPart2Entries();
     bindGlobalEvents();
     var api = {
