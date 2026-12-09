@@ -395,12 +395,13 @@
     var box = el('section', 'vc-strip');
     box.setAttribute('data-vc-strip', strip.id);
     var hd = el('div', 'vc-strip-hd');
-    hd.appendChild(el('h4', 'vc-strip-title', strip.title));
+    var cleanTitle = String(strip.title || '').replace(/^🎨\s*/, '');
+    hd.appendChild(el('h4', 'vc-strip-title', cleanTitle));
     if (strip.subtitle) hd.appendChild(el('p', 'vc-strip-sub', strip.subtitle));
     box.appendChild(hd);
 
     var grid = el('div', 'vc-strip-grid');
-    strip.cuts.forEach(function (cut) {
+    strip.cuts.forEach(function (cut, ci) {
       var card = el('figure', 'vc-cut');
       var btn = el('button', 'vc-cut-btn');
       btn.type = 'button';
@@ -411,7 +412,6 @@
       img.loading = 'lazy';
       img.decoding = 'async';
       btn.appendChild(img);
-      btn.appendChild(el('span', 'vc-cut-step', cut.step));
       btn.addEventListener('click', function () {
         openLightbox({
           src: cut.src,
@@ -423,7 +423,10 @@
       });
       card.appendChild(btn);
       var cap = el('figcaption', 'vc-cut-cap');
-      cap.appendChild(el('div', 'vc-cut-t', cut.title));
+      var tRow = el('div', 'vc-cut-t');
+      tRow.appendChild(el('span', 'vc-cut-idx', '0' + (ci + 1)));
+      tRow.appendChild(el('span', 'vc-cut-t-txt', cut.title));
+      cap.appendChild(tRow);
       cap.appendChild(el('div', 'vc-cut-d', cut.caption));
       card.appendChild(cap);
       grid.appendChild(card);

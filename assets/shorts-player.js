@@ -828,18 +828,27 @@
     var tabShortsBtn = null;
     var tabCaBtn = null;
 
+    function fmtDur(sec) {
+      if (sec >= 60) {
+        var m = Math.floor(sec / 60);
+        var s = sec % 60;
+        return s ? (m + '분 ' + s + '초') : (m + '분');
+      }
+      return sec + '초';
+    }
+
     if (existingCaWrap) {
       var tabs = el('div', 'sp-tabs');
       tabs.setAttribute('role', 'tablist');
       tabs.setAttribute('aria-label', '학습 미디어 전환');
 
-      tabShortsBtn = el('button', 'sp-tab is-on', '🎬 이해 영상');
+      tabShortsBtn = el('button', 'sp-tab is-on', '이해 영상');
       tabShortsBtn.type = 'button';
       tabShortsBtn.setAttribute('role', 'tab');
       tabShortsBtn.setAttribute('data-sp-tab', 'shorts');
       tabShortsBtn.setAttribute('aria-selected', 'true');
 
-      tabCaBtn = el('button', 'sp-tab', '🎛 인터랙티브 도식');
+      tabCaBtn = el('button', 'sp-tab', '인터랙티브 도식');
       tabCaBtn.type = 'button';
       tabCaBtn.setAttribute('role', 'tab');
       tabCaBtn.setAttribute('data-sp-tab', 'ca');
@@ -849,20 +858,17 @@
       tabs.appendChild(tabCaBtn);
       headLeft.appendChild(tabs);
     } else {
-      headLeft.appendChild(el('span', 'sp-mode-tag', '🎬 이해 영상'));
+      headLeft.appendChild(el('span', 'sp-mode-tag', '이해 영상'));
     }
 
     var headRight = el('div', 'sp-head-meta');
-    if (meta.tier) {
-      headRight.appendChild(el('span', 'sp-badge ' + tierClass(meta.tier), 'Tier ' + meta.tier));
-    }
     var examCnt = Number(meta.exams || meta.exam_count || 0);
     if (examCnt > 0) {
       headRight.appendChild(el('span', 'sp-pill is-gold', '핵심'));
     }
     var dur = Number(meta.dur || meta.duration_sec || 0);
     if (dur > 0) {
-      headRight.appendChild(el('span', 'sp-pill', dur + '초'));
+      headRight.appendChild(el('span', 'sp-pill', fmtDur(dur)));
     }
     head.appendChild(headLeft);
     head.appendChild(headRight);

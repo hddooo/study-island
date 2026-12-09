@@ -231,13 +231,13 @@ body:not(.v-toc) > header button.act {
  * 4. 에디토리얼 본문 타이포그래피 & 카드 시각 소음 절제
  * -------------------------------------------------------------------------- */
 .sec-bar {
-  margin: 0 0 10px;
-  padding: 11px 16px;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-left: 3px solid var(--accent);
-  border-radius: 10px;
-  box-shadow: var(--shadow-sm);
+  margin: 0 0 6px;
+  padding: 4px 0 8px;
+  background: transparent;
+  border: 0;
+  border-left: 0;
+  border-radius: 0;
+  box-shadow: none;
 }
 
 /* study-focus.js 활성 시 .sec 외곽 박스를 투명 컨테이너로 풀어 이중 카드 여백 제거 */
@@ -250,19 +250,19 @@ body.sf-on .sec.on {
 
 .sec-bar h3,
 .sec h3 {
-  font-size: 1.24em;
+  font-size: 1.42em;
   font-weight: 800;
   letter-spacing: -0.025em;
-  line-height: 1.4;
+  line-height: 1.35;
   color: var(--ink-strong);
 }
 
 .sec-bar button {
-  height: 28px;
-  padding: 0 10px;
+  height: 27px;
+  padding: 0 9px;
   border-radius: 7px;
-  border: 1px solid var(--line);
-  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid transparent;
+  background: rgba(255, 255, 255, 0.04);
   color: var(--ink-muted);
   font-size: 12px;
   font-weight: 600;
@@ -353,27 +353,34 @@ body.sf-on .sec.on {
   border-bottom: 1px solid var(--line);
 }
 
-/* 독립 기술 카드(.ux-tech) — 테두리·채도 절제, 스캔 가독성 강화 */
+/* 독립 기술 영역(.ux-tech) — Surface 2단계 원칙: 내부 카드 박스 제거 → 1px 헤어라인 구분선 + 넉넉한 여백 */
 .ux-tech {
   margin-top: 18px;
-  padding: 16px 18px;
-  border-radius: 11px;
-  background: rgba(255, 255, 255, 0.022);
-  border: 1px solid var(--line);
-  border-left: 2px solid rgba(125, 211, 252, 0.42);
+  padding: 18px 0 4px;
+  border-radius: 0;
+  background: transparent;
+  border: 0;
+  border-top: 1px solid rgba(148, 163, 184, 0.13);
+  border-left: 0;
+}
+
+.ux-tech:first-child {
+  margin-top: 4px;
+  padding-top: 6px;
+  border-top: 0;
 }
 
 .ux-tech-hd {
-  margin: 0 0 12px;
-  padding-bottom: 8px;
-  border-bottom: 1px solid rgba(148, 163, 184, 0.10);
-  font-size: 1.0em;
-  font-weight: 750;
-  line-height: 1.48;
+  margin: 0 0 11px;
+  padding-bottom: 0;
+  border-bottom: 0;
+  font-size: 1.02em;
+  font-weight: 800;
+  line-height: 1.45;
   color: var(--ink-strong);
 }
 
-/* 4단(개념·배경 · 강점 · 약점 · 사용처) 2열 그리드 — 직관 스캔 강화 */
+/* 4단(개념·배경 · 강점 · 약점 · 사용처) 2열 그리드 — 무테두리 소프트 틴트 라벨 */
 .ux-4s {
   gap: 10px;
 }
@@ -385,44 +392,44 @@ body.sf-on .sec.on {
 
 .ux-4k {
   width: 4.8rem;
-  min-height: 24px;
+  min-height: 23px;
   margin-top: 3px;
   border-radius: 6px;
   font-size: 11.5px;
   font-weight: 700;
-  background: rgba(148, 163, 184, 0.08);
-  border-color: rgba(148, 163, 184, 0.20);
+  background: rgba(148, 163, 184, 0.10);
+  border-color: transparent;
   color: #cbd5e1;
 }
 
 .ux-4k.is-def,
 .ux-4k.is-concept {
   background: rgba(56, 189, 248, 0.12);
-  border-color: rgba(56, 189, 248, 0.30);
+  border-color: transparent;
   color: #93dafd;
 }
 
 .ux-4k.is-bg {
-  background: rgba(148, 163, 184, 0.09);
-  border-color: rgba(148, 163, 184, 0.22);
+  background: rgba(148, 163, 184, 0.10);
+  border-color: transparent;
   color: #cbd5e1;
 }
 
 .ux-4k.is-pro {
-  background: rgba(52, 211, 153, 0.11);
-  border-color: rgba(52, 211, 153, 0.28);
+  background: rgba(52, 211, 153, 0.12);
+  border-color: transparent;
   color: #86e6be;
 }
 
 .ux-4k.is-con {
-  background: rgba(248, 113, 113, 0.11);
-  border-color: rgba(248, 113, 113, 0.28);
+  background: rgba(248, 113, 113, 0.12);
+  border-color: transparent;
   color: #f6b0b0;
 }
 
 .ux-4k.is-use {
   background: rgba(167, 139, 250, 0.13);
-  border-color: rgba(167, 139, 250, 0.34);
+  border-color: transparent;
   color: #d8c8ff;
 }
 
@@ -822,22 +829,31 @@ body.v-toc.mm-mode-map .mm-stage {
     padding: 14px 13px 16px;
   }
 
+  /* 모바일 GNB: 준비중(Soon) 과목 숨겨 우측 클리핑 원천 차단 */
+  #subj-bar .sb-item.off {
+    display: none;
+  }
+
   .sec-bar {
-    padding: 10px 12px;
+    padding: 2px 0 6px;
     gap: 6px;
   }
 
   .ux-tech {
-    padding: 13px 13px;
+    padding: 14px 0 4px;
   }
 
   .ux-4r {
-    grid-template-columns: 4.3rem minmax(0, 1fr);
-    column-gap: 9px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
   }
 
   .ux-4k {
-    width: 4.3rem;
+    width: auto;
+    align-self: flex-start;
+    margin-top: 0;
+    padding: 2px 8px;
     font-size: 11px;
   }
 

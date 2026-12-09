@@ -225,7 +225,7 @@
           title: 'Step 1 · Alice가 공개 통로로 보낼 숫자 만들기',
           actors: [
             { text: '공개 약속: 밑수 2 · 시계 칸수 5', cls: '' },
-            { text: '👩‍💻 Alice 비밀 = 2', cls: 'is-alice' }
+            { text: 'Alice 비밀 = 2', cls: 'is-alice' }
           ],
           prompt: 'Alice는 공개 밑수 2를 자기 비밀 2번 곱한 뒤(2² = 4), 시계 칸수 5로 나눈 나머지를 Bob에게 보냅니다.',
           formulaBefore: '2 × 2 = 4 → 5로 나눈 나머지 = ',
@@ -241,8 +241,8 @@
           title: 'Step 2 · Bob이 보낼 숫자 만들기 (Trudy 도청 중!)',
           actors: [
             { text: '공개 약속: 밑수 2 · 시계 칸수 5', cls: '' },
-            { text: '👨‍💻 Bob 비밀 = 3', cls: 'is-bob' },
-            { text: '🕵️ Trudy 도청', cls: 'is-trudy' }
+            { text: 'Bob 비밀 = 3', cls: 'is-bob' },
+            { text: 'Trudy 도청', cls: 'is-trudy' }
           ],
           trudyBubble: '🕵️ Trudy 엿듣기: "오호, Alice가 보낸 4는 잘 보았어! 이제 Bob이 보내는 숫자도 엿들어야지… 근데 둘의 비밀(2, 3)은 안 보이네?"',
           prompt: '이번엔 Bob 차례입니다. 공개 밑수 2를 자기 비밀 3번 곱한 뒤(2³ = 8), 5로 나눈 나머지를 Alice에게 보냅니다.',
@@ -258,7 +258,7 @@
         {
           title: 'Step 3 · Alice가 공통 비밀 열쇠 잠그기',
           actors: [
-            { text: '👩‍💻 Alice가 받은 Bob의 숫자 = 3', cls: 'is-alice' },
+            { text: 'Alice가 받은 Bob의 숫자 = 3', cls: 'is-alice' },
             { text: 'Alice 비밀 = 2', cls: 'is-alice' }
           ],
           prompt: 'Alice는 Bob에게 받은 숫자 3을 자기 비밀 2번 곱한 뒤(3² = 9), 5로 나눈 나머지로 공통 열쇠를 계산합니다.',
@@ -274,7 +274,7 @@
         {
           title: 'Step 4 · Bob이 공통 비밀 열쇠 맞추기',
           actors: [
-            { text: '👨‍💻 Bob이 받은 Alice의 숫자 = 4', cls: 'is-bob' },
+            { text: 'Bob이 받은 Alice의 숫자 = 4', cls: 'is-bob' },
             { text: 'Bob 비밀 = 3', cls: 'is-bob' }
           ],
           prompt: '마지막 단계! Bob은 Alice에게 받은 숫자 4를 자기 비밀 3번 곱한 뒤(4³ = 64), 5로 나눈 나머지를 구합니다.',
@@ -300,7 +300,7 @@
         {
           title: 'Step 1 · Alice의 시계 칸수 만들기',
           actors: [
-            { text: '👩‍💻 Alice의 두 소수: 3과 11', cls: 'is-alice' },
+            { text: 'Alice의 두 소수: 3과 11', cls: 'is-alice' },
             { text: '공개 지수 = 3', cls: '' }
           ],
           prompt: 'RSA는 두 소수를 곱해 커다란 시계 칸수(n)를 만드는 것으로 시작해요. 3과 11을 곱하면 얼마일까요?',
@@ -742,7 +742,7 @@
       acts.appendChild(chkBtn);
     }
 
-    var hintBtn = el('button', 'cl-btn-hint', state.showHint ? '💡 힌트 숨기기' : '💡 힌트');
+    var hintBtn = el('button', 'cl-btn-hint', state.showHint ? '힌트 숨기기' : '힌트 보기');
     hintBtn.type = 'button';
     hintBtn.setAttribute('data-cl-hint', '1');
     hintBtn.addEventListener('click', function () {
@@ -752,7 +752,7 @@
     acts.appendChild(hintBtn);
 
     if (!(state.feedback && state.feedback.ok)) {
-      var fillBtn = el('button', 'cl-btn-skip', '정답 채우고 다음 →');
+      var fillBtn = el('button', 'cl-btn-skip', '건너뛰기 · 정답 보기 →');
       fillBtn.type = 'button';
       fillBtn.setAttribute('data-cl-fill-next', '1');
       fillBtn.addEventListener('click', fillAndNext);
@@ -831,7 +831,7 @@
 
     var head = el('div', 'cl-head');
     var hl = el('div', 'cl-head-left');
-    var hTitle = el('div', 'cl-head-title', '🧮 단계별 암호 계산 튜터');
+    var hTitle = el('div', 'cl-head-title', '단계별 암호 계산 튜터');
     hTitle.setAttribute('role', 'heading');
     hTitle.setAttribute('aria-level', '2');
     hl.appendChild(hTitle);
@@ -921,11 +921,20 @@
         var hd = nodes[i];
         if (!hd || hd.textContent.indexOf(sp.match) < 0) continue;
         if (hd.querySelector('.cl-hd-pill')) break;
-        var pill = el('button', 'cl-hd-pill', '🧮 실습하기');
+        var pill = el('button', 'cl-hd-pill');
         pill.type = 'button';
         pill.setAttribute('data-open-crypto-lab', sp.tab);
         pill.title = sp.label;
         pill.setAttribute('aria-label', sp.label);
+        var ico = svgEl('svg', {
+          viewBox: '0 0 24 24', width: 13, height: 13, fill: 'none',
+          stroke: 'currentColor', 'stroke-width': 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round',
+          'aria-hidden': 'true'
+        });
+        ico.appendChild(svgEl('polyline', { points: '4 17 10 11 4 5' }));
+        ico.appendChild(svgEl('line', { x1: 12, y1: 19, x2: 20, y2: 19 }));
+        pill.appendChild(ico);
+        pill.appendChild(doc.createTextNode('실습하기'));
         var clozeBtn = hd.querySelector('.ux-cloze-btn');
         if (clozeBtn) hd.insertBefore(pill, clozeBtn);
         else hd.appendChild(pill);

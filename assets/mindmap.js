@@ -1869,12 +1869,12 @@
    * Depth 1 데스크톱: 대영역 집중 (예: Part 2 암호학 → 4대 중분류 → 14개 소단원)
    * ----------------------------------------------------------------------- */
   function buildDepth1Desktop(part, prog, match, animate) {
-    var W = 1220;
-    var hubR = 62;
+    var W = 1268;
+    var hubR = 60;
     var cx = W / 2;
-    var grpW = 216;
+    var grpW = 212;
     var grpH = 58;
-    var subW = 282;
+    var subW = 310;
     var subH = 44;
     var subGap = 8;
     var grpGap = 22;
@@ -1958,10 +1958,11 @@
           drawBranchPath(bLayer, bezierH(gOut, gMidY, sIn, sMidY), sCol, sMatch ? 3.2 : 2, sMatch ? 'is-hi' : (sDim ? 'is-dim' : ''), animate);
           coords['sub:' + sub.id] = { cx: sX + subW / 2, cy: sMidY };
 
+          var subNum = (sub.id.split('-')[1] || sub.id).replace(/^(\d)$/, '0$1');
           drawCard(nLayer, {
             nodeId: 'sub:' + sub.id, x: sX, y: sy, w: subW, h: sItem.h, color: sCol,
-            metaLeft: sub.id, badges: sBadges,
-            lines: [truncateUnits(sub.title, 18.5)], fontSize: 12.2, isLeaf: true, matched: sMatch, dimmed: sDim,
+            metaLeft: subNum, badges: sBadges,
+            lines: [truncateUnits(sub.title, 22.5)], fontSize: 12.2, isLeaf: true, matched: sMatch, dimmed: sDim,
             selected: tocState.selectedLeafId === ('sub:' + sub.id),
             animate: animate, staggerMs: Math.min(220, (seq++) * 12),
             ariaLabel: sub.id + ' ' + sub.title + ' 우측 미리보기 열기',
@@ -2623,14 +2624,14 @@
         tocRefs.hdRight.appendChild(shortBtn);
       }
     } else if ((tocState.depth === 1 || tocState.depth === 2) && part) {
-      var lStudy = el('a', 'mm-pill-link', '📖 노트 목록');
+      var lStudy = el('a', 'mm-pill-link', '노트 목록');
       lStudy.setAttribute('href', part.studyHref || ('#study-' + part.id));
       lStudy.addEventListener('click', exitFullscreen);
       tocRefs.hdRight.appendChild(lStudy);
     }
 
-    // 슬림 '🧮 계산 튜터' 버튼 1개 통합
-    var labBtn = el('button', 'mm-btn is-lab', '🧮 계산 튜터');
+    // 슬림 '계산 튜터' 버튼 1개 통합
+    var labBtn = el('button', 'mm-btn is-lab', '계산 튜터');
     labBtn.type = 'button';
     labBtn.setAttribute('data-open-crypto-lab', 'dh');
     labBtn.setAttribute('data-mm-tutor', '1');

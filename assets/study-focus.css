@@ -6,8 +6,8 @@
  */
 
 :root {
-  --sf-top: 90px;
-  --sf-gps-h: 44px;
+  --sf-top: 44px;
+  --sf-gps-h: 38px;
   --sf-ink: #E2E8F0;
   --sf-ink-2: #CBD5E1;
   --sf-muted: #94A3B8;
@@ -22,27 +22,85 @@
 /* 홈 화면(v-toc)은 마인드맵 자체 브레드크럼을 쓰므로 상단 GPS 바 숨김 (1화면 1목적) */
 body.sf-on.v-toc .sf-gps { display: none !important; }
 
+/* 학습 화면 2단 툴바 해체 → GPS 우측 '보기' 버튼 팝오버로 격납 (상단 38px 절감) */
+body.sf-on.v-rd {
+  padding-top: var(--sb-h) !important;
+}
+body.sf-on.v-rd > header {
+  display: none !important;
+}
+body.sf-on.v-rd.sf-tools-open > header {
+  display: flex !important;
+  position: fixed;
+  top: calc(var(--sf-top) + var(--sf-gps-h) + 6px);
+  right: max(12px, calc((100vw - var(--page-w, 820px)) / 2));
+  left: auto;
+  bottom: auto;
+  width: auto;
+  max-width: calc(100vw - 24px);
+  height: auto;
+  padding: 8px 10px;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  background: rgba(18, 23, 34, 0.98);
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  border-radius: 10px;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.62);
+  z-index: 60;
+}
+
+.sf-ico-svg {
+  display: inline-block;
+  flex: none;
+  vertical-align: -0.16em;
+}
+
+.sf-tools-btn {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 9px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.045);
+  color: var(--sf-ink-2);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.sf-tools-btn:hover,
+.sf-tools-btn[aria-expanded="true"] {
+  background: rgba(240, 202, 114, 0.14);
+  border-color: rgba(240, 202, 114, 0.36);
+  color: var(--sf-accent);
+}
+
 body.sf-on .sf-gps {
   position: sticky;
   top: var(--sf-top);
   z-index: 12;
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   max-width: var(--page-w, 820px);
   width: 100%;
   min-height: var(--sf-gps-h);
-  margin: 0 auto 10px;
-  padding: 5px 10px;
-  background: rgba(17, 21, 30, 0.98);
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
-  border: 1px solid var(--sf-line);
+  margin: 0 auto 8px;
+  padding: 4px 10px;
+  background: rgba(13, 16, 22, 0.96);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(148, 163, 184, 0.14);
   border-top-color: transparent;
   border-radius: 0 0 10px 10px;
-  box-shadow: 0 -8px 0 0 var(--bg, #0d1016), 0 6px 18px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 -8px 0 0 var(--bg, #0d1016), 0 6px 18px rgba(0, 0, 0, 0.28);
   font-family: var(--font-sans, sans-serif);
-  font-size: 13.5px;
+  font-size: 13px;
   line-height: 1.2;
   word-break: keep-all;
   box-sizing: border-box;
@@ -134,40 +192,43 @@ body.sf-on.v-toc .sf-gps { max-width: 1500px; }
 .sf-group-link:hover { border-color: rgba(240, 202, 114, 0.5); }
 .sf-group-num { flex: none; color: var(--sf-accent); font-weight: 700; font-family: var(--font-mono, monospace); font-size: 0.9em; }
 
-/* ------------------------------------------------------------------ 2. 소단원 4탭 */
+/* ------------------------------------------------------------------ 2. 소단원 4탭 (단일 슬림 Sticky 확보를 위해 static 배치) */
 body.sf-on .sf-tabs {
-  position: sticky;
-  top: calc(var(--sf-top) + var(--sf-gps-h));
-  z-index: 11;
+  position: static;
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 6px;
+  gap: 4px;
   margin: 0 0 12px;
-  padding: 5px;
-  background: rgba(17, 21, 30, 0.98);
-  border: 1px solid var(--sf-line);
-  border-top-color: transparent;
-  border-radius: 0 0 10px 10px;
-  box-shadow: 0 -8px 0 0 var(--bg, #0d1016), 0 8px 18px rgba(0, 0, 0, 0.32);
+  padding: 4px;
+  background: rgba(20, 24, 33, 0.86);
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  border-radius: 10px;
 }
 .sf-tab {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
-  min-height: 40px;
-  padding: 6px 8px;
+  min-height: 36px;
+  padding: 5px 8px;
   border: 1px solid transparent;
-  border-radius: 8px;
+  border-radius: 7px;
   background: transparent;
   color: var(--sf-muted);
   font: inherit;
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 600;
   line-height: 1.25;
   cursor: pointer;
   word-break: keep-all;
   text-align: center;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+.sf-tab-ico {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
 }
 .sf-tab:hover { color: #fff; background: rgba(148, 163, 184, 0.10); }
 .sf-tab.is-on {
@@ -210,9 +271,8 @@ body.sf-on .sec[data-sf-tab="practice"] .sf-pane-practice { display: block; }
 .sf-meta-card {
   display: none;
   margin: 0 0 12px;
-  background: rgba(20, 26, 39, 0.88);
-  border: 1px solid var(--sf-line);
-  border-left: 3px solid rgba(52, 211, 153, 0.72);
+  background: rgba(20, 24, 33, 0.65);
+  border: 1px solid rgba(148, 163, 184, 0.13);
   border-radius: 10px;
   overflow: hidden;
 }
@@ -271,15 +331,15 @@ body.sf-on .sec[data-sf-tab="practice"] .sf-pane-practice { display: block; }
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  height: 27px;
-  padding: 0 10px;
-  border: 1px solid var(--sf-line);
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.04);
+  height: 26px;
+  padding: 0 9px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.045);
   color: var(--sf-ink-2);
   font: inherit;
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 600;
   white-space: nowrap;
   cursor: pointer;
 }
@@ -362,6 +422,20 @@ body.sf-on.v-hub #hub { opacity: 0; pointer-events: none; }
   border-color: rgba(248, 113, 113, 0.42);
   color: #fca5a5;
 }
+.sf-gate-prog {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 5px;
+  margin: 0 0 14px;
+}
+.sf-gate-seg {
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.18);
+  transition: background-color 0.2s ease;
+}
+.sf-gate-seg.is-ok { background: #34d399; }
+.sf-gate-seg.is-ng { background: #f87171; }
 .sf-gate-list { display: flex; flex-direction: column; gap: 14px; }
 .sf-gq {
   padding: 15px 16px;
@@ -409,12 +483,12 @@ body.sf-on.v-hub #hub { opacity: 0; pointer-events: none; }
 .sf-gq-ch {
   display: flex;
   align-items: flex-start;
-  gap: 9px;
+  gap: 10px;
   width: 100%;
-  padding: 10px 12px;
-  border: 1px solid rgba(148, 163, 184, 0.22);
+  padding: 11px 13px;
+  border: 1px solid rgba(148, 163, 184, 0.26);
   border-radius: 9px;
-  background: rgba(255, 255, 255, 0.025);
+  background: rgba(255, 255, 255, 0.042);
   color: #e2e8f0;
   font: inherit;
   font-size: 0.94em;
@@ -440,7 +514,19 @@ body.sf-on.v-hub #hub { opacity: 0; pointer-events: none; }
   border-color: rgba(248, 113, 113, 0.60);
   color: #fee2e2;
 }
-.sf-gq-ci { flex: none; color: #94a3b8; font-weight: 800; }
+.sf-gq-ci {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  background: rgba(148, 163, 184, 0.14);
+  color: #cbd5e1;
+  font-size: 12px;
+  font-weight: 800;
+}
 .sf-gq-ch.is-correct .sf-gq-ci { color: #6ee7b7; }
 .sf-gq-ch.is-wrong .sf-gq-ci { color: #fca5a5; }
 .sf-gq-ct { flex: 1; min-width: 0; }
@@ -598,19 +684,21 @@ body.sf-on .sec .fused svg { max-width: 100%; }
   :root { --sf-gps-h: 40px; }
   body.sf-on:not(.v-toc) > header { justify-content: flex-start; }
   body.sf-on .sf-gps {
-    gap: 6px;
+    gap: 5px;
     width: calc(100% + 24px);
     max-width: none;
-    margin: 0 -12px 8px;
-    padding: 5px 12px;
-    font-size: 13px;
+    margin: 0 -12px 6px;
+    padding: 4px 10px;
+    font-size: 12px;
     border-left: 0;
     border-right: 0;
     border-radius: 0;
   }
-  .sf-up { height: 34px; padding: 0 10px; font-size: 14px; }
-  .sf-crumb-btn { height: 28px; padding: 0 4px; }
-  .sf-crumb + .sf-crumb::before { margin: 0 3px; }
+  .sf-up { height: 30px; min-width: 30px; padding: 0 7px; font-size: 13.5px; }
+  .sf-tools-btn { height: 30px; padding: 0 7px; }
+  .sf-tools-txt { display: none; }
+  .sf-crumb-btn { height: 26px; padding: 0 3px; font-size: 12px; }
+  .sf-crumb + .sf-crumb::before { margin: 0 2px; }
   .sf-crumb.is-root { display: none; }
   .sf-crumb.is-root + .sf-crumb::before { display: none; }
   .sf-trail {
@@ -618,11 +706,10 @@ body.sf-on .sec .fused svg { max-width: 100%; }
     mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 14px), transparent 100%);
   }
 
-  /* 탭은 상단 고정을 풀어 읽기 공간 확보 (하단 '다음 단계 →' 로 이동) */
-  body.sf-on .sf-tabs { position: static; gap: 4px; padding: 4px; }
-  .sf-tab { flex-direction: column; gap: 0; min-height: 52px; padding: 4px 2px; font-size: 12px; }
-  .sf-tab-num { display: none; }
-  .sf-tab-ico { font-size: 16px; }
+  /* 탭 컴팩트 배치 */
+  body.sf-on .sf-tabs { position: static; gap: 3px; padding: 4px; margin: 0 0 10px; }
+  .sf-tab { flex-direction: column; gap: 3px; min-height: 46px; padding: 5px 2px; font-size: 11.5px; }
+  .sf-tab-ico svg { width: 15px; height: 15px; }
 
   .sf-pane { padding: 14px 14px; }
   .sf-next { justify-content: stretch; }
@@ -661,26 +748,27 @@ body.sf-on .sec .sf-next { margin: 14px 0 8px; }
   body.sf-on .sec .sf-next { margin: 12px 0 6px; }
 }
 
-/* v27.2 모바일: 위로 버튼 아이콘화 · 지난 단계 말줄임 · 계산식 줄바꿈 */
+/* v27.2 모바일: 위로 버튼 아이콘화 · 말줄임 여유 확보 · 계산식 줄바꿈 */
 @media (max-width: 640px) {
-  .sf-up { min-width: 36px; padding: 0 10px; font-size: 15px; }
+  .sf-up { min-width: 30px; padding: 0 7px; font-size: 13.5px; }
   .sf-up-txt { display: none; }
-  .sf-crumb:not(.is-current) .sf-crumb-btn { max-width: 5.8em; overflow: hidden; text-overflow: ellipsis; }
-  .sf-crumb.is-current .sf-crumb-btn { max-width: 9.5em; overflow: hidden; text-overflow: ellipsis; }
+  .sf-crumb:not(.is-current) .sf-crumb-btn { max-width: 7.4em; overflow: hidden; text-overflow: ellipsis; }
+  .sf-crumb.is-current .sf-crumb-btn { max-width: 10.5em; overflow: hidden; text-overflow: ellipsis; }
   .ux-found-ln { white-space: pre-wrap; word-break: keep-all; }
   .ux-found-ln.is-row { white-space: nowrap; }
 }
 
-/* ------------------------------------------------------------------ 9. v0.4.0 중단원 연속 스트립 · 계보 트리 · 동등 비교 암기표 */
+/* ------------------------------------------------------------------ 9. v0.7.0 Borderless 중단원 스트립 · 계보 · 동등 비교 암기표 */
 .sf-grp-strip {
   display: flex;
   align-items: center;
   gap: 8px;
   margin: 0 0 10px;
-  padding: 6px 10px;
-  background: rgba(20, 25, 38, 0.92);
-  border: 1px solid var(--sf-line);
-  border-radius: 10px;
+  padding: 0 0 10px;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.13);
+  border-radius: 0;
 }
 .sf-grp-hd {
   flex: none;
@@ -747,13 +835,12 @@ body.sf-on .sec .sf-next { margin: 14px 0 8px; }
   flex: none;
 }
 
-/* ② 핵심 개념 빠른 이동 카드 (슬림) */
+/* ② 핵심 개념 빠른 이동 카드 (슬림 · 무과장 보더) */
 .sf-tree-card {
   margin: 0 0 10px;
   padding: 10px 14px;
-  background: linear-gradient(180deg, rgba(20, 27, 42, 0.96), rgba(16, 21, 32, 0.96));
-  border: 1px solid rgba(56, 189, 248, 0.24);
-  border-left: 3px solid var(--sf-sky);
+  background: rgba(20, 24, 33, 0.65);
+  border: 1px solid rgba(148, 163, 184, 0.13);
   border-radius: 10px;
 }
 .sf-tree-hd {
@@ -801,9 +888,8 @@ body.sf-on .sec .sf-next { margin: 14px 0 8px; }
 .sf-gmemo-card {
   margin: 0 0 18px;
   padding: 16px 18px;
-  background: rgba(20, 25, 38, 0.96);
-  border: 1px solid rgba(240, 202, 114, 0.36);
-  border-left: 4px solid var(--sf-accent);
+  background: rgba(20, 24, 33, 0.92);
+  border: 1px solid rgba(240, 202, 114, 0.26);
   border-radius: 12px;
 }
 .sf-gmemo-card:empty { display: none; }
@@ -835,7 +921,7 @@ body.sf-on .sec .sf-next { margin: 14px 0 8px; }
 .sf-gmemo-wrap .sf-gmemo-tbl {
   display: table;
   width: 100%;
-  min-width: 460px;
+  min-width: 640px;
   margin: 0;
   border: 0;
   border-radius: 0;
@@ -872,11 +958,22 @@ body.sf-on .sec .sf-next { margin: 14px 0 8px; }
 .sf-gmemo-tbl tbody tr:last-child td { border-bottom: 0; }
 
 @media (max-width: 640px) {
-  .sf-grp-strip { padding: 6px 8px; gap: 6px; }
+  .sf-grp-strip { padding: 0 0 8px; gap: 6px; }
   .sf-grp-hd { padding-right: 6px; }
   .sf-grp-name { display: none; }
   .sf-grp-chip { font-size: 12px; padding: 4px 8px; }
   .sf-tree-card { padding: 10px 12px; }
   .sf-gmemo-card { padding: 12px; }
-  .sf-gmemo-wrap .sf-gmemo-tbl { font-size: 12.5px; }
+  .sf-gmemo-cap::after {
+    display: block;
+    margin-top: 2px;
+    content: '← 좌우로 밀어 전체 비교 →';
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--sf-muted);
+  }
+  .sf-gmemo-wrap .sf-gmemo-tbl { font-size: 12.2px; line-height: 1.5; }
+  .sf-gmemo-tbl thead th,
+  .sf-gmemo-tbl tbody th.is-key,
+  .sf-gmemo-tbl tbody td { padding: 7px 9px; }
 }

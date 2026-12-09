@@ -21,7 +21,7 @@
   'use strict';
 
   var doc = global.document;
-  var VERSION = 'v0.6.0';
+  var VERSION = 'v0.7.0';
   var ROOT_LABEL = '정보보호론';
   var BRIDGE_URL = './assets/bridges_55.json';
   var REALWORLD_URL = './assets/realworld_55.json';
@@ -32,12 +32,72 @@
   var GATE_PASS_SCORE = 80;
 
   var TABS = [
-    { id: 'video', num: '①', icon: '🎬', label: '이해 영상' },
-    { id: 'read', num: '②', icon: '📖', label: '개념 읽기' },
-    { id: 'memo', num: '③', icon: '⭐', label: '이건 외우자 !' },
-    { id: 'practice', num: '④', icon: '✏️', label: '연습 문제' }
+    { id: 'video', num: '01', icon: 'play', label: '이해 영상' },
+    { id: 'read', num: '02', icon: 'book', label: '개념 읽기' },
+    { id: 'memo', num: '03', icon: 'star', label: '이건 외우자 !' },
+    { id: 'practice', num: '04', icon: 'check', label: '연습 문제' }
   ];
   var DEFAULT_TAB = 'video';
+
+  var SVG_NS = 'http://www.w3.org/2000/svg';
+  var ICON_PATHS = {
+    play: [['polygon', { points: '6 4 20 12 6 20 6 4' }]],
+    book: [
+      ['path', { d: 'M2 5.5A2.5 2.5 0 0 1 4.5 3H11v17H4.5A2.5 2.5 0 0 0 2 22V5.5z' }],
+      ['path', { d: 'M22 5.5A2.5 2.5 0 0 0 19.5 3H13v17h6.5a2.5 2.5 0 0 1 2.5 2V5.5z' }]
+    ],
+    star: [['polygon', { points: '12 2.5 14.9 8.4 21.4 9.3 16.7 13.9 17.8 20.4 12 17.3 6.2 20.4 7.3 13.9 2.6 9.3 9.1 8.4 12 2.5' }]],
+    check: [
+      ['rect', { x: '3', y: '3', width: '18', height: '18', rx: '3.5' }],
+      ['path', { d: 'M8 12.2l2.8 2.8 5.4-5.6' }]
+    ],
+    sliders: [
+      ['line', { x1: '4', y1: '7', x2: '20', y2: '7' }],
+      ['circle', { cx: '9', cy: '7', r: '2.2' }],
+      ['line', { x1: '4', y1: '17', x2: '20', y2: '17' }],
+      ['circle', { cx: '15', cy: '17', r: '2.2' }]
+    ],
+    map: [
+      ['polygon', { points: '3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21 3 6' }],
+      ['line', { x1: '9', y1: '3', x2: '9', y2: '18' }],
+      ['line', { x1: '15', y1: '6', x2: '15', y2: '21' }]
+    ],
+    layers: [
+      ['polygon', { points: '12 3 21 7.5 12 12 3 7.5 12 3' }],
+      ['polyline', { points: '3 12 12 16.5 21 12' }],
+      ['polyline', { points: '3 16.5 12 21 21 16.5' }]
+    ],
+    bulb: [
+      ['path', { d: 'M9 18h6M10 21h4' }],
+      ['path', { d: 'M12 3a6 6 0 0 0-3.5 10.9c.7.5 1 1.2 1 2.1h5c0-.9.3-1.6 1-2.1A6 6 0 0 0 12 3z' }]
+    ],
+    link: [
+      ['path', { d: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1.5 1.5' }],
+      ['path', { d: 'M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1.5-1.5' }]
+    ]
+  };
+
+  function svgIcon(name, size) {
+    var sz = size || 14;
+    var s = doc.createElementNS(SVG_NS, 'svg');
+    s.setAttribute('class', 'sf-ico-svg');
+    s.setAttribute('viewBox', '0 0 24 24');
+    s.setAttribute('width', String(sz));
+    s.setAttribute('height', String(sz));
+    s.setAttribute('fill', 'none');
+    s.setAttribute('stroke', 'currentColor');
+    s.setAttribute('stroke-width', '1.85');
+    s.setAttribute('stroke-linecap', 'round');
+    s.setAttribute('stroke-linejoin', 'round');
+    s.setAttribute('aria-hidden', 'true');
+    (ICON_PATHS[name] || []).forEach(function (spec) {
+      var n = doc.createElementNS(SVG_NS, spec[0]);
+      var attrs = spec[1];
+      Object.keys(attrs).forEach(function (k) { n.setAttribute(k, attrs[k]); });
+      s.appendChild(n);
+    });
+    return s;
+  }
 
   // mindmap.js 가 없을 때를 위한 중단원 사본 (StudyMindmap.TAXONOMY 가 있으면 그쪽 우선)
   var FALLBACK_TAXONOMY = [
@@ -190,8 +250,34 @@
       if (t) t();
     });
     var trail = el('ol', 'sf-trail');
+    var toolsBtn = el('button', 'sf-tools-btn');
+    toolsBtn.type = 'button';
+    toolsBtn.setAttribute('aria-label', '보기 설정 열기');
+    toolsBtn.setAttribute('aria-expanded', 'false');
+    toolsBtn.appendChild(svgIcon('sliders', 13));
+    toolsBtn.appendChild(el('span', 'sf-tools-txt', '보기'));
+    toolsBtn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      var open = !doc.body.classList.contains('sf-tools-open');
+      doc.body.classList.toggle('sf-tools-open', open);
+      toolsBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    });
+    doc.addEventListener('click', function (e) {
+      if (!doc.body.classList.contains('sf-tools-open')) return;
+      var hdr = doc.querySelector('body > header');
+      if (toolsBtn.contains(e.target) || (hdr && hdr.contains(e.target))) return;
+      doc.body.classList.remove('sf-tools-open');
+      toolsBtn.setAttribute('aria-expanded', 'false');
+    });
+    doc.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && doc.body.classList.contains('sf-tools-open')) {
+        doc.body.classList.remove('sf-tools-open');
+        toolsBtn.setAttribute('aria-expanded', 'false');
+      }
+    });
     gpsEl.appendChild(up);
     gpsEl.appendChild(trail);
+    gpsEl.appendChild(toolsBtn);
     main.insertBefore(gpsEl, main.firstChild);
     return gpsEl;
   }
@@ -419,6 +505,15 @@
     var list = el('div', 'sf-gate-list');
     var resultBox = el('div', 'sf-gate-result');
     resultBox.hidden = true;
+    var segs = [];
+    var progBar = el('div', 'sf-gate-prog');
+    progBar.setAttribute('aria-hidden', 'true');
+    for (var si = 0; si < total; si++) {
+      var seg = el('span', 'sf-gate-seg');
+      segs.push(seg);
+      progBar.appendChild(seg);
+    }
+    body.appendChild(progBar);
     var nums = ['①', '②', '③', '④', '⑤'];
 
     qs.forEach(function (q, idx) {
@@ -445,7 +540,7 @@
       (q.choices || []).forEach(function (chText, ci) {
         var btn = el('button', 'sf-gq-ch');
         btn.type = 'button';
-        btn.appendChild(el('span', 'sf-gq-ci', nums[ci] || String(ci + 1)));
+        btn.appendChild(el('span', 'sf-gq-ci', String(ci + 1)));
         btn.appendChild(el('span', 'sf-gq-ct', chText));
         btn.addEventListener('click', function () {
           if (locked) return;
@@ -454,6 +549,7 @@
           state.answered++;
           if (isOk) state.correct++;
           card.classList.add(isOk ? 'is-ok' : 'is-ng');
+          if (segs[idx]) segs[idx].classList.add(isOk ? 'is-ok' : 'is-ng');
 
           [].slice.call(chWrap.querySelectorAll('.sf-gq-ch')).forEach(function (b, bi) {
             b.disabled = true;
@@ -488,7 +584,7 @@
       resultBox.hidden = false;
 
       resultBox.appendChild(el('div', 'sf-gate-score',
-        (passed ? '🎉 통과! ' : '🔁 다시 공부해 보세요 · ') + score + '점 (' + state.correct + ' / ' + total + ' 정답)'));
+        (passed ? '통과 · ' : '재도전 권장 · ') + score + '점 (' + state.correct + ' / ' + total + ' 정답)'));
       resultBox.appendChild(el('p', 'sf-gate-msg', passed
         ? '80점 통과 기준을 넘었습니다. 다음 단원으로 바로 넘어가세요!'
         : '통과 기준(80점) 미만입니다. 틀린 개념을 영상이나 암기표로 한 번 더 짚고 재도전해 보세요.'));
@@ -501,20 +597,20 @@
         nextBtn.addEventListener('click', function () { go(ns ? ns.id : ''); });
         actions.appendChild(nextBtn);
       } else {
-        var bVid = el('button', 'sf-go is-primary', '🎬 ① 이해 영상 다시 보기');
+        var bVid = el('button', 'sf-go is-primary', '01 이해 영상 다시 보기');
         bVid.type = 'button';
         bVid.addEventListener('click', function () { setTab(sec, 'video', true); });
-        var bRead = el('button', 'sf-go', '📖 ② 개념 읽기');
+        var bRead = el('button', 'sf-go', '02 개념 읽기');
         bRead.type = 'button';
         bRead.addEventListener('click', function () { setTab(sec, 'read', true); });
-        var bMemo = el('button', 'sf-go', '⭐ ③ 이건 외우자 !');
+        var bMemo = el('button', 'sf-go', '03 이건 외우자 !');
         bMemo.type = 'button';
         bMemo.addEventListener('click', function () { setTab(sec, 'memo', true); });
         actions.appendChild(bVid);
         actions.appendChild(bRead);
         actions.appendChild(bMemo);
       }
-      var retryBtn = el('button', 'sf-go', '🔄 다시 풀기');
+      var retryBtn = el('button', 'sf-go', '다시 풀기');
       retryBtn.type = 'button';
       retryBtn.addEventListener('click', function () { renderGateQuiz(sec); });
       actions.appendChild(retryBtn);
@@ -535,7 +631,10 @@
     pane.setAttribute('data-pane', 'practice');
 
     var hdRow = el('div', 'sf-gate-hd');
-    hdRow.appendChild(el('h4', 'sf-pane-hd', '✏️ 연습 문제 · 80점 통과 관문'));
+    var hdTitle = el('h4', 'sf-pane-hd');
+    hdTitle.appendChild(svgIcon('check', 15));
+    hdTitle.appendChild(doc.createTextNode(' 연습 문제 · 80점 통과 관문'));
+    hdRow.appendChild(hdTitle);
     hdRow.appendChild(el('span', 'sf-gate-status', '진행 0 / 5'));
     pane.appendChild(hdRow);
     pane.appendChild(el('p', 'sf-practice-lead', '이 소단원의 핵심 5문제를 풀어 80점(4/5) 이상이면 다음 단원으로 넘어갑니다.'));
@@ -568,7 +667,10 @@
     if (!p || !b || p.getAttribute('data-ready') === '1') return;
     var text = b.text || '';
     var parts = text.replace(/^🔗\s*앞 단원 연결고리:\s*/, '').split(/\s*→\s*/);
-    p.appendChild(el('span', 'sf-bridge-k', '🔗 앞 단원 연결고리'));
+    var bk = el('span', 'sf-bridge-k');
+    bk.appendChild(svgIcon('link', 13));
+    bk.appendChild(doc.createTextNode(' 앞 단원 연결'));
+    p.appendChild(bk);
     p.appendChild(el('span', 'sf-bridge-from', parts[0] || ''));
     if (parts[1]) p.appendChild(el('span', 'sf-bridge-to', '→ ' + parts[1]));
     p.setAttribute('data-ready', '1');
@@ -582,7 +684,10 @@
     if (!box || !rw || box.getAttribute('data-ready') === '1') return;
     if (rw.whereUsed) {
       var use = el('span', 'sf-ctx-use');
-      use.appendChild(el('span', 'sf-ctx-k', '💡 어디에 쓰나?'));
+      var ck = el('span', 'sf-ctx-k');
+      ck.appendChild(svgIcon('bulb', 13));
+      ck.appendChild(doc.createTextNode(' 어디에 쓰나'));
+      use.appendChild(ck);
       use.appendChild(el('span', 'sf-ctx-v', rw.whereUsed));
       box.appendChild(use);
       var mc = box.closest && box.closest('.sf-meta-card');
@@ -688,7 +793,10 @@
     var leaves = extractTreeLeaves(sec);
     var card = el('div', 'sf-tree-card');
     var hd = el('div', 'sf-tree-hd');
-    hd.appendChild(el('span', 'sf-tree-title', '🌳 이 단원 핵심 개념'));
+    var tt = el('span', 'sf-tree-title');
+    tt.appendChild(svgIcon('layers', 13));
+    tt.appendChild(doc.createTextNode(' 이 단원 핵심 개념'));
+    hd.appendChild(tt);
     if (mapBtn) hd.appendChild(mapBtn);
     card.appendChild(hd);
 
@@ -776,8 +884,9 @@
       b.setAttribute('role', 'tab');
       b.setAttribute('data-tab', t.id);
       b.setAttribute('aria-selected', 'false');
-      b.appendChild(el('span', 'sf-tab-num', t.num));
-      b.appendChild(el('span', 'sf-tab-ico', t.icon));
+      var icoWrap = el('span', 'sf-tab-ico');
+      icoWrap.appendChild(svgIcon(t.icon, 14));
+      b.appendChild(icoWrap);
       b.appendChild(el('span', 'sf-tab-lbl', t.label));
       b.addEventListener('click', function () { setTab(sec, t.id, true); });
       nav.appendChild(b);
@@ -789,14 +898,20 @@
     fused.insertBefore(buildVideoPane(sec), fused.firstChild);
 
     // ② 단원 구조(마인드맵) 토글 — 핵심 개념 카드 헤더 우측에 슬림 통합
-    var mapBtn = el('button', 'sf-map-btn', '🗺️ 구조도');
+    var mapBtn = el('button', 'sf-map-btn');
     mapBtn.type = 'button';
     mapBtn.setAttribute('aria-expanded', 'false');
+    function paintMapBtn(open) {
+      while (mapBtn.firstChild) mapBtn.removeChild(mapBtn.firstChild);
+      mapBtn.appendChild(svgIcon('map', 13));
+      mapBtn.appendChild(doc.createTextNode(open ? ' 구조도 닫기' : ' 구조도'));
+    }
+    paintMapBtn(false);
     mapBtn.addEventListener('click', function () {
       var open = !sec.classList.contains('sf-map-open');
       sec.classList.toggle('sf-map-open', open);
       mapBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
-      mapBtn.textContent = open ? '🗺️ 구조도 닫기' : '🗺️ 구조도';
+      paintMapBtn(open);
       if (open) {
         global.setTimeout(function () {
           try { global.dispatchEvent(new Event('resize')); } catch (e) { /* noop */ }
@@ -919,7 +1034,7 @@
       var i = tabIndex(id);
       if (i < TABS.length - 1) {
         var t = TABS[i + 1];
-        nb.textContent = '다음 단계 → ' + t.num + ' ' + t.icon + ' ' + t.label;
+        nb.textContent = '다음 단계 → ' + t.label;
       } else {
         var ns = nextSection(sec);
         nb.textContent = ns ? '다음 소단원 → ' + secTitle(ns) : '목차로 돌아가기 →';
@@ -963,19 +1078,21 @@
   }
 
   function syncTop() {
-    var header = doc.querySelector('header');
     var sb = doc.getElementById('subj-bar');
     var bottom = 0;
-    if (header) {
-      var hs = getComputedStyle(header);
-      var r = header.getBoundingClientRect();
-      if (hs.display !== 'none' && hs.position === 'fixed' && r.height) {
-        bottom = Math.max(0, r.bottom);
-      }
-    }
-    if (!bottom && sb) {
+    if (sb) {
       var sr = sb.getBoundingClientRect();
       if (sr.height) bottom = Math.max(0, sr.bottom);
+    }
+    if (!bottom) {
+      var header = doc.querySelector('header');
+      if (header) {
+        var hs = getComputedStyle(header);
+        var r = header.getBoundingClientRect();
+        if (hs.display !== 'none' && hs.position === 'fixed' && r.height) {
+          bottom = Math.max(0, r.bottom);
+        }
+      }
     }
     doc.documentElement.style.setProperty('--sf-top', Math.round(bottom) + 'px');
     var gps = doc.querySelector('.sf-gps');
