@@ -632,20 +632,103 @@
   }
 
   /* =========================================================================
-   * 2. 개념 프리뷰 콘텐츠 파싱 ('개념 · 배경 · 강점 · 약점' 자동 추출)
+   * 2. 개념 프리뷰 콘텐츠 파싱 (짧막한 핵심 개념 + 키워드 + 핵심 포인트)
    * ========================================================================= */
-  function extractPreviewRows(targetEl) {
-    var rows = [];
-    if (!targetEl) return rows;
+  function shortSentence(txt, maxLen) {
+    var s = String(txt || '').replace(/\s+/g, ' ').trim();
+    if (!s) return '';
+    if (s.length <= maxLen) return s;
+    // 괄호 부가설명이 길면 먼저 정리
+    var trimmed = s.replace(/\s*\([^)]{14,}\)/g, '').replace(/\s+/g, ' ').trim();
+    if (trimmed.length >= 24 && trimmed.length <= maxLen) return trimmed;
+    var base = trimmed.length >= 24 ? trimmed : s;
+    // 첫 문장 경계에서 자연스럽게 끊기
+    var cut = base.slice(0, maxLen);
+    var mEnd = Math.max(cut.lastIndexOf('다. '), cut.lastIndexOf('요. '), cut.lastIndexOf('. '));
+    if (mEnd >= Math.floor(maxLen * 0.48)) {
+      return cut.slice(0, mEnd + (cut[mEnd] === '.' ? 1 : 2)).trim();
+    }
+    var sp = cut.lastIndexOf(' ');
+    return (sp > 20 ? cut.slice(0, sp) : cut).replace(/[,·:;/\-]+$/, '').trim() + '…';
+  }
 
+  function extractKeyTerms(targetEl, title) {
+    if (!targetEl || !targetEl.querySelectorAll) return [];
+    var normTitle = String(title || '').toLowerCase();
+    var seen = {};
+    var out = [];
+    [].slice.call(targetEl.querySelectorAll('mark, b, strong')).forEach(function (n) {
+      if (out.length >= 4) return;
+      if (n.closest && n.closest('.ux-tech-hd, .ux-4k, .ux-en, .ex')) return;
+      var t = String(n.textContent || '').replace(/\s+/g, ' ').trim();
+      if (!t || t.length < 2 || t.length > 14) return;
+      var low = t.toLowerCase();
+      if (seen[low] || low === normTitle || normTitle.indexOf(low) === 0 && low.length <= 4) return;
+      if (/^(주의 포인트|핵심 포인트|한 줄 개념|개념|예시|쓰임|강점|약점|배경)$/.test(t)) return;
+      seen[low] = 1;
+      out.push(t);
+    });
+    return out;
+  }
+
+  function findMatchingSectionTip(secId, title) {
+    if (!secId || !title) return '';
+    var sec = doc.getElementById(secId);
+    if (!sec) return '';
+    var raw = String(title).replace(/\([^)]*\)/g, '').trim();
+    var tokens = raw.split(/[\s·,/—\-]+/).filter(function (w) { return w.length >= 2; });
+    var paren = String(title).match(/\(([^)]+)\)/);
+    if (paren && paren[1]) {
+      paren[1].split(/[\s·,/]+/).forEach(function (w) { if (w.length >= 2) tokens.push(w); });
+    }
+    if (!tokens.length) return '';
+
+    // 1) 섹션 하단 3. 핵심 정리(.fz.tip li)에서 일치하는 항목 검색
+    var tips = [].slice.call(sec.querySelectorAll('.fz.tip li'));
+    for (var i = 0; i < tips.length; i++) {
+      var txt = extractNodeText(tips[i], false).replace(/^주의 포인트\s*:\s*/, '').trim();
+      if (!txt) continue;
+      for (var k = 0; k < tokens.length; k++) {
+        if (txt.toLowerCase().indexOf(tokens[k].toLowerCase()) !== -1) {
+          return shortSentence(txt, 92);
+        }
+      }
+    }
+    return '';
+  }
+
+  function extractPreviewData(item) {
+    var data = { concept: '', keywords: [], points: [] };
+    if (!item || !item.targetEl) return data;
+    var targetEl = item.targetEl;
+    data.keywords = extractKeyTerms(targetEl, item.title);
+
+    var childTechs = (!targetEl.classList.contains('ux-tech') && targetEl.querySelectorAll)
+      ? [].slice.call(targetEl.querySelectorAll('.ux-tech'))
+      : [];
     var fourRows = targetEl.querySelectorAll ? [].slice.call(targetEl.querySelectorAll('.ux-4s > .ux-4r')) : [];
-    if (fourRows.length) {
+    if (childTechs.length >= 2) {
+      // 상위 묶음 노드(.g)가 여러 기술 카드를 포함할 때: 첫 자식 내용만 새지 않도록 묶음 개념 + 하위 핵심 목록으로 요약
+      var gDef = targetEl.querySelector(':scope > .def');
+      if (gDef) {
+        data.concept = shortSentence(extractNodeText(gDef, false).replace(/^(한 줄 개념|개념)\s*:\s*/, '').trim(), 110);
+      }
+      var names = childTechs.map(function (ct) {
+        var hd = ct.querySelector('.ux-tech-hd');
+        return hd ? extractNodeText(hd, false).replace(/\s*\([^)]*\)\s*/g, ' ').trim() : '';
+      }).filter(Boolean);
+      if (names.length) {
+        data.points.push({ kind: 'pro', label: '구성', text: names.join(' · ') });
+      }
+      var gTip = findMatchingSectionTip(item.secId, item.title);
+      if (gTip) data.points.push({ kind: 'tip', label: '정리', text: gTip });
+    } else if (fourRows.length) {
       var limit = targetEl.classList.contains('ux-tech') ? fourRows : fourRows.slice(0, 4);
       var defEl = targetEl.querySelector(':scope > .def');
       if (defEl) {
-        var dTxt = extractNodeText(defEl, false).replace(/^(한 줄 개념|개념)\s*:\s*/, '').trim();
-        if (dTxt) rows.push({ key: '개념', cls: '', val: dTxt });
+        data.concept = shortSentence(extractNodeText(defEl, false).replace(/^(한 줄 개념|개념)\s*:\s*/, '').trim(), 110);
       }
+      var fallbackBg = '';
       limit.forEach(function (r) {
         var kEl = r.querySelector('.ux-4k');
         var vEl = r.querySelector('.ux-4v');
@@ -653,42 +736,79 @@
         var k = kEl.textContent.trim();
         var v = extractNodeText(vEl, false);
         if (!v) return;
-        var cls = kEl.classList.contains('is-bg') ? 'is-bg'
-          : (kEl.classList.contains('is-pro') ? 'is-pro'
-          : (kEl.classList.contains('is-con') ? 'is-con' : ''));
-        rows.push({ key: k, cls: cls, val: v });
+        if (k === '개념') {
+          if (!data.concept) data.concept = shortSentence(v, 110);
+          return;
+        }
+        // 배경 보일러플레이트는 프리뷰 카드에서 생략 (개념 없을 때만 폴백)
+        if (k === '배경') {
+          if (!fallbackBg) fallbackBg = shortSentence(v, 95);
+          return;
+        }
+        if (k === '약점') {
+          data.points.push({ kind: 'warn', label: '주의', text: shortSentence(v, 94) });
+        } else if (k === '강점' || k === '쓰임') {
+          data.points.push({ kind: 'pro', label: '핵심', text: shortSentence(v, 94) });
+        } else {
+          data.points.push({ kind: 'info', label: k, text: shortSentence(v, 90) });
+        }
       });
-      return rows;
-    }
-
-    if (targetEl.tagName === 'TR') {
+      if (!data.concept && fallbackBg) data.concept = fallbackBg;
+    } else if (targetEl.tagName === 'TR') {
       var tbl = targetEl.closest ? targetEl.closest('table') : null;
       var ths = tbl ? [].slice.call(tbl.querySelectorAll('tr:first-child th')) : [];
       var tds = [].slice.call(targetEl.querySelectorAll('td'));
       for (var i = 1; i < tds.length; i++) {
         var h = ths[i] ? extractNodeText(ths[i], false) : ('항목 ' + i);
         var val = extractNodeText(tds[i], false);
-        if (val) rows.push({ key: truncateUnits(h, 4.2), cls: i === 1 ? '' : (i === 2 ? 'is-pro' : 'is-con'), val: val });
+        if (!val) continue;
+        if (!data.concept && i === 1) {
+          data.concept = shortSentence(val, 110);
+        } else {
+          data.points.push({
+            kind: /주의|약점|단점|한계|취약/.test(h) ? 'warn' : 'pro',
+            label: truncateUnits(h, 4.2),
+            text: shortSentence(val, 88)
+          });
+        }
       }
-      if (rows.length) return rows;
+    } else {
+      var dNode = targetEl.querySelector ? targetEl.querySelector('.def') : null;
+      if (dNode) {
+        data.concept = shortSentence(extractNodeText(dNode, false).replace(/^(한 줄 개념|개념)\s*:\s*/, '').trim(), 110);
+      }
+      var lis = targetEl.querySelectorAll ? [].slice.call(targetEl.querySelectorAll('.li')) : [];
+      // <mark> 또는 주의 포인트가 있는 줄을 우선 추출
+      lis.sort(function (a, b) {
+        var sa = (a.querySelector('mark') ? 2 : 0) + (/주의 포인트/.test(a.textContent) ? 1 : 0);
+        var sb = (b.querySelector('mark') ? 2 : 0) + (/주의 포인트/.test(b.textContent) ? 1 : 0);
+        return sb - sa;
+      });
+      lis.slice(0, 3).forEach(function (li) {
+        var lt = extractNodeText(li, false);
+        if (!lt) return;
+        var isWarn = /주의 포인트|약점|취약|한계|주의/.test(lt);
+        lt = lt.replace(/^주의 포인트\s*:\s*/, '').trim();
+        data.points.push({ kind: isWarn ? 'warn' : 'pro', label: isWarn ? '주의' : '핵심', text: shortSentence(lt, 92) });
+      });
     }
 
-    var dNode = targetEl.querySelector ? targetEl.querySelector('.def') : null;
-    if (dNode) {
-      var dt = extractNodeText(dNode, false).replace(/^(한 줄 개념|개념)\s*:\s*/, '').trim();
-      if (dt) rows.push({ key: '개념', cls: '', val: dt });
+    // 섹션 핵심 정리에서 해당 개념과 매칭되는 1줄 팁 추가 (중복 없고 포인트 여유 있을 때)
+    if (data.points.length < 3) {
+      var tip = findMatchingSectionTip(item.secId, item.title);
+      if (tip) {
+        var normTip = tip.slice(0, 18);
+        var dup = data.points.some(function (p) { return p.text.indexOf(normTip) !== -1; }) || (data.concept.indexOf(normTip) !== -1);
+        if (!dup) data.points.push({ kind: 'tip', label: '정리', text: tip });
+      }
     }
-    var lis = targetEl.querySelectorAll ? [].slice.call(targetEl.querySelectorAll('.li')).slice(0, 3) : [];
-    lis.forEach(function (li, idx) {
-      var lt = extractNodeText(li, false);
-      if (lt) rows.push({ key: idx === 0 ? '핵심' : ('포인트' + idx), cls: idx === 0 ? 'is-pro' : 'is-bg', val: lt });
-    });
 
-    if (!rows.length) {
+    if (!data.concept && !data.points.length) {
       var fallback = extractNodeText(targetEl, false);
-      if (fallback) rows.push({ key: '요약', cls: '', val: truncateUnits(fallback, 110) });
+      if (fallback) data.concept = shortSentence(fallback, 110);
     }
-    return rows;
+    data.points = data.points.slice(0, 3);
+    return data;
   }
 
   /* =========================================================================
@@ -1144,13 +1264,39 @@
     if (item.en) tocRefs.drawerMeta.appendChild(el('div', 'mm-drawer-en', item.en));
 
     clearNode(tocRefs.drawerBody);
-    var rows = extractPreviewRows(item.targetEl);
-    rows.forEach(function (r) {
-      var row = el('div', 'mm-pv-row');
-      row.appendChild(el('span', 'mm-pv-k' + (r.cls ? ' ' + r.cls : ''), r.key));
-      row.appendChild(el('div', 'mm-pv-v', r.val));
-      tocRefs.drawerBody.appendChild(row);
-    });
+    var pv = extractPreviewData(item);
+
+    // ① 한눈에 개념 (형식 박스 없이 짧고 또렷한 리드 문장)
+    if (pv.concept) {
+      var leadWrap = el('div', 'mm-pv-lead-wrap');
+      leadWrap.appendChild(el('div', 'mm-pv-sec-lbl', '한 줄 개념'));
+      leadWrap.appendChild(el('p', 'mm-pv-lead', pv.concept));
+      tocRefs.drawerBody.appendChild(leadWrap);
+    }
+
+    // ② 핵심 키워드 칩 (0.5초 스캔)
+    if (pv.keywords.length) {
+      var tagsWrap = el('div', 'mm-pv-tags');
+      pv.keywords.forEach(function (kw) {
+        tagsWrap.appendChild(el('span', 'mm-pv-tag', kw));
+      });
+      tocRefs.drawerBody.appendChild(tagsWrap);
+    }
+
+    // ③ 핵심 포인트 (짧막한 불릿 2~3개)
+    if (pv.points.length) {
+      var ptSec = el('div', 'mm-pv-pts');
+      ptSec.appendChild(el('div', 'mm-pv-sec-lbl is-gold', '핵심 포인트'));
+      var ul = el('ul', 'mm-pv-list');
+      pv.points.forEach(function (p) {
+        var li = el('li', 'mm-pv-pt is-' + p.kind);
+        li.appendChild(el('span', 'mm-pv-badge is-' + p.kind, p.label));
+        li.appendChild(el('span', 'mm-pv-txt', p.text));
+        ul.appendChild(li);
+      });
+      ptSec.appendChild(ul);
+      tocRefs.drawerBody.appendChild(ptSec);
+    }
 
     // 하단 버튼(본문 카드 이동 + 숏츠 바로가기)
     if (tocRefs.drawerShort) {

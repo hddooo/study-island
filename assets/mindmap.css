@@ -678,56 +678,120 @@ body.mm-is-fullscreen #mm-toc-shell .mm-viewport {
 .mm-drawer-body {
   flex: 1;
   overflow-y: auto;
-  padding: 15px 16px 18px;
+  padding: 18px 18px 20px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 16px;
 }
 
-.mm-pv-row {
-  display: grid;
-  grid-template-columns: 54px 1fr;
-  gap: 10px;
-  align-items: start;
-  padding: 10px 12px;
-  border-radius: 10px;
-  background: #161b26;
-  border: 1px solid var(--mm-line);
+.mm-pv-lead-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
 }
 
-.mm-pv-k {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 3px 6px;
-  border-radius: 6px;
+.mm-pv-sec-lbl {
   font-size: 11.5px;
   font-weight: 800;
-  white-space: nowrap;
-  background: rgba(56, 189, 248, 0.14);
+  letter-spacing: 0.02em;
   color: #7dd3fc;
 }
 
-.mm-pv-k.is-bg {
-  background: rgba(167, 139, 250, 0.15);
-  color: #c4b5fd;
+.mm-pv-sec-lbl.is-gold {
+  color: #f0ca72;
 }
 
-.mm-pv-k.is-pro {
-  background: rgba(52, 211, 153, 0.14);
+.mm-pv-lead {
+  margin: 0;
+  font-size: 14.5px;
+  line-height: 1.76;
+  color: #f1f5f9;
+  font-weight: 500;
+  word-break: keep-all;
+}
+
+.mm-pv-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.mm-pv-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(240, 202, 114, 0.11);
+  border: 1px solid rgba(240, 202, 114, 0.30);
+  color: #f6df9e;
+  font-size: 11.8px;
+  font-weight: 700;
+  line-height: 1.3;
+  word-break: keep-all;
+}
+
+.mm-pv-pts {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 14px;
+  border-top: 1px solid var(--mm-line);
+}
+
+.mm-pv-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+
+.mm-pv-pt {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  font-size: 13.6px;
+  line-height: 1.74;
+  color: #e2e8f0;
+  word-break: keep-all;
+}
+
+.mm-pv-badge {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 38px;
+  margin-top: 3px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1.35;
+  white-space: nowrap;
+  background: rgba(52, 211, 153, 0.13);
   color: #86dfa1;
 }
 
-.mm-pv-k.is-con {
-  background: rgba(240, 202, 114, 0.15);
+.mm-pv-badge.is-warn {
+  background: rgba(248, 113, 113, 0.14);
+  color: #fca5a5;
+}
+
+.mm-pv-badge.is-tip {
+  background: rgba(240, 202, 114, 0.14);
   color: #f6df9e;
 }
 
-.mm-pv-v {
-  font-size: 13.5px;
-  line-height: 1.76;
-  color: var(--mm-ink);
-  word-break: keep-all;
+.mm-pv-badge.is-info {
+  background: rgba(148, 163, 184, 0.14);
+  color: #cbd5e1;
+}
+
+.mm-pv-txt {
+  flex: 1;
+  min-width: 0;
 }
 
 .mm-drawer-ft {
