@@ -1055,3 +1055,82 @@ body:not(.quiz) .ux-cloze mark:not(.ux-rev) .gl-a {
     padding: 2px 4px;
   }
 }
+
+/* ==========================================================================
+ * v19 기술·개념 영문 원어·풀네임 병기 (.ux-en)
+ * ========================================================================== */
+.cols h4:has(> .ux-h4-body) {
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.cols h4 > .ux-fold-btn {
+  margin-top: 2px;
+}
+
+.ux-h4-body {
+  flex: 1 1 auto;
+  min-width: 0;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.ux-en {
+  display: inline;
+  margin-left: 7px;
+  font-size: 0.83em;
+  font-weight: 500;
+  color: var(--ink-muted, #94a3b8);
+  letter-spacing: 0.01em;
+  line-height: 1.48;
+  word-break: normal;
+  overflow-wrap: anywhere;
+}
+
+.ux-tech-hd .ux-en {
+  font-size: 0.84em;
+  color: #93a3ba;
+}
+
+.cols h4 .ux-en {
+  font-size: 0.78em;
+  font-weight: 500;
+  color: #8fa1ba;
+  margin-left: 7px;
+}
+
+/* 하단 암기표(.ux-memo) 첫 열: 영문명을 보조 행으로 분리해 375px 0-overflow 보장 */
+.ux-memo td .ux-en {
+  display: block;
+  margin-left: 0;
+  margin-top: 2px;
+  font-size: 0.80em;
+  font-weight: 500;
+  color: #8f9db3;
+  line-height: 1.38;
+  white-space: normal;
+  word-break: normal;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 640px) {
+  .cols h4 .ux-en {
+    display: block;
+    margin-left: 0;
+    margin-top: 2px;
+    font-size: 0.78em;
+    line-height: 1.4;
+  }
+
+  .ux-tech-hd .ux-en {
+    display: block;
+    margin-left: 0;
+    margin-top: 2px;
+    font-size: 0.82em;
+    line-height: 1.4;
+  }
+
+  .ux-memo .ux-cmp td:first-child {
+    white-space: normal;
+  }
+}

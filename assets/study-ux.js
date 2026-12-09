@@ -169,7 +169,10 @@
         var key = sec.id + ':' + gi++;
         var fb = btn('ux-fold-btn', '▾', '이 개념 접기/펼치기 (o: 소단원 전체)');
         fb.setAttribute('aria-expanded', 'true');
-        h4.insertBefore(fb, h4.firstChild);
+        var titleWrap = el('span', 'ux-h4-body');
+        while (h4.firstChild) titleWrap.appendChild(h4.firstChild);
+        h4.appendChild(titleWrap);
+        h4.insertBefore(fb, titleWrap);
         var cb = btn('ux-cloze-btn', '가리기', '이 개념의 빈칸만 가리기 (c)');
         cb.setAttribute('aria-pressed', 'false');
         h4.appendChild(cb);
