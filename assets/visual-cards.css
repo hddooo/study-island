@@ -1,0 +1,283 @@
+/* ============================================================================
+ * visual-cards.css — 경량 인포그래픽 카드 + 전체화면 라이트박스 (v1.0.0)
+ * ============================================================================ */
+
+.vc-card {
+  margin: 16px 0 6px;
+  padding: 0;
+  border-radius: 12px;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  background: #101520;
+  overflow: hidden;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.vc-card:hover {
+  border-color: rgba(56, 189, 248, 0.5);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.36);
+}
+
+.ux-tech .vc-card {
+  margin-top: 14px;
+  margin-bottom: 2px;
+}
+
+.vc-trigger {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: #0b0f17;
+  cursor: zoom-in;
+  text-align: left;
+  overflow: hidden;
+}
+
+.vc-trigger:focus-visible {
+  outline: 2px solid #38bdf8;
+  outline-offset: -2px;
+}
+
+.vc-img {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  height: auto;
+  transition: transform 0.22s ease;
+}
+
+.vc-trigger:hover .vc-img {
+  transform: scale(1.012);
+}
+
+.vc-zoom-pill {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(56, 189, 248, 0.42);
+  background: rgba(11, 15, 23, 0.86);
+  color: #e2e8f0;
+  font-size: 0.76rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  line-height: 1.2;
+  backdrop-filter: blur(6px);
+  pointer-events: none;
+}
+
+.vc-cap {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 14px;
+  border-top: 1px solid rgba(148, 163, 184, 0.14);
+  background: rgba(15, 21, 32, 0.94);
+}
+
+.vc-cap-main {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.vc-cap-badge {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  padding: 2px 8px;
+  border-radius: 6px;
+  border: 1px solid rgba(56, 189, 248, 0.34);
+  background: rgba(56, 189, 248, 0.12);
+  color: #7dd3fc;
+  font-size: 0.74rem;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.vc-cap-text {
+  color: #cbd5e1;
+  font-size: 0.87rem;
+  line-height: 1.65;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.vc-cap-btn {
+  flex: 0 0 auto;
+  padding: 5px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  background: rgba(30, 41, 59, 0.72);
+  color: #e2e8f0;
+  font-size: 0.76rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.vc-cap-btn:hover {
+  border-color: rgba(56, 189, 248, 0.55);
+  background: rgba(56, 189, 248, 0.18);
+  color: #f8fafc;
+}
+
+/* ── 전체화면 라이트박스 모달 ─────────────────────────────────────────── */
+body.vc-lb-open {
+  overflow: hidden;
+}
+
+#vc-lightbox[hidden] {
+  display: none !important;
+}
+
+#vc-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 12050;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(6, 9, 15, 0.9);
+  backdrop-filter: blur(6px);
+}
+
+.vc-lb-frame {
+  display: flex;
+  flex-direction: column;
+  width: min(1120px, 96vw);
+  max-height: 92vh;
+  border-radius: 14px;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  background: #0f141e;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+  overflow: hidden;
+}
+
+.vc-lb-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.18);
+  background: #131a27;
+}
+
+.vc-lb-title {
+  color: #f8fafc;
+  font-size: 0.96rem;
+  font-weight: 700;
+  line-height: 1.45;
+  word-break: keep-all;
+}
+
+.vc-lb-close {
+  flex: 0 0 auto;
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: 1px solid rgba(148, 163, 184, 0.34);
+  background: rgba(30, 41, 59, 0.85);
+  color: #f1f5f9;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.vc-lb-close:hover {
+  border-color: rgba(56, 189, 248, 0.6);
+  background: rgba(56, 189, 248, 0.2);
+}
+
+.vc-lb-stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 14px;
+  background: #090d14;
+  overflow: auto;
+  min-height: 0;
+  flex: 1 1 auto;
+}
+
+.vc-lb-img {
+  display: block;
+  max-width: 100%;
+  max-height: 74vh;
+  width: auto;
+  height: auto;
+  border-radius: 8px;
+}
+
+.vc-lb-cap {
+  padding: 12px 16px;
+  border-top: 1px solid rgba(148, 163, 184, 0.16);
+  background: #131a27;
+  color: #cbd5e1;
+  font-size: 0.88rem;
+  line-height: 1.7;
+  word-break: keep-all;
+}
+
+@media (max-width: 640px) {
+  .vc-card {
+    margin: 12px 0 4px;
+    border-radius: 10px;
+  }
+  .vc-zoom-pill {
+    right: 8px;
+    bottom: 8px;
+    padding: 4px 8px;
+    font-size: 0.7rem;
+  }
+  .vc-cap {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 10px 12px;
+  }
+  .vc-cap-text {
+    font-size: 0.84rem;
+    line-height: 1.65;
+  }
+  .vc-cap-btn {
+    align-self: flex-end;
+  }
+  #vc-lightbox {
+    padding: 10px;
+  }
+  .vc-lb-frame {
+    width: 100%;
+    max-height: 94vh;
+    border-radius: 12px;
+  }
+  .vc-lb-head {
+    padding: 10px 12px;
+  }
+  .vc-lb-title {
+    font-size: 0.88rem;
+  }
+  .vc-lb-stage {
+    padding: 8px;
+  }
+  .vc-lb-img {
+    max-height: 66vh;
+  }
+  .vc-lb-cap {
+    padding: 10px 12px;
+    font-size: 0.82rem;
+  }
+}
