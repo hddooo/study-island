@@ -780,7 +780,19 @@ body.sf-on .sec .sf-next { margin: 14px 0 8px; }
   padding-right: 8px;
   border-right: 1px solid rgba(148, 163, 184, 0.16);
 }
-.sf-grp-tag { display: none; }
+.sf-grp-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: rgba(148, 163, 184, 0.14);
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  color: #CBD5E1;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.25;
+  white-space: nowrap;
+}
 .sf-grp-name { color: #F8FAFC; font-weight: 800; font-size: 12.5px; white-space: nowrap; }
 .sf-grp-cnt { margin-left: 2px; color: var(--sf-muted); font-family: var(--font-mono, monospace); font-weight: 700; white-space: nowrap; }
 .sf-grp-chips {
@@ -1014,6 +1026,7 @@ body.sf-on .sec .sf-next { margin: 14px 0 8px; }
 @media (max-width: 640px) {
   .sf-grp-strip { padding: 0 0 8px; gap: 6px; }
   .sf-grp-hd { padding-right: 6px; }
+  .sf-grp-tag,
   .sf-grp-name { display: none; }
   .sf-grp-chip { font-size: 12px; padding: 4px 8px; }
   .sf-tree-card { padding: 10px 12px; }
