@@ -1287,8 +1287,19 @@
     if (tocState.fullscreen) setFullscreen(false);
   }
 
-  /* 우측 슬라이드 개념 프리뷰 패널 */
+  /* 모든 노드 클릭 = 프리뷰 거치지 않고 바로 해당 학습 페이지로 직행 */
   function openPreviewDrawer(item) {
+    if (!item || !item.secId) return;
+    closePreviewDrawer();
+    jumpToSectionTarget({
+      secId: item.secId,
+      targetEl: item.targetEl || null,
+      groupEl: item.groupEl || null,
+      tab: item.isSub ? 'video' : 'read'
+    });
+  }
+
+  function _legacyOpenPreviewDrawerUnused(item) {
     if (!tocRefs.drawer || !item) return;
     tocState.drawerItem = item;
     tocState.selectedLeafId = item.nodeId || item.id || null;
@@ -2618,11 +2629,6 @@
         });
         tocRefs.hdRight.appendChild(shortBtn);
       }
-    } else if ((tocState.depth === 1 || tocState.depth === 2) && part) {
-      var lStudy = el('a', 'mm-pill-link', '노트 목록');
-      lStudy.setAttribute('href', part.studyHref || ('#study-' + part.id));
-      lStudy.addEventListener('click', exitFullscreen);
-      tocRefs.hdRight.appendChild(lStudy);
     }
 
     // 슬림 '계산 튜터' 버튼 1개 통합

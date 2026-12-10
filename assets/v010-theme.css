@@ -897,3 +897,39 @@ body.v-toc.mm-mode-map .mm-stage {
     transition: none !important;
   }
 }
+
+/* --------------------------------------------------------------------------
+ * 10. v0.17.0 싹 정리 — 불필요한 중복 버튼·드로어 숨김 + Google Material 3 통일
+ * -------------------------------------------------------------------------- */
+/* 마인드맵 우측 프리뷰 드로어 완전 비활성 (클릭 = 즉시 학습 직행) */
+.mm-drawer {
+  display: none !important;
+}
+
+/* '설명:접힘' · '제목만 보기'는 개념 읽기 탭에서만 표시 (영상·암기·문제 탭 헤더 깔끔 정리) */
+section.sec:not([data-sf-tab="read"]) .sec-bar .ux-ex-btn,
+section.sec:not([data-sf-tab="read"]) .sec-bar .ux-ex-toggle,
+section.sec:not([data-sf-tab="read"]) .sec-bar .ux-outline {
+  display: none !important;
+}
+
+/* 홈 마인드맵에서는 우하단 플로팅 '복습' 버튼 숨김 */
+body.v-toc .ux-dock {
+  display: none !important;
+}
+
+/* 마인드맵 홈 Google Material 3 Dark 톤 통일 */
+.mm-shell,
+.mm-wrap {
+  border-radius: 20px !important;
+  background: #131720 !important;
+  border-color: rgba(255, 255, 255, 0.08) !important;
+}
+
+.mm-depth-btn.is-on,
+.mm-bar-seg .is-on,
+.mm-seg .is-on {
+  background: rgba(138, 180, 248, 0.16) !important;
+  border-color: rgba(138, 180, 248, 0.5) !important;
+  color: #a8c7fa !important;
+}

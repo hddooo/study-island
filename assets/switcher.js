@@ -8,7 +8,7 @@
   if (!bar) return;
 
   var subjects = Array.isArray(window.STUDY_SUBJECTS) ? window.STUDY_SUBJECTS : [];
-  var overview = typeof window.STUDY_OVERVIEW_PATH === 'string' ? window.STUDY_OVERVIEW_PATH : 'overview/';
+  var overview = typeof window.STUDY_OVERVIEW_PATH === 'string' ? window.STUDY_OVERVIEW_PATH : '';
   var current = bar.getAttribute('data-current') || '';
   var root = bar.getAttribute('data-root') || './';
 

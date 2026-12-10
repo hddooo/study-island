@@ -198,7 +198,7 @@
 
       var bar = sec.querySelector('.sec-bar');
       if (bar && sec.querySelector('.cols > .g > h4')) {
-        var ob = btn('ux-outline', '개요', '이 소단원을 개념 제목만 보기 (o)');
+        var ob = btn('ux-outline', '제목만 보기', '이 소단원을 개념 제목만 보기 (o)');
         ob.setAttribute('aria-pressed', 'false');
         ob.addEventListener('click', function () { toggleOutline(sec); });
         bar.appendChild(ob);
