@@ -21,7 +21,7 @@
   'use strict';
 
   var doc = global.document;
-  var VERSION = 'v0.13.0';
+  var VERSION = 'v0.14.0';
   var ROOT_LABEL = '정보보호론';
   var BRIDGE_URL = './assets/bridges_55.json';
   var REALWORLD_URL = './assets/realworld_55.json';
