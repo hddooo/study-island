@@ -21,7 +21,7 @@
   'use strict';
 
   var doc = global.document;
-  var VERSION = 'v0.18.0';
+  var VERSION = 'v0.2.0';
   var ROOT_LABEL = '정보보호론';
   var BRIDGE_URL = './assets/bridges_55.json';
   var REALWORLD_URL = './assets/realworld_55.json';
@@ -209,9 +209,25 @@
     return h3 ? h3.textContent.trim() : (sec ? sec.id : '');
   }
 
-  // 'p2' · 'p2b' → 'Part 2. 암호학' / 그 외 → 목차의 'Part N. 이름'
+  var DONG_NAMES = {
+    p1: '1동 · 정보보호 개론',
+    p2: '2동 · 암호학',
+    p2b: '2동 · 암호학',
+    p3: '3동 · 인증과 접근통제',
+    p4: '4동 · 시스템 보안',
+    p5: '5동 · 네트워크 보안',
+    p6: '6동 · 애플리케이션 보안',
+    p7: '7동 · 보안 관리와 법규'
+  };
+
+  function roomShort(sid) {
+    var m = String(sid || '').match(/^p(\d+)-(\d+)$/);
+    if (!m) return String(sid || '');
+    return m[1] + '-' + (m[2].length === 1 ? ('0' + m[2]) : m[2]);
+  }
+
   function partLabel(c) {
-    if (c === 'p2' || c === 'p2b') return 'Part 2. 암호학';
+    if (DONG_NAMES[c]) return DONG_NAMES[c];
     var ch = doc.querySelector('#toc .ch[data-c="' + c + '"]');
     if (ch) {
       var cn = ch.querySelector('.cn'), nm = ch.querySelector('.cname');
@@ -342,7 +358,7 @@
     }, 60);
   }
   function actHub(c) { return function () { jumpToMindmap('part', c === 'p2b' ? 'p2' : c); }; }
-  function actGroup(g) { return function () { if (g && g.secs && g.secs.length) go(g.secs[0]); }; }
+  function actGroup(g) { return function () { if (g) jumpToMindmap('group', g.id); }; }
   function actSec(sid) {
     return function () {
       if (curHash() === sid) {
@@ -377,7 +393,7 @@
         var crumbs = [root, { label: partLabel(c2), level: 'part', act: actHub(c2) }];
         if (grp) crumbs.push({ label: grp.name, level: 'group', act: actGroup(grp) });
         crumbs.push({ label: secTitle(sec), level: 'sec', act: actSec(sec.id) });
-        paintGps(crumbs, actHub(c2));
+        paintGps(crumbs, grp ? actGroup(grp) : actHub(c2));
         return;
       }
       if ((m = h.match(/^(?:study-)?(p\d+b?)$/))) {
@@ -724,8 +740,9 @@
       var isDone = !!doneMap[sid];
       var btn = el('button', 'sf-grp-chip' + (isNow ? ' is-now' : '') + (isDone ? ' is-done' : ''));
       btn.type = 'button';
+      var code = roomShort(sid);
       btn.setAttribute('data-sid', sid);
-      btn.appendChild(el('span', 'sf-grp-step', isDone ? '✓' : String(idx + 1)));
+      btn.appendChild(el('span', 'sf-grp-step', isDone ? ('✓ ' + code) : code));
       btn.appendChild(el('span', 'sf-grp-lbl', shortT));
       btn.addEventListener('click', function () {
         if (sid === sec.id) { setTab(sec, 'video', true); }
@@ -746,7 +763,8 @@
       var isDone = !!doneMap[sid];
       b.classList.toggle('is-done', isDone);
       var st = b.querySelector('.sf-grp-step');
-      if (st) st.textContent = isDone ? '✓' : String(idx + 1);
+      var code = roomShort(sid);
+      if (st) st.textContent = isDone ? ('✓ ' + code) : code;
     });
   }
 
@@ -1216,6 +1234,7 @@
     version: VERSION,
     setTab: function (sid, id) { setTab(doc.getElementById(sid), id, true); },
     currentTab: function (sid) { return secTab[sid] || null; },
+    jumpToMindmap: jumpToMindmap,
     refresh: render,
     bridges: function () { return bridges; }
   };

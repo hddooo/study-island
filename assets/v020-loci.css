@@ -1,0 +1,1076 @@
+/* ==========================================================================
+ * Study Island v0.2.0 — Method of Loci & Cognitive Neuroscience Theme
+ * --------------------------------------------------------------------------
+ * - 7동 기억의 궁전(Method of Loci) 건축 랜드마크 조명 & 호실 좌표 동기화
+ * - Spatial GPS 7점 미니 아키펠라고 레이더 & 7동 궁전 미니맵 팝오버
+ * - 단원 진입 3초 각인: 자리법 기억 앵커 · 일상 비유 · 원리 · 3초 인출 히어로 카드
+ * - 통짜 본문 해체 → 독립 기억 자리 스테이션(.g) 카드화 + 좌측 방 자리 플로팅 레일
+ * - Von Restorff 고립 강조 위계 (모노크롬 도트 라벨 + 단일 웜 골드 핵심어 각인)
+ * - '03 이건 외우자 !' 근접 기억 우선 배치 & 1클릭 능동 빈칸 인출 스튜디오
+ * - AGENTS.md 가독성 5대 원칙 · 1280px / 375px 가로 오버플로우 0px 보장
+ * ========================================================================== */
+
+:root {
+  --page-w: 840px;
+  --bg: #0c0f15;
+  --surface: #131822;
+  --surface-2: #181f2c;
+  --ink-strong: #f1f5f9;
+  --ink: #dce3ee;
+  --ink-muted: #94a3b8;
+
+  /* 기본 구역 토큰 (1동 등대 전망대 폴백) */
+  --loci-accent: #38bdf8;
+  --loci-tint: rgba(56, 189, 248, 0.068);
+  --loci-bd: rgba(56, 189, 248, 0.30);
+  --loci-pill-bg: rgba(56, 189, 248, 0.12);
+}
+
+/* --------------------------------------------------------------------------
+ * 1. 7동 기억의 궁전 구역별 시그니처 조명 토큰 (Place-Cell Contextual Remapping)
+ * -------------------------------------------------------------------------- */
+body[data-loci-part="p1"] {
+  --loci-accent: #38bdf8;
+  --loci-tint: rgba(56, 189, 248, 0.068);
+  --loci-bd: rgba(56, 189, 248, 0.30);
+  --loci-pill-bg: rgba(56, 189, 248, 0.12);
+}
+body[data-loci-part="p2"],
+body[data-loci-part="p2b"] {
+  --loci-accent: #e5c169;
+  --loci-tint: rgba(229, 193, 105, 0.072);
+  --loci-bd: rgba(229, 193, 105, 0.32);
+  --loci-pill-bg: rgba(229, 193, 105, 0.13);
+}
+body[data-loci-part="p3"] {
+  --loci-accent: #34d399;
+  --loci-tint: rgba(52, 211, 153, 0.068);
+  --loci-bd: rgba(52, 211, 153, 0.30);
+  --loci-pill-bg: rgba(52, 211, 153, 0.12);
+}
+body[data-loci-part="p4"] {
+  --loci-accent: #fb7185;
+  --loci-tint: rgba(251, 113, 133, 0.068);
+  --loci-bd: rgba(251, 113, 133, 0.30);
+  --loci-pill-bg: rgba(251, 113, 133, 0.12);
+}
+body[data-loci-part="p5"] {
+  --loci-accent: #a78bfa;
+  --loci-tint: rgba(167, 139, 250, 0.075);
+  --loci-bd: rgba(167, 139, 250, 0.32);
+  --loci-pill-bg: rgba(167, 139, 250, 0.13);
+}
+body[data-loci-part="p6"] {
+  --loci-accent: #2dd4bf;
+  --loci-tint: rgba(45, 212, 191, 0.068);
+  --loci-bd: rgba(45, 212, 191, 0.30);
+  --loci-pill-bg: rgba(45, 212, 191, 0.12);
+}
+body[data-loci-part="p7"] {
+  --loci-accent: #f472b6;
+  --loci-tint: rgba(244, 114, 182, 0.068);
+  --loci-bd: rgba(244, 114, 182, 0.30);
+  --loci-pill-bg: rgba(244, 114, 182, 0.12);
+}
+
+/* 구역 천장 은은한 공간 조명 (본문 가독성 방해 0%) */
+body.loci-v020.v-rd {
+  background-color: var(--bg);
+  background-image: radial-gradient(ellipse 76% 230px at 50% 44px, var(--loci-tint), transparent 76%);
+  background-repeat: no-repeat;
+}
+
+/* 본문 학습 화면에서 구 '최근 본 곳(Part 2-1...)' 중복 배너 숨김 (1화면 1목적) */
+body.loci-v020.v-rd #resume {
+  display: none !important;
+}
+
+/* --------------------------------------------------------------------------
+ * 2. Spatial GPS 바 · 7점 미니 아키펠라고 레이더 · 7동 궁전 미니맵 팝오버
+ * -------------------------------------------------------------------------- */
+body.loci-v020.sf-on .sf-gps {
+  position: sticky;
+  border-color: rgba(148, 163, 184, 0.16);
+  border-bottom-color: var(--loci-bd);
+}
+
+body.loci-v020.sf-on .sf-up {
+  border-color: var(--loci-bd);
+  background: var(--loci-pill-bg);
+  color: var(--loci-accent);
+}
+body.loci-v020.sf-on .sf-up:hover {
+  filter: brightness(1.12);
+}
+
+body.loci-v020.sf-on .sf-crumb.is-current .sf-crumb-btn {
+  background: var(--loci-pill-bg);
+  box-shadow: inset 0 -2px 0 var(--loci-accent);
+  color: #ffffff;
+}
+
+.loci-minimap-btn {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 30px;
+  padding: 0 7px;
+  border-radius: 8px;
+  border: 1px solid var(--loci-bd);
+  background: rgba(18, 24, 36, 0.92);
+  color: var(--loci-accent);
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+}
+.loci-minimap-btn:hover,
+.loci-minimap-btn[aria-expanded="true"] {
+  background: var(--loci-pill-bg);
+  border-color: var(--loci-accent);
+}
+.loci-minimap-svg {
+  display: block;
+  width: 44px;
+  height: 20px;
+  flex: none;
+}
+
+/* 7동 기억 궁전 미니맵 팝오버 */
+.loci-compass-pop[hidden] {
+  display: none !important;
+}
+.loci-compass-pop {
+  position: fixed;
+  top: calc(var(--sf-top, 44px) + var(--sf-gps-h, 40px) + 6px);
+  left: max(12px, calc(50vw - (var(--page-w, 840px) / 2)));
+  width: min(540px, calc(100vw - 24px));
+  padding: 14px 16px 15px;
+  border-radius: 14px;
+  background: rgba(16, 21, 31, 0.98);
+  border: 1px solid var(--loci-bd);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.68);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  z-index: 65;
+  word-break: keep-all;
+}
+.loci-pop-hd {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+}
+.loci-pop-title {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--ink-strong);
+}
+.loci-pop-here {
+  font-size: 11.8px;
+  font-weight: 700;
+  color: var(--loci-accent);
+}
+.loci-pop-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.loci-pop-col {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.loci-pop-zone {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 9px;
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  background: rgba(255, 255, 255, 0.025);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.14s ease, background-color 0.14s ease;
+}
+.loci-pop-zone:hover {
+  border-color: rgba(148, 163, 184, 0.38);
+  background: rgba(255, 255, 255, 0.06);
+}
+.loci-pop-zone.is-here {
+  border-color: var(--zone-c, var(--loci-accent));
+  background: rgba(255, 255, 255, 0.065);
+  box-shadow: inset 3px 0 0 var(--zone-c, var(--loci-accent));
+}
+.loci-pop-zleft {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+.loci-pop-zdong {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--zone-c, var(--loci-accent));
+}
+.loci-pop-zname {
+  font-size: 12.4px;
+  font-weight: 700;
+  color: var(--ink-strong);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.loci-pop-zstat {
+  flex: none;
+  font-family: var(--font-mono, monospace);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ink-muted);
+}
+.loci-pop-ft {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 11px;
+  padding-top: 9px;
+  border-top: 1px solid rgba(148, 163, 184, 0.13);
+}
+.loci-pop-act {
+  padding: 5px 11px;
+  border-radius: 7px;
+  border: 1px solid var(--loci-bd);
+  background: var(--loci-pill-bg);
+  color: var(--loci-accent);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.loci-pop-act.is-ghost {
+  border-color: rgba(148, 163, 184, 0.22);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--ink);
+}
+.loci-pop-act:hover {
+  filter: brightness(1.12);
+}
+
+/* --------------------------------------------------------------------------
+ * 3. 복도 호실 도면 바 (.sf-grp-strip) & 4탭 구역 컬러 동기화
+ * -------------------------------------------------------------------------- */
+body.loci-v020.sf-on .sf-grp-step {
+  width: auto;
+  min-width: 24px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 5px;
+  font-family: var(--font-mono, monospace);
+  font-size: 11px;
+  letter-spacing: -0.02em;
+}
+body.loci-v020.sf-on .sf-grp-chip.is-now {
+  background: var(--loci-pill-bg);
+  border-color: var(--loci-accent);
+  color: #ffffff;
+}
+body.loci-v020.sf-on .sf-grp-chip.is-now .sf-grp-step {
+  background: var(--loci-accent);
+  color: #0b0f17;
+}
+body.loci-v020.sf-on .sf-tab.is-on {
+  background: var(--loci-accent);
+  border-color: var(--loci-accent);
+  color: #0b0f17;
+}
+body.loci-v020.sf-on .sf-next-btn {
+  border-color: var(--loci-bd);
+  background: var(--loci-pill-bg);
+  color: var(--loci-accent);
+}
+body.loci-v020.sf-on .sf-next-btn:hover {
+  filter: brightness(1.12);
+}
+
+/* --------------------------------------------------------------------------
+ * 4. '01 이해 영상' 상단 슬림 방 문패 & 장면 비유 배너 (.loci-video-banner)
+ * -------------------------------------------------------------------------- */
+.loci-video-banner {
+  margin: 0 0 14px;
+  padding: 12px 15px;
+  border-radius: 11px;
+  background: linear-gradient(90deg, var(--loci-tint) 0%, rgba(19, 24, 34, 0.88) 100%);
+  border: 1px solid rgba(148, 163, 184, 0.15);
+  border-left: 3.5px solid var(--loci-accent);
+}
+.loci-vb-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  margin-bottom: 6px;
+}
+.loci-vb-badges {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.loci-vb-spot {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--ink-strong);
+}
+.loci-vb-go {
+  flex: none;
+  padding: 4px 10px;
+  border-radius: 7px;
+  border: 1px solid var(--loci-bd);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--loci-accent);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.loci-vb-go:hover {
+  background: var(--loci-pill-bg);
+}
+.loci-vb-scene {
+  margin: 0;
+  font-size: 13.6px;
+  line-height: 1.70;
+  color: var(--ink);
+  word-break: keep-all;
+}
+
+/* --------------------------------------------------------------------------
+ * 5. '02 개념 읽기' 통합 자리법 기억 앵커 & 비유 히어로 카드 (.loci-hero)
+ * -------------------------------------------------------------------------- */
+.loci-hero {
+  margin: 0 0 18px;
+  padding: 18px 20px;
+  background: linear-gradient(180deg, var(--loci-tint) 0%, rgba(22, 28, 40, 0.94) 100%);
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  border-left: 3.5px solid var(--loci-accent);
+  border-radius: 14px;
+  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.25);
+  word-break: keep-all;
+}
+.loci-hero-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin-bottom: 14px;
+  padding-bottom: 11px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.13);
+}
+.loci-hero-id {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px 10px;
+  min-width: 0;
+}
+.loci-room-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--loci-pill-bg);
+  border: 1px solid var(--loci-bd);
+  color: var(--loci-accent);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+.loci-spot-title {
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--ink-strong);
+}
+.loci-hero-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.loci-blank-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 29px;
+  padding: 0 11px;
+  border-radius: 8px;
+  border: 1px solid rgba(229, 193, 105, 0.36);
+  background: rgba(229, 193, 105, 0.10);
+  color: #fde68a;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.14s ease, border-color 0.14s ease;
+}
+.loci-blank-btn:hover {
+  background: rgba(229, 193, 105, 0.18);
+  border-color: rgba(229, 193, 105, 0.56);
+}
+.loci-blank-btn.is-on {
+  background: #e5c169;
+  border-color: #e5c169;
+  color: #0b0f17;
+  font-weight: 800;
+}
+
+.loci-hero-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.42fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+/* 좌측: 일상 비유 · 원리 · 1줄 공식 · 3초 인출 */
+.loci-story-col {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  min-width: 0;
+}
+.loci-row {
+  display: grid;
+  grid-template-columns: 4.9rem minmax(0, 1fr);
+  column-gap: 11px;
+  align-items: start;
+}
+.loci-row-k {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  margin-top: 2px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  color: #cbd5e1;
+  font-size: 11.5px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.loci-row-k::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex: none;
+  background: var(--loci-accent);
+}
+.loci-row-k.is-why::before {
+  background: #38bdf8;
+}
+.loci-row-k.is-formula::before {
+  background: #fde68a;
+}
+.loci-row-v {
+  margin: 0;
+  color: var(--ink-strong);
+  font-size: 14.8px;
+  line-height: 1.78;
+  word-break: keep-all;
+}
+.loci-row-v.is-why {
+  color: #cbd5e1;
+  font-size: 14.1px;
+  line-height: 1.76;
+}
+.loci-formula-box {
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: rgba(229, 193, 105, 0.09);
+  border: 1px solid rgba(229, 193, 105, 0.28);
+  color: #fef3c7;
+  font-size: 13.6px;
+  font-weight: 700;
+  line-height: 1.68;
+}
+
+/* 3초 기억 인출 셀프 체크 박스 */
+.loci-quiz-box {
+  margin-top: 2px;
+  border-radius: 10px;
+  background: rgba(12, 15, 21, 0.58);
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  overflow: hidden;
+}
+.loci-quiz-btn {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 0;
+  background: transparent;
+  color: var(--ink-strong);
+  font: inherit;
+  font-size: 13.4px;
+  line-height: 1.65;
+  text-align: left;
+  cursor: pointer;
+}
+.loci-quiz-btn:hover {
+  background: rgba(255, 255, 255, 0.03);
+}
+.loci-quiz-qwrap {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.loci-quiz-tag {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--loci-accent);
+}
+.loci-quiz-q {
+  font-weight: 650;
+  color: #f1f5f9;
+  word-break: keep-all;
+}
+.loci-quiz-cta {
+  flex: none;
+  align-self: center;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: var(--loci-pill-bg);
+  border: 1px solid var(--loci-bd);
+  color: var(--loci-accent);
+  font-size: 11.2px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.loci-quiz-ans {
+  display: none;
+  padding: 9px 12px 11px;
+  border-top: 1px dashed rgba(148, 163, 184, 0.18);
+  background: rgba(52, 211, 153, 0.07);
+  color: #d1fae5;
+  font-size: 13.3px;
+  font-weight: 600;
+  line-height: 1.70;
+  word-break: keep-all;
+}
+.loci-quiz-box.is-open .loci-quiz-ans {
+  display: block;
+}
+
+/* 우측: 이 방의 기억 자리 평면도 (.loci-floorplan) */
+.loci-floorplan {
+  padding: 13px 14px;
+  border-radius: 11px;
+  background: rgba(12, 15, 21, 0.64);
+  border: 1px solid rgba(148, 163, 184, 0.15);
+  min-width: 0;
+}
+.loci-fp-hd {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 9px;
+}
+.loci-fp-title {
+  font-size: 12.2px;
+  font-weight: 800;
+  color: #cbd5e1;
+}
+.loci-fp-slots {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.loci-fp-slot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(148, 163, 184, 0.15);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--ink-strong);
+  font: inherit;
+  font-size: 12.8px;
+  font-weight: 650;
+  line-height: 1.42;
+  text-align: left;
+  cursor: pointer;
+  word-break: keep-all;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+.loci-fp-slot:hover {
+  border-color: var(--loci-accent);
+  background: var(--loci-pill-bg);
+}
+.loci-slot-pin {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: var(--loci-pill-bg);
+  border: 1px solid var(--loci-bd);
+  color: var(--loci-accent);
+  font-family: var(--font-mono, monospace);
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.loci-fp-meta {
+  margin-top: 10px;
+  padding-top: 9px;
+  border-top: 1px solid rgba(148, 163, 184, 0.12);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 12.2px;
+  line-height: 1.58;
+  color: #9aa6b8;
+}
+.loci-fp-meta-row strong {
+  color: #cbd5e1;
+  font-weight: 700;
+}
+
+/* 히어로 카드로 통합된 중복 상단 박스 숨김 (원본 DOM 100% 보존) */
+body.loci-v020 .sec[data-sf-tab="read"] .sf-tree-card,
+body.loci-v020 .sec[data-sf-tab="read"] .sf-meta-card,
+body.loci-v020 .sec[data-sf-tab="read"] .fused > .fz.def {
+  display: none !important;
+}
+body.loci-v020 .sec:not([data-sf-tab="read"]) .loci-hero {
+  display: none !important;
+}
+
+/* --------------------------------------------------------------------------
+ * 6. 본문(.fz.body) 통짜 박스 해체 → 방 안의 독립 기억 자리 스테이션(.g) 카드화
+ * -------------------------------------------------------------------------- */
+body.loci-v020 .sec[data-sf-tab="read"] .fused .fz.body {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  box-shadow: none;
+}
+
+body.loci-v020 .fused .cols > .g:not(.ux-memo) {
+  margin: 0 0 18px;
+  padding: 20px 22px 22px;
+  background: var(--surface);
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  border-left: 3px solid var(--loci-bd);
+  border-radius: 14px;
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.22);
+}
+
+.loci-station-pin {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-right: 8px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--loci-pill-bg);
+  border: 1px solid var(--loci-bd);
+  color: var(--loci-accent);
+  font-family: var(--font-mono, monospace);
+  font-size: 11.5px;
+  font-weight: 800;
+  vertical-align: 0.06em;
+  white-space: nowrap;
+}
+
+/* --------------------------------------------------------------------------
+ * 7. Von Restorff 4단계 강조 위계 (시각 소음 억제 + 핵심 키워드 고립 각인)
+ * -------------------------------------------------------------------------- */
+/* Tier 4: 좌측 라벨 무지개 배경 제거 → 모노크롬 + 6px 의미 도트 */
+body.loci-v020 .ux-4r {
+  grid-template-columns: 5.1rem minmax(0, 1fr);
+  column-gap: 12px;
+}
+body.loci-v020 .ux-4k {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 6px;
+  width: 5.1rem;
+  padding: 3px 8px;
+  background: rgba(255, 255, 255, 0.035) !important;
+  border: 1px solid rgba(148, 163, 184, 0.13) !important;
+  color: #9aa6b8 !important;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+body.loci-v020 .ux-4k::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex: none;
+  background: #94a3b8;
+}
+body.loci-v020 .ux-4k.is-def::before,
+body.loci-v020 .ux-4k.is-concept::before { background: #38bdf8; }
+body.loci-v020 .ux-4k.is-pro::before     { background: #34d399; }
+body.loci-v020 .ux-4k.is-con::before     { background: #fb7185; }
+body.loci-v020 .ux-4k.is-use::before     { background: #a78bfa; }
+
+/* Tier 1: 유일한 웜 골드 워시 주인공 (.hi > mark) */
+body.loci-v020:not(.quiz) .fused .cols .hi > mark,
+body.loci-v020:not(.quiz) .fused > .fz.tip .hi > mark {
+  background: rgba(229, 193, 105, 0.14);
+  color: #fde68a;
+  border-bottom: 1.5px solid rgba(229, 193, 105, 0.48);
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-weight: 700;
+}
+
+/* Tier 3: 저피로 본문 명도(#dce3ee) & 잠재운 무채색 점선 툴팁 */
+body.loci-v020 .fused .cols .ux-4v,
+body.loci-v020 .fused .cols .li,
+body.loci-v020 .fused .cols .li2,
+body.loci-v020 .fused .cols .def {
+  color: var(--ink);
+  line-height: 1.80;
+}
+body.loci-v020 .ex-a,
+body.loci-v020 .gl-a {
+  border-bottom: 1px dotted rgba(148, 163, 184, 0.40) !important;
+  transition: border-color 0.14s ease, color 0.14s ease;
+}
+body.loci-v020 .ex-a:hover,
+body.loci-v020 .gl-a:hover {
+  border-bottom-color: var(--loci-accent) !important;
+  color: #ffffff;
+}
+body.loci-v020 .ux-4bg {
+  margin-top: 7px;
+  padding-left: 11px;
+  border-left: 2px solid rgba(148, 163, 184, 0.22);
+  color: #9aa6b8;
+  font-size: 0.93em;
+  line-height: 1.75;
+}
+
+/* 스테이션 카드 내 불필요한 고아 소라벨('쉽게 이해하기') 및 이중 좌측 보더 제거 */
+body.loci-v020 .g > .ux-sub-lbl,
+body.loci-v020 .ux-sub-lbl:has(+ .ux-detail) {
+  display: none;
+}
+body.loci-v020 .ux-detail {
+  padding-left: 0;
+  border-left: 0;
+  margin-top: 6px;
+}
+
+/* 빈칸 인출 가림 상태 — .fz.tip(핵심 정리)까지 동일하게 지원 */
+body:not(.quiz) .fused > .fz.tip.ux-cloze mark:not(.ux-rev),
+body:not(.quiz) .fused > .fz.tip.ux-cloze .hi > mark:not(.ux-rev) {
+  color: transparent;
+  background: rgba(240, 202, 114, 0.15);
+  padding: 0 6px;
+  border-radius: 4px;
+  border-bottom: 1.5px dashed rgba(240, 202, 114, 0.58);
+  cursor: pointer;
+  user-select: none;
+}
+body:not(.quiz) .fused > .fz.tip.ux-cloze mark.ux-rev {
+  cursor: pointer;
+}
+
+/* --------------------------------------------------------------------------
+ * 8. '03 이건 외우자 !' 능동 인출 스튜디오 & 근접 기억 우선 배치
+ *    (1. 인출 컨트롤 바 → 2. 이 방 암기표 → 3. 핵심 정리 → 4. 복도 통합 비교표)
+ * -------------------------------------------------------------------------- */
+body.loci-v020 .sec[data-sf-tab="memo"] .fused {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+body.loci-v020 .sec[data-sf-tab="memo"] .fused > .loci-recall-bar {
+  order: 1;
+  display: flex !important;
+}
+body.loci-v020 .sec[data-sf-tab="memo"] .fused > .fz.body {
+  order: 2;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  box-shadow: none;
+}
+body.loci-v020 .sec[data-sf-tab="memo"] .fused > .fz.tip {
+  order: 3;
+  margin: 0;
+}
+body.loci-v020 .sec[data-sf-tab="memo"] .fused > .sf-gmemo-card {
+  order: 4;
+  margin: 0;
+}
+body.loci-v020 .sec[data-sf-tab="memo"] .fused > .sf-next {
+  order: 5;
+}
+
+.loci-recall-bar {
+  display: none;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: linear-gradient(90deg, var(--loci-tint) 0%, var(--surface-2) 100%);
+  border: 1px solid var(--loci-bd);
+  word-break: keep-all;
+}
+.loci-rb-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+.loci-rb-left {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.loci-rb-stat {
+  font-family: var(--font-mono, monospace);
+  font-size: 12px;
+  font-weight: 700;
+  color: #fde68a;
+}
+.loci-rb-reset {
+  height: 29px;
+  padding: 0 10px;
+  border-radius: 7px;
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.loci-rb-reset:hover {
+  background: rgba(255, 255, 255, 0.09);
+  color: #ffffff;
+}
+.loci-rb-reset[hidden] {
+  display: none !important;
+}
+.loci-rb-hint {
+  font-size: 12px;
+  color: var(--ink-muted);
+}
+.loci-rb-anchor {
+  margin: 0;
+  padding: 8px 11px;
+  border-radius: 8px;
+  background: rgba(12, 15, 21, 0.55);
+  border-left: 3px solid var(--loci-accent);
+  color: #fef3c7;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.62;
+}
+
+/* --------------------------------------------------------------------------
+ * 9. 와이드 데스크톱(>=1180px) 좌측 초경량 방 자리 플로팅 레일 (.loci-rail)
+ * -------------------------------------------------------------------------- */
+.loci-rail {
+  display: none;
+}
+@media (min-width: 1180px) {
+  body.loci-v020.v-rd[data-loci-tab="read"] .loci-rail.has-slots {
+    position: fixed;
+    top: calc(var(--sb-h, 44px) + var(--sf-gps-h, 40px) + 22px);
+    left: max(12px, calc(50vw - 420px - 168px));
+    width: 152px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    padding: 11px 11px 12px;
+    border-radius: 12px;
+    background: rgba(18, 23, 33, 0.84);
+    border: 1px solid rgba(148, 163, 184, 0.14);
+    border-top: 2px solid var(--loci-accent);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    opacity: 0.84;
+    transition: opacity 0.16s ease;
+    z-index: 9;
+    word-break: keep-all;
+  }
+  body.loci-v020.v-rd[data-loci-tab="read"] .loci-rail.has-slots:hover {
+    opacity: 1;
+  }
+}
+.loci-rail-room {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--loci-accent);
+}
+.loci-rail-spot {
+  font-size: 12px;
+  font-weight: 750;
+  color: var(--ink-strong);
+  line-height: 1.38;
+  padding-bottom: 7px;
+  margin-bottom: 3px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.13);
+}
+.loci-rail-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 5px 7px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--ink-muted);
+  font: inherit;
+  font-size: 11.6px;
+  font-weight: 600;
+  line-height: 1.32;
+  text-align: left;
+  cursor: pointer;
+}
+.loci-rail-item:hover {
+  color: var(--ink-strong);
+  background: rgba(255, 255, 255, 0.04);
+}
+.loci-rail-item.is-active {
+  color: #ffffff;
+  background: var(--loci-pill-bg);
+  border-color: var(--loci-bd);
+  font-weight: 750;
+}
+.loci-rail-num {
+  flex: none;
+  font-family: var(--font-mono, monospace);
+  font-size: 10.5px;
+  font-weight: 800;
+  color: var(--loci-accent);
+}
+
+/* --------------------------------------------------------------------------
+ * 10. 모바일 375px 반응형 (가로 오버플로우 0px 보장)
+ * -------------------------------------------------------------------------- */
+@media (max-width: 640px) {
+  .loci-minimap-btn {
+    height: 28px;
+    padding: 0 5px;
+  }
+  .loci-minimap-svg {
+    width: 38px;
+    height: 18px;
+  }
+  .loci-compass-pop {
+    left: 10px;
+    right: 10px;
+    width: auto;
+    padding: 12px 12px 13px;
+  }
+  .loci-pop-grid {
+    grid-template-columns: 1fr;
+    max-height: 58dvh;
+    overflow-y: auto;
+  }
+  .loci-video-banner {
+    padding: 10px 12px;
+  }
+  .loci-hero {
+    padding: 14px 13px 15px;
+    margin-bottom: 14px;
+  }
+  .loci-hero-grid {
+    grid-template-columns: 1fr;
+    gap: 13px;
+  }
+  .loci-row {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .loci-row-v {
+    font-size: 14.3px;
+    line-height: 1.74;
+  }
+  .loci-quiz-btn {
+    flex-direction: column;
+    gap: 7px;
+  }
+  .loci-quiz-cta {
+    align-self: flex-start;
+  }
+  body.loci-v020 .fused .cols > .g:not(.ux-memo) {
+    padding: 15px 14px 17px;
+    margin-bottom: 14px;
+  }
+  body.loci-v020 .ux-4r {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  body.loci-v020 .ux-4k {
+    width: auto;
+  }
+  .loci-recall-bar {
+    padding: 12px 13px;
+  }
+  .loci-rb-hint {
+    display: none;
+  }
+  /* 모바일 복도 칩 스크롤 경계 소프트 페이드 */
+  body.loci-v020 .sf-grp-chips {
+    -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 10px, #000 calc(100% - 14px), transparent 100%);
+    mask-image: linear-gradient(90deg, transparent 0, #000 10px, #000 calc(100% - 14px), transparent 100%);
+    padding: 0 4px;
+  }
+  /* 모바일 비교표: .ux-cmp 래퍼 밖 단독 표만 블록 스크롤, 내부 표는 정식 table 레이아웃 유지 */
+  body.loci-v020 .g.ux-memo > table {
+    display: block;
+    width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  body.loci-v020 .g.ux-memo .ux-cmp > table {
+    display: table;
+    width: 100%;
+    min-width: 500px;
+  }
+  body.loci-v020 .g.ux-memo table td:first-child,
+  body.loci-v020 .g.ux-memo table th:first-child {
+    min-width: 96px;
+    word-break: keep-all;
+    overflow-wrap: normal;
+  }
+}

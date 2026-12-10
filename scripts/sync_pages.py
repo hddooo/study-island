@@ -37,6 +37,7 @@ def inject_page(src: str) -> str:
         f'<link rel="stylesheet" href="{PRETENDARD_CSS}">\n'
         '<link rel="stylesheet" href="../assets/study-island-v2.css">\n'
         '<link rel="stylesheet" href="../assets/v010-theme.css">\n'
+        '<link rel="stylesheet" href="../assets/v020-loci.css">\n'
         '<script defer src="../assets/v010-chrome.js"></script>\n'
         f"{END}\n"
     )

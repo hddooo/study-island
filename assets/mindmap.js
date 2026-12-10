@@ -89,6 +89,30 @@
     p7: '#F472B6'
   };
 
+  var LANDMARKS = {
+    p1: { dong: '1동', shortPalace: '등대 전망대', tinyPalace: '등대', palace: '중앙 등대 전망대' },
+    p2: { dong: '2동', shortPalace: '황금 금고', tinyPalace: '금고', palace: '황금 금고 공방' },
+    p2b: { dong: '2동', shortPalace: '황금 금고', tinyPalace: '금고', palace: '황금 금고 공방' },
+    p3: { dong: '3동', shortPalace: '검문 성문', tinyPalace: '성문', palace: '에메랄드 검문 성문' },
+    p4: { dong: '4동', shortPalace: '코어 기관실', tinyPalace: '기관실', palace: '코어 엔진 기관실' },
+    p5: { dong: '5동', shortPalace: '터널 관제탑', tinyPalace: '관제탑', palace: '해저 터널 관제탑' },
+    p6: { dong: '6동', shortPalace: '상점가 광장', tinyPalace: '광장', palace: '항구 상점가 광장' },
+    p7: { dong: '7동', shortPalace: '기록보관소', tinyPalace: '보관소', palace: '사령부 기록보관소' }
+  };
+
+  function partDongLabel(pid, tiny) {
+    var lm = LANDMARKS[pid];
+    if (!lm) return pid;
+    return lm.dong + ' · ' + (tiny ? lm.tinyPalace : lm.shortPalace);
+  }
+
+  function roomCode(secId) {
+    var m = String(secId || '').match(/^p(\d+)-(\d+)$/);
+    if (!m) return String(secId || '');
+    var n = m[2].length === 1 ? ('0' + m[2]) : m[2];
+    return m[1] + '-' + n + '호';
+  }
+
   var BRANCH_PALETTE = [
     '#38BDF8', '#F0CA72', '#34D399', '#A78BFA',
     '#FB7185', '#2DD4BF', '#FB923C', '#F472B6'
@@ -980,9 +1004,10 @@
       opacity: opts.dimmed ? 0.35 : 0.92
     }));
 
-    if (opts.selected || opts.matched) {
+    if (opts.selected || opts.matched || opts.doneFill) {
       g.appendChild(svgEl('rect', {
-        x: x + 1, y: y + 1, width: w - 2, height: h - 2, rx: rx - 1, ry: rx - 1, fill: color, opacity: 0.11
+        x: x + 1, y: y + 1, width: w - 2, height: h - 2, rx: rx - 1, ry: rx - 1, fill: color,
+        opacity: (opts.selected || opts.matched) ? 0.12 : 0.075
       }));
     }
 
@@ -1676,12 +1701,13 @@
         drawCard(nLayer, {
           nodeId: 'part:' + p.id,
           x: pX, y: py, w: partW, h: blk.ph, color: p.color,
-          metaLeft: p.num,
+          metaLeft: partDongLabel(p.id, false),
           badges: [{ text: st.done + '/' + st.total, color: st.done ? '#86dfa1' : '#8490a4', bg: 'rgba(255,255,255,0.05)' }],
           lines: wrapKorean(p.name, 13, 2),
           fontSize: 13.4, matched: pMatch, dimmed: pDim,
+          doneFill: st.done > 0 && st.done === st.total,
           animate: animate, staggerMs: (nodeSeq++) * 20,
-          ariaLabel: p.num + ' ' + p.name + ' 줌인 펼치기',
+          ariaLabel: partDongLabel(p.id, false) + ' ' + p.name + ' 줌인 펼치기',
           shouldIgnoreClick: ignoreClickAfterDrag,
           onClick: function (gEl) {
             transitionZoomIn(gEl, 'part:' + p.id, function () {
@@ -1725,7 +1751,7 @@
 
     drawSide(L, 'left');
     drawSide(R, 'right');
-    drawHubCircle(nLayer, cx, cy, hubR, '#38BDF8', ['정보보호론'], '7대 영역 · ' + graph.totalSubs + '단원', 15.5, animate);
+    drawHubCircle(nLayer, cx, cy, hubR, '#38BDF8', ['정보보호론'], '7동 궁전 · ' + graph.totalSubs + '호실', 15.5, animate);
     return { svg: svg, w: W, h: H, coords: coords, fitMode: 'fitAll' };
   }
 
@@ -1809,7 +1835,7 @@
 
         drawCard(nLayer, {
           nodeId: 'part:' + p.id, x: pX, y: py, w: partW, h: pBlk.h, color: p.color,
-          metaLeft: p.num, badges: [{ text: p.subs.length + '단원', color: p.color, bg: 'rgba(255,255,255,0.05)' }],
+          metaLeft: partDongLabel(p.id, true), badges: [{ text: p.subs.length + '호실', color: p.color, bg: 'rgba(255,255,255,0.05)' }],
           lines: [truncateUnits(p.name, 10.5)], fontSize: 12.6, matched: pMatch, dimmed: pDim,
           shouldIgnoreClick: ignoreClickAfterDrag,
           onClick: function (gEl) {
@@ -1867,7 +1893,7 @@
 
     drawSide(L, 'left');
     drawSide(R, 'right');
-    drawHubCircle(nLayer, cx, cy, hubR, '#38BDF8', ['정보보호론'], '7대 영역 · ' + graph.totalSubs + '단원', 15, animate);
+    drawHubCircle(nLayer, cx, cy, hubR, '#38BDF8', ['정보보호론'], '7동 궁전 · ' + graph.totalSubs + '호실', 15, animate);
     return { svg: svg, w: W, h: H, coords: coords, fitMode: 'universeCenter' };
   }
 
@@ -1964,14 +1990,15 @@
           drawBranchPath(bLayer, bezierH(gOut, gMidY, sIn, sMidY), sCol, sMatch ? 3.2 : 2, sMatch ? 'is-hi' : (sDim ? 'is-dim' : ''), animate);
           coords['sub:' + sub.id] = { cx: sX + subW / 2, cy: sMidY };
 
-          var subNum = (sub.id.split('-')[1] || sub.id).replace(/^(\d)$/, '0$1');
+          var subNum = roomCode(sub.id);
           drawCard(nLayer, {
             nodeId: 'sub:' + sub.id, x: sX, y: sy, w: subW, h: sItem.h, color: sCol,
             metaLeft: subNum, badges: sBadges,
             lines: [truncateUnits(sub.title, 22.5)], fontSize: 12.2, isLeaf: true, matched: sMatch, dimmed: sDim,
+            doneFill: !!prog.done[sub.id],
             selected: tocState.selectedLeafId === ('sub:' + sub.id),
             animate: animate, staggerMs: Math.min(220, (seq++) * 12),
-            ariaLabel: sub.id + ' ' + sub.title + ' 바로 학습 시작',
+            ariaLabel: subNum + ' ' + sub.title + ' 바로 학습 시작',
             shouldIgnoreClick: ignoreClickAfterDrag,
             onClick: function () { openSubPreview(sub); }
           });
@@ -1981,7 +2008,7 @@
 
     drawSide(L, 'left');
     drawSide(R, 'right');
-    drawHubCircle(nLayer, cx, cy, hubR, part.color, [part.num].concat(wrapKorean(part.name, 8, 1)), part.groups.length + ' 중분류 · ' + part.subs.length + '단원', 14, animate);
+    drawHubCircle(nLayer, cx, cy, hubR, part.color, [partDongLabel(part.id, true)].concat(wrapKorean(part.name, 8, 1)), part.groups.length + ' 복도 · ' + part.subs.length + '호실', 13.6, animate);
     return { svg: svg, w: W, h: H, coords: coords, fitMode: 'fitAll' };
   }
 
@@ -2043,8 +2070,9 @@
 
       drawCard(nL, {
         nodeId: 'sub:' + sub.id, x: subX, y: blk.sy, w: subW, h: blk.sh, color: col,
-        metaLeft: sub.id, badges: sBadges,
+        metaLeft: roomCode(sub.id), badges: sBadges,
         lines: wrapKorean(sub.title, 18, 2), fontSize: 13.2, matched: sMatch, dimmed: sDim,
+        doneFill: !!prog.done[sub.id],
         animate: animate, staggerMs: (seq++) * 24,
         ariaLabel: sub.id + ' ' + sub.title + ' 단원 세부 지도로 줌인',
         shouldIgnoreClick: ignoreClickAfterDrag,
@@ -2378,8 +2406,9 @@
         coords['sub:' + s.id] = { cx: sX2 + sW2 / 2, cy: sMid };
         drawCard(nL2m, {
           nodeId: 'sub:' + s.id, x: sX2, y: se.y, w: sW2, h: se.h, color: grp.color,
-          metaLeft: s.id, badges: subStatusBadges(s, prog),
+          metaLeft: roomCode(s.id), badges: subStatusBadges(s, prog),
           lines: [truncateUnits(s.title, 18)], fontSize: 12.2,
+          doneFill: !!prog.done[s.id],
           animate: animate, staggerMs: Math.min(180, (seq++) * 16),
           shouldIgnoreClick: ignoreClickAfterDrag,
           onClick: function (gEl) {
@@ -2465,9 +2494,10 @@
         var st = listStats(part.subs, prog);
         drawCard(nL0, {
           nodeId: 'part:' + part.id, x: pX, y: pe.y, w: pW, h: pe.h, color: part.color,
-          metaLeft: part.num,
+          metaLeft: partDongLabel(part.id, false),
           badges: [{ text: '✓ ' + st.done + '/' + st.total, color: st.done ? '#86dfa1' : '#8490a4', bg: 'rgba(255,255,255,0.05)' }],
           lines: [truncateUnits(part.name, 18)], fontSize: 12.8, matched: pMatch, dimmed: pDim,
+          doneFill: st.done > 0 && st.done === st.total,
           animate: animate, staggerMs: Math.min(180, (seq++) * 16),
           shouldIgnoreClick: ignoreClickAfterDrag,
           onClick: function (gEl) {
@@ -2526,8 +2556,8 @@
       });
     });
 
-    if (isDrill) drawHubCircle(nL0, hubCx, hubCy, hubR, parts[0].color, [parts[0].num, truncateUnits(parts[0].name, 6.8)], parts[0].groups.length + ' 중분류', 11.6, animate);
-    else drawHubCircle(nL0, hubCx, hubCy, hubR, '#38BDF8', ['정보보호론'], '7영역 · ' + graph.totalSubs + '단원', 12.2, animate);
+    if (isDrill) drawHubCircle(nL0, hubCx, hubCy, hubR, parts[0].color, [partDongLabel(parts[0].id, true), truncateUnits(parts[0].name, 6.8)], parts[0].groups.length + ' 복도 · ' + parts[0].subs.length + '호실', 11.4, animate);
+    else drawHubCircle(nL0, hubCx, hubCy, hubR, '#38BDF8', ['정보보호론'], '7동 궁전 · ' + graph.totalSubs + '호실', 12.2, animate);
     return { svg: svg0, w: W, h: H0, coords: coords, fitMode: 'compactTop' };
   }
 
@@ -2567,7 +2597,7 @@
 
     if (part) {
       crumbs.appendChild(el('span', 'mm-crumb-sep', '›'));
-      var c1 = el('button', 'mm-crumb' + (tocState.depth === 1 ? ' is-current' : ''), part.num + ' ' + part.name);
+      var c1 = el('button', 'mm-crumb' + (tocState.depth === 1 ? ' is-current' : ''), partDongLabel(part.id, false) + ' · ' + part.name);
       c1.type = 'button';
       c1.setAttribute('data-mm-crumb', '1');
       if (tocState.depth > 1) {
@@ -2601,11 +2631,11 @@
     tocRefs.hdLeft.appendChild(crumbs);
 
     if (tocState.depth === 0) {
-      tocRefs.hdLeft.appendChild(el('span', 'mm-hd-badge', '7대 영역 · ' + graph.totalGroups + ' 중분류 · ' + graph.totalSubs + ' 소단원'));
+      tocRefs.hdLeft.appendChild(el('span', 'mm-hd-badge', '7동 기억 궁전 · ' + graph.totalGroups + ' 복도 · ' + graph.totalSubs + ' 호실'));
     } else if (tocState.depth === 1 && part) {
-      tocRefs.hdLeft.appendChild(el('span', 'mm-hd-badge', part.groups.length + ' 중분류 · ' + part.subs.length + ' 소단원'));
+      tocRefs.hdLeft.appendChild(el('span', 'mm-hd-badge', part.groups.length + ' 복도 · ' + part.subs.length + ' 호실'));
     } else if (tocState.depth === 2 && grp) {
-      tocRefs.hdLeft.appendChild(el('span', 'mm-hd-badge', grp.subs.length + ' 소단원 · ' + grp.leafCount + ' 개념'));
+      tocRefs.hdLeft.appendChild(el('span', 'mm-hd-badge', grp.subs.length + ' 호실 · ' + grp.leafCount + ' 개념'));
     }
 
     // 우측 컨텍스트 액션 버튼
@@ -3253,6 +3283,8 @@
   global.StudyMindmap = {
     version: VERSION,
     PART_COLORS: PART_COLORS,
+    LANDMARKS: LANDMARKS,
+    roomCode: roomCode,
     TAXONOMY: TAXONOMY,
     init: init,
     stats: function () {

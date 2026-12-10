@@ -14,7 +14,7 @@
   'use strict';
 
   var VERSION = '2.0.0';
-  var ASSET_VER = '0.18.0';
+  var ASSET_VER = '0.2.0';
   var STORE_KEY = 'si_shorts';
   var RATES = [1, 1.25, 1.5, 1.75, 2];
   var COMPLETE_RATIO = 0.85;

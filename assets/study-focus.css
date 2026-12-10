@@ -255,7 +255,7 @@ body.sf-on .sec[data-sf-tab="read"] .fz.body .sp-slot { display: none !important
 body.sf-on .sec[data-sf-tab="read"]:not(.sf-map-open) .mm-sec-wrap { display: none !important; }
 
 /* ③ 이건 외우자 ! */
-body.sf-on .sec[data-sf-tab="memo"] .fused > :not(.sf-gmemo-card):not(.fz.body):not(.fz.tip):not(.sf-next) { display: none !important; }
+body.sf-on .sec[data-sf-tab="memo"] .fused > :not(.loci-recall-bar):not(.sf-gmemo-card):not(.fz.body):not(.fz.tip):not(.sf-next) { display: none !important; }
 body.sf-on .sec[data-sf-tab="memo"] .fz.body > .fz-hd,
 body.sf-on .sec[data-sf-tab="memo"] .fz.body .cols > :not(.g.ux-memo) { display: none !important; }
 body.sf-on .sec[data-sf-tab="memo"] .fz.body .cols { display: block; }
