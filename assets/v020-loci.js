@@ -371,9 +371,9 @@
   function decorateStations(sec) {
     var stations = [];
     var mainIdx = 0;
-    var gs = [].slice.call(sec.querySelectorAll('.fused .cols > .g:not(.ux-memo)'));
+    var blocks = [].slice.call(sec.querySelectorAll('.fused .cols > .ux-found, .fused .cols > .g:not(.ux-memo)'));
 
-    gs.forEach(function (g) {
+    blocks.forEach(function (g) {
       var h4 = g.querySelector(':scope > h4');
       if (!h4) return;
 
