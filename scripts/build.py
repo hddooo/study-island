@@ -62,12 +62,12 @@ def head_block(root: str) -> str:
         f'<link rel="stylesheet" href="{root}assets/crypto-anim.css">\n'
         f'<link rel="stylesheet" href="{root}assets/study-ux.css">\n'
         f'<link rel="stylesheet" href="{root}assets/shorts-player.css">\n'
-        f'<link rel="stylesheet" href="{root}assets/mindmap.css">\n'
+        f'<link rel="stylesheet" href="{root}assets/mindmap.css?v=20261210">\n'
         f'<link rel="stylesheet" href="{root}assets/crypto-lab.css">\n'
         f'<link rel="stylesheet" href="{root}assets/visual-cards.css">\n'
-        f'<link rel="stylesheet" href="{root}assets/study-focus.css">\n'
-        f'<link rel="stylesheet" href="{root}assets/v010-theme.css">\n'
-        f'<link rel="stylesheet" href="{root}assets/v020-loci.css">\n'
+        f'<link rel="stylesheet" href="{root}assets/study-focus.css?v=20261210">\n'
+        f'<link rel="stylesheet" href="{root}assets/v010-theme.css?v=20261210">\n'
+        f'<link rel="stylesheet" href="{root}assets/v020-loci.css?v=20261210">\n'
         f"{END}\n"
     )
 

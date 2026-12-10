@@ -877,14 +877,8 @@ body.sf-on .sec .sf-next { margin: 14px 0 8px; }
   box-shadow: 0 0 0 6px rgba(240, 202, 114, 0.18) !important;
 }
 
-/* ③ 중단원 통합 동등 비교 암기표 */
-.sf-gmemo-card {
-  margin: 0 0 18px;
-  padding: 16px 18px;
-  background: rgba(20, 24, 33, 0.92);
-  border: 1px solid rgba(240, 202, 114, 0.26);
-  border-radius: 12px;
-}
+/* ③ 중단원 통합 비교표는 개별 소단원(01·02·03) 암기 범위 혼선을 막기 위해 노출하지 않음 */
+.sf-gmemo-card { display: none !important; }
 .sf-gmemo-card:empty { display: none; }
 .sf-gmemo-card.is-folded {
   background: rgba(20, 24, 33, 0.68);

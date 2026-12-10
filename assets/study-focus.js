@@ -839,77 +839,8 @@
     return card;
   }
 
-  function fillGroupMemo(sec) {
-    var box = sec && sec.querySelector('.sf-gmemo-card');
-    if (!box || box.getAttribute('data-ready') === '1') return;
-    var grp = findGroupBySec(sec.id);
-    var data = grp ? groupMemos[grp.id] : null;
-    if (!data || !Array.isArray(data.tables) || !data.tables.length) return;
-    while (box.firstChild) box.removeChild(box.firstChild);
-
-    var secs = (grp && Array.isArray(grp.secs)) ? grp.secs : [];
-    var idxInGrp = secs.indexOf(sec.id);
-    var isFinalRoom = secs.length <= 1 || idxInGrp === secs.length - 1;
-    var remainCnt = (!isFinalRoom && idxInGrp >= 0) ? (secs.length - 1 - idxInGrp) : 0;
-    var lastSid = secs.length ? secs[secs.length - 1] : sec.id;
-
-    box.classList.toggle('is-folded', !isFinalRoom);
-
-    var top = el('div', 'sf-gmemo-hd');
-    var titleWrap = el('div', 'sf-gmemo-hd-main');
-    titleWrap.appendChild(el('span', 'sf-gmemo-badge', isFinalRoom ? '복도 완주 통합 비교' : '복도 통합 비교 · 미리보기'));
-    titleWrap.appendChild(el('h4', 'sf-gmemo-title', data.title));
-    top.appendChild(titleWrap);
-
-    var toggleBtn = el('button', 'sf-gmemo-toggle', isFinalRoom ? '접어 두기 ▴' : '미리 펼쳐 보기 ▾');
-    toggleBtn.type = 'button';
-    toggleBtn.setAttribute('aria-expanded', isFinalRoom ? 'true' : 'false');
-    top.appendChild(toggleBtn);
-    box.appendChild(top);
-
-    if (!isFinalRoom) {
-      var lockNote = el(
-        'p',
-        'sf-gmemo-lock-note',
-        '아직 배우지 않은 뒤 단원(' + remainCnt + '개 방) 개념이 함께 포함된 복도 통합표라 기본으로 접어 두었습니다. 마지막 방(' + roomShort(lastSid) + ')에서 자동 펼쳐집니다.'
-      );
-      box.appendChild(lockNote);
-    }
-
-    var body = el('div', 'sf-gmemo-body');
-    if (data.subtitle) body.appendChild(el('p', 'sf-gmemo-sub', data.subtitle));
-
-    data.tables.forEach(function (tblData) {
-      if (tblData.caption) body.appendChild(el('div', 'sf-gmemo-cap', tblData.caption));
-      var wrap = el('div', 'sf-gmemo-wrap');
-      var tbl = el('table', 'sf-gmemo-tbl');
-      var thead = el('thead');
-      var trH = el('tr');
-      (tblData.headers || []).forEach(function (h) { trH.appendChild(el('th', '', h)); });
-      thead.appendChild(trH);
-      tbl.appendChild(thead);
-      var tbody = el('tbody');
-      (tblData.rows || []).forEach(function (row) {
-        var tr = el('tr');
-        row.forEach(function (cell, ci) {
-          tr.appendChild(el(ci === 0 ? 'th' : 'td', ci === 0 ? 'is-key' : '', cell));
-        });
-        tbody.appendChild(tr);
-      });
-      tbl.appendChild(tbody);
-      wrap.appendChild(tbl);
-      body.appendChild(wrap);
-    });
-    box.appendChild(body);
-
-    toggleBtn.addEventListener('click', function () {
-      var folded = !box.classList.contains('is-folded');
-      box.classList.toggle('is-folded', folded);
-      toggleBtn.setAttribute('aria-expanded', folded ? 'false' : 'true');
-      toggleBtn.textContent = folded ? (isFinalRoom ? '다시 펼치기 ▾' : '미리 펼쳐 보기 ▾') : '접어 두기 ▴';
-    });
-
-    box.setAttribute('data-ready', '1');
+  function fillGroupMemo() {
+    // 각 소단원(01, 02, 03...)의 '이건 외우자 !'에는 오직 해당 소단원에서 배운 암기표만 1:1 노출한다.
   }
 
   function ensureSection(sec) {
@@ -982,11 +913,6 @@
     fillRealworld(sec);
     fillBridge(sec);
     placeMapBtn(sec);
-
-    // ③ 중단원 통합 동등 비교 암기표 컨테이너 (memo 탭 최상단)
-    var gmemo = el('div', 'sf-gmemo-card');
-    fused.insertBefore(gmemo, firstBody);
-    fillGroupMemo(sec);
 
     // ③ 핵심 정리 라벨 정리 ("3. (Tip) 핵심 정리" → "3. 핵심 정리")
     var tipHd = fused.querySelector(':scope > .fz.tip > .fz-hd');
