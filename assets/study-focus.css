@@ -893,7 +893,61 @@ body.sf-on .sec .sf-next { margin: 14px 0 8px; }
   border-radius: 12px;
 }
 .sf-gmemo-card:empty { display: none; }
-.sf-gmemo-hd { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-bottom: 6px; }
+.sf-gmemo-card.is-folded {
+  background: rgba(20, 24, 33, 0.68);
+  border-style: dashed;
+  border-color: rgba(148, 163, 184, 0.28);
+}
+.sf-gmemo-hd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin-bottom: 6px;
+}
+.sf-gmemo-card.is-folded .sf-gmemo-hd { margin-bottom: 4px; }
+.sf-gmemo-hd-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  min-width: 0;
+}
+.sf-gmemo-toggle {
+  appearance: none;
+  flex: none;
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(125, 211, 252, 0.35);
+  background: rgba(56, 189, 248, 0.11);
+  color: #BAE6FD;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.3;
+  cursor: pointer;
+  transition: background-color 0.14s ease, border-color 0.14s ease;
+}
+.sf-gmemo-toggle:hover,
+.sf-gmemo-toggle:focus-visible {
+  background: rgba(56, 189, 248, 0.22);
+  border-color: rgba(125, 211, 252, 0.65);
+  outline: none;
+}
+.sf-gmemo-lock-note {
+  margin: 4px 0 0;
+  font-size: 12.8px;
+  line-height: 1.65;
+  color: #94A3B8;
+  word-break: keep-all;
+}
+.sf-gmemo-card:not(.is-folded) .sf-gmemo-lock-note {
+  margin-bottom: 10px;
+}
+.sf-gmemo-card.is-folded .sf-gmemo-body {
+  display: none;
+}
 .sf-gmemo-badge {
   padding: 2px 9px;
   border-radius: 999px;
@@ -903,7 +957,7 @@ body.sf-on .sec .sf-next { margin: 14px 0 8px; }
   font-size: 12px;
   font-weight: 800;
 }
-.sf-gmemo-title { margin: 0; font-size: 1.08em; font-weight: 800; color: #F8FAFC; word-break: keep-all; }
+.sf-gmemo-title { margin: 0; padding-bottom: 0 !important; border-bottom: 0 !important; font-size: 1.08em; font-weight: 800; color: #F8FAFC; word-break: keep-all; }
 .sf-gmemo-sub { margin: 0 0 12px; font-size: 13.5px; color: var(--sf-muted); line-height: 1.6; word-break: keep-all; }
 .sf-gmemo-cap {
   margin: 14px 0 8px;
