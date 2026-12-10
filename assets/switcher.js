@@ -28,7 +28,7 @@
   }).join('');
 
   bar.innerHTML =
-    '<a class="sb-brand" href="' + esc(root + overview) + '" title="Research Overview"' +
+    '<a class="sb-brand" href="' + esc(root + overview) + '" title="홈 마인드맵"' +
       (current === 'overview' ? ' aria-current="page"' : '') + '>' +
       '<img src="' + esc(root) + 'assets/icons/icon.svg" width="20" height="20" alt="">' +
       '<span class="sb-brand-t">Research</span></a>' +

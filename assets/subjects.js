@@ -7,5 +7,5 @@ window.STUDY_SUBJECTS = [
   { id: 'db',      name: 'Database',                   short: 'DB',        path: 'db/',     ready: false }
 ];
 
-/* 상단 좌측 Research 로고가 이동할 전체 현황 페이지 */
-window.STUDY_OVERVIEW_PATH = 'overview/';
+/* 상단 좌측 Research 로고가 이동할 홈 (풀스크린 마인드맵) */
+window.STUDY_OVERVIEW_PATH = '';

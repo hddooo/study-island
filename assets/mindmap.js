@@ -1116,13 +1116,8 @@
 
   function openSubPreview(sub) {
     if (!sub) return;
-    openPreviewDrawer({
-      isSub: true,
-      nodeId: 'sub:' + sub.id,
-      secId: sub.id,
-      title: sub.title,
-      color: sub.color
-    });
+    closePreviewDrawer();
+    jumpToSectionTarget({ secId: sub.id, tab: 'video' });
   }
 
   function jumpToSectionTarget(info) {
@@ -1201,10 +1196,10 @@
       pz.tx = (vpW - pz.svgW * sW) / 2;
       pz.ty = (vpH - pz.svgH * sW) / 2;
     } else if (mode === 'universeCenter') {
-      var sUni = clampScale(Math.min(0.84, (vpW - 24) / pz.svgW));
+      var sUni = clampScale(Math.min(0.88, (vpW - 28) / pz.svgW, (vpH - 28) / pz.svgH));
       pz.scale = sUni;
       pz.tx = (vpW - pz.svgW * sUni) / 2;
-      pz.ty = vpH / 2 - (pz.svgH / 2) * sUni;
+      pz.ty = (vpH - pz.svgH * sUni) / 2;
     }
     applyTransform();
   }
@@ -1965,7 +1960,7 @@
             lines: [truncateUnits(sub.title, 22.5)], fontSize: 12.2, isLeaf: true, matched: sMatch, dimmed: sDim,
             selected: tocState.selectedLeafId === ('sub:' + sub.id),
             animate: animate, staggerMs: Math.min(220, (seq++) * 12),
-            ariaLabel: sub.id + ' ' + sub.title + ' 우측 미리보기 열기',
+            ariaLabel: sub.id + ' ' + sub.title + ' 바로 학습 시작',
             shouldIgnoreClick: ignoreClickAfterDrag,
             onClick: function () { openSubPreview(sub); }
           });
@@ -2892,7 +2887,7 @@
     lgItems.appendChild(el('span', 'mm-lg-short-unwatched', '▶ 숏츠 미시청'));
     lgItems.appendChild(el('span', 'mm-lg-short', '▶ 숏츠 시청 완료'));
     legend.appendChild(lgItems);
-    legend.appendChild(el('span', '', '대영역 줌인 · 중단원 클릭 = 바로 학습 시작 · 소단원 클릭 = 우측 미리보기 · Esc 상위 복귀'));
+    legend.appendChild(el('span', '', '대영역 줌인 · 중단원 · 소단원 클릭 = 바로 학습 시작 · Esc 상위 복귀'));
 
     panel.appendChild(hd);
     panel.appendChild(subbar);
