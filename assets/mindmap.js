@@ -2683,6 +2683,17 @@
     }
 
     // 우측 컨텍스트 액션 버튼
+    if (tocState.depth === 2 && grp && grp.subs && grp.subs.length) {
+      var startGrp = el('button', 'mm-btn is-accent', '▶ 이 중단원 처음부터 학습');
+      startGrp.type = 'button';
+      startGrp.setAttribute('data-mm-start-group', grp.id);
+      startGrp.addEventListener('click', function () {
+        exitFullscreen();
+        global.location.hash = '#' + grp.subs[0].id;
+      });
+      tocRefs.hdRight.appendChild(startGrp);
+    }
+
     if (tocState.depth === 3 && sub) {
       var openDoc = el('button', 'mm-btn is-accent', '📖 본문 열기');
       openDoc.type = 'button';

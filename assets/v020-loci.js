@@ -733,22 +733,8 @@
   /* ------------------------------------------------------------------------
    * 5. 하단 '옆 방 문 열기' 공간 동선 포털 & 좌측 플로팅 방 자리 레일
    * ------------------------------------------------------------------------ */
-  function refreshNextPortalButton(sec) {
-    if (!sec) return;
-    var tab = sec.getAttribute('data-sf-tab') || '';
-    if (tab !== 'practice') return;
-    var nb = sec.querySelector('.sf-next-btn');
-    if (!nb) return;
-    var all = [].slice.call(doc.querySelectorAll('section.sec'));
-    var idx = all.indexOf(sec);
-    var ns = (idx >= 0 && idx < all.length - 1) ? all[idx + 1] : null;
-    if (!ns) return;
-    var nRoom = lociData.rooms && lociData.rooms[ns.id];
-    var nTitleEl = ns.querySelector('.sec-bar h3');
-    var nTitle = nTitleEl ? nTitleEl.textContent.trim() : ns.id;
-    var code = nRoom && nRoom.room ? nRoom.room : formatRoom(ns.id);
-    var spot = nRoom && nRoom.spot ? (' · ' + nRoom.spot) : '';
-    nb.textContent = '옆 방 문 열기 → ' + code + ' ' + nTitle + spot;
+  function refreshNextPortalButton() {
+    // 중단원 선형 코스(01 → 02 → 03 → ★ 이건 외우자 ! → ☑ 연습 문제 → 다음 중단원) 라벨은 study-focus.js가 관리한다.
   }
 
   function ensureRail() {
@@ -873,7 +859,7 @@
         }
       }
 
-      if (t.closest && (t.closest('.sf-tab') || t.closest('.loci-vb-go') || t.closest('.sf-grp-chip'))) {
+      if (t.closest && (t.closest('.sf-tab') || t.closest('.sf-wrap-btn') || t.closest('.loci-vb-go') || t.closest('.sf-grp-chip'))) {
         global.requestAnimationFrame(syncEnvironment);
       }
 

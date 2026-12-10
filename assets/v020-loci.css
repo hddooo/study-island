@@ -294,6 +294,16 @@ body.loci-v020.sf-on .sf-tab.is-on {
   border-color: var(--loci-accent);
   color: #0b0f17;
 }
+body.loci-v020.sf-on .sf-wrap-btn.is-memo.is-now {
+  background: #F0CA72;
+  border-color: #F0CA72;
+  color: #111827;
+}
+body.loci-v020.sf-on .sf-wrap-btn.is-practice.is-now {
+  background: #34D399;
+  border-color: #34D399;
+  color: #06281E;
+}
 body.loci-v020.sf-on .sf-next-btn {
   border-color: var(--loci-bd);
   background: var(--loci-pill-bg);
@@ -894,8 +904,7 @@ body:not(.quiz) .fused > .fz.tip.ux-cloze mark.ux-rev {
 }
 
 /* --------------------------------------------------------------------------
- * 8. '03 이건 외우자 !' 능동 인출 스튜디오 & 근접 기억 우선 배치
- *    (1. 인출 컨트롤 바 → 2. 이 방 암기표 → 3. 핵심 정리 → 4. 복도 통합 비교표)
+ * 8. 중단원 통합 '★ 이건 외우자 !' (.sf-pane-gmemo) 배치 정렬
  * -------------------------------------------------------------------------- */
 body.loci-v020 .sec[data-sf-tab="memo"] .fused {
   display: flex;
@@ -903,26 +912,16 @@ body.loci-v020 .sec[data-sf-tab="memo"] .fused {
   gap: 16px;
 }
 body.loci-v020 .sec[data-sf-tab="memo"] .fused > .loci-recall-bar {
+  display: none !important;
+}
+body.loci-v020 .sec[data-sf-tab="memo"] .fused > .sf-pane-gmemo {
   order: 1;
   display: flex !important;
-}
-body.loci-v020 .sec[data-sf-tab="memo"] .fused > .fz.body {
-  order: 2;
-  background: transparent;
-  border: 0;
-  padding: 0;
-  box-shadow: none;
-}
-body.loci-v020 .sec[data-sf-tab="memo"] .fused > .fz.tip {
-  order: 3;
-  margin: 0;
-}
-body.loci-v020 .sec[data-sf-tab="memo"] .fused > .sf-gmemo-card {
-  order: 4;
-  margin: 0;
+  flex-direction: column;
+  gap: 18px;
 }
 body.loci-v020 .sec[data-sf-tab="memo"] .fused > .sf-next {
-  order: 5;
+  order: 2;
 }
 
 .loci-recall-bar {

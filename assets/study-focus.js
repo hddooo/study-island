@@ -133,7 +133,13 @@
   var quizBank = {};
   var groupMemos = {};
   var pendingMindmapTarget = null; // { kind: 'part'|'group', id: string }
-  var secTab = {};          // sid → 현재 탭 (소단원 이동 시 기본 탭으로 초기화)
+  var pendingTabOnHash = null;     // { sid: string, tab: string }
+  var secTab = {};                 // sid → 현재 탭 (소단원 이동 시 기본 탭으로 초기화)
+  var secConceptTab = {};          // sid → 마지막 개념 탭 ('video' | 'read')
+  var CONCEPT_TABS = [
+    { id: 'video', num: '01', icon: 'play', label: '이해 영상' },
+    { id: 'read', num: '02', icon: 'book', label: '개념 읽기' }
+  ];
   var gpsEl = null;
   var observers = {};
 
@@ -189,6 +195,23 @@
       for (var j = 0; j < gs.length; j++) {
         if (gs[j].secs.indexOf(sid) !== -1) return gs[j];
       }
+    }
+    return null;
+  }
+
+  function allGroups() {
+    var out = [];
+    taxonomy().forEach(function (p) {
+      (p.groups || []).forEach(function (g) { out.push(g); });
+    });
+    return out;
+  }
+
+  function nextGroupOf(grp) {
+    if (!grp) return null;
+    var gs = allGroups();
+    for (var i = 0; i < gs.length - 1; i++) {
+      if (gs[i].id === grp.id) return gs[i + 1];
     }
     return null;
   }
@@ -390,9 +413,28 @@
       if (sec && sec.classList.contains('sec')) {
         var c2 = sec.getAttribute('data-c');
         var grp = findGroupBySec(sec.id);
+        var curT = secTab[sec.id] || sec.getAttribute('data-sf-tab') || DEFAULT_TAB;
         var crumbs = [root, { label: partLabel(c2), level: 'part', act: actHub(c2) }];
-        if (grp) crumbs.push({ label: grp.name, level: 'group', act: actGroup(grp) });
-        crumbs.push({ label: secTitle(sec), level: 'sec', act: actSec(sec.id) });
+        if (grp) {
+          crumbs.push({
+            label: grp.name,
+            level: 'group',
+            act: (curT === 'memo' || curT === 'practice')
+              ? function () {
+                  var firstId = grp.secs[0];
+                  if (firstId === sec.id) setTab(sec, DEFAULT_TAB, true);
+                  else go(firstId);
+                }
+              : actGroup(grp)
+          });
+        }
+        if (curT === 'memo') {
+          crumbs.push({ label: '★ 이건 외우자 !', level: 'sec', act: function () { setTab(sec, 'memo', true); } });
+        } else if (curT === 'practice') {
+          crumbs.push({ label: '☑ 연습 문제', level: 'sec', act: function () { setTab(sec, 'practice', true); } });
+        } else {
+          crumbs.push({ label: secTitle(sec), level: 'sec', act: actSec(sec.id) });
+        }
         paintGps(crumbs, grp ? actGroup(grp) : actHub(c2));
         return;
       }
@@ -460,17 +502,34 @@
     return a;
   }
 
-  function pickGateQuestions(sid) {
+  function pickForSection(sid, limit) {
     var pool = quizBank[sid] || [];
     if (!pool.length) return [];
     var concepts = shuffleCopy(pool.filter(function (q) { return q.kind === '개념'; }));
     var applied = shuffleCopy(pool.filter(function (q) { return q.kind !== '개념'; }));
     var chosen = [];
-    // 개념 2 + 적용 3 비율 우선 선택
-    while (chosen.length < 2 && concepts.length) chosen.push(concepts.shift());
-    while (chosen.length < GATE_SIZE && applied.length) chosen.push(applied.shift());
-    while (chosen.length < GATE_SIZE && concepts.length) chosen.push(concepts.shift());
-    return chosen.slice(0, GATE_SIZE);
+    if (concepts.length) chosen.push(concepts.shift());
+    while (chosen.length < limit && applied.length) chosen.push(applied.shift());
+    while (chosen.length < limit && concepts.length) chosen.push(concepts.shift());
+    return chosen.slice(0, limit);
+  }
+
+  function pickGroupGateQuestions(grp, fallbackSid) {
+    var sids = (grp && grp.secs && grp.secs.length) ? grp.secs : [fallbackSid];
+    var perSec = sids.length <= 2 ? 3 : 2;
+    var out = [];
+    sids.forEach(function (sid) {
+      var tSec = doc.getElementById(sid);
+      var rLbl = roomShort(sid) + ' ' + (tSec ? secTitle(tSec) : sid);
+      pickForSection(sid, perSec).forEach(function (q) {
+        var copy = {};
+        Object.keys(q).forEach(function (k) { copy[k] = q[k]; });
+        copy._sid = sid;
+        copy._roomLabel = rLbl;
+        out.push(copy);
+      });
+    });
+    return out;
   }
 
   function markSectionDone(sec) {
@@ -481,17 +540,39 @@
     }
   }
 
+  function markGroupDone(grp, fallbackSec) {
+    if (grp && grp.secs && grp.secs.length) {
+      grp.secs.forEach(function (sid) { markSectionDone(doc.getElementById(sid)); });
+    } else if (fallbackSec) {
+      markSectionDone(fallbackSec);
+    }
+  }
+
   function renderGateQuiz(sec) {
     var pane = sec && sec.querySelector('.sf-pane-practice');
     if (!pane) return;
     var body = pane.querySelector('.sf-gate-body');
     var status = pane.querySelector('.sf-gate-status');
+    var lead = pane.querySelector('.sf-practice-lead');
+    var hdTxt = pane.querySelector('.sf-pane-hd-txt');
     if (!body) return;
     while (body.firstChild) body.removeChild(body.firstChild);
 
-    var sid = sec.id;
-    var qs = pickGateQuestions(sid);
-    var saved = readGateStore()[sid];
+    var grp = findGroupBySec(sec.id);
+    var gateKey = grp ? grp.id : sec.id;
+    var qs = pickGroupGateQuestions(grp, sec.id);
+    var saved = readGateStore()[gateKey];
+
+    if (hdTxt && grp) {
+      hdTxt.textContent = ' ' + grp.name + ' — 중단원 연습 문제';
+    }
+    if (lead && grp && grp.secs.length) {
+      var passMin = Math.ceil(qs.length * (GATE_PASS_SCORE / 100));
+      lead.textContent =
+        roomShort(grp.secs[0]) + ' ~ ' + roomShort(grp.secs[grp.secs.length - 1]) +
+        ' (' + grp.secs.length + '개 소단원) 핵심 ' + (qs.length || 6) +
+        '문제를 풀어 80점(' + (passMin || 5) + '문제) 이상이면 이 중단원을 완주하고 다음 중단원으로 넘어갑니다.';
+    }
 
     if (!qs.length) {
       body.appendChild(el('p', 'sf-practice-lead', '연습 문제를 불러오는 중입니다…'));
@@ -529,12 +610,12 @@
       progBar.appendChild(seg);
     }
     body.appendChild(progBar);
-    var nums = ['①', '②', '③', '④', '⑤'];
 
     qs.forEach(function (q, idx) {
       var card = el('div', 'sf-gq');
       var top = el('div', 'sf-gq-top');
       top.appendChild(el('span', 'sf-gq-num', 'Q' + (idx + 1)));
+      if (q._roomLabel) top.appendChild(el('span', 'sf-gq-room', q._roomLabel));
       top.appendChild(el('span', 'sf-gq-kind', q.kind || '개념'));
       card.appendChild(top);
       card.appendChild(el('p', 'sf-gq-stem', q.stem));
@@ -591,41 +672,52 @@
     function showResult() {
       var score = Math.round((state.correct / total) * 100);
       var passed = score >= GATE_PASS_SCORE;
-      saveGateResult(sid, score, passed);
-      if (passed) markSectionDone(sec);
+      saveGateResult(gateKey, score, passed);
+      if (grp && grp.secs) {
+        grp.secs.forEach(function (s) { saveGateResult(s, score, passed); });
+      }
+      if (passed) {
+        markGroupDone(grp, sec);
+        refreshCourseNav(sec);
+      }
 
       while (resultBox.firstChild) resultBox.removeChild(resultBox.firstChild);
       resultBox.className = 'sf-gate-result ' + (passed ? 'is-pass' : 'is-fail');
       resultBox.hidden = false;
 
       resultBox.appendChild(el('div', 'sf-gate-score',
-        (passed ? '통과 · ' : '재도전 권장 · ') + score + '점 (' + state.correct + ' / ' + total + ' 정답)'));
+        (passed ? '중단원 완주 통과 · ' : '재도전 권장 · ') + score + '점 (' + state.correct + ' / ' + total + ' 정답)'));
       resultBox.appendChild(el('p', 'sf-gate-msg', passed
-        ? '80점 통과 기준을 넘었습니다. 다음 단원으로 바로 넘어가세요!'
-        : '통과 기준(80점) 미만입니다. 틀린 개념을 영상이나 암기표로 한 번 더 짚고 재도전해 보세요.'));
+        ? '80점 통과 기준을 넘었습니다! 이 중단원의 모든 소단원이 외움(✓) 완료 처리되었습니다.'
+        : '통과 기준(80점) 미만입니다. ★ 이건 외우자 ! 통합표에서 헷갈린 개념을 한 번 더 확인하고 재도전해 보세요.'));
 
       var actions = el('div', 'sf-gate-actions');
       if (passed) {
-        var ns = nextSection(sec);
-        var nextBtn = el('button', 'sf-go is-primary', ns ? ('다음 단원으로 넘어가기 → ' + secTitle(ns)) : '전체 지도로 돌아가기 →');
+        var nGrp = nextGroupOf(grp);
+        var nFirstSid = (nGrp && nGrp.secs && nGrp.secs[0]) ? nGrp.secs[0] : null;
+        var nextBtn = el(
+          'button',
+          'sf-go is-primary',
+          nFirstSid ? ('다음 중단원으로 넘어가기 → ' + nGrp.name + ' (' + roomShort(nFirstSid) + ')') : '전체 지도로 돌아가기 →'
+        );
         nextBtn.type = 'button';
-        nextBtn.addEventListener('click', function () { go(ns ? ns.id : ''); });
+        nextBtn.addEventListener('click', function () { go(nFirstSid || ''); });
         actions.appendChild(nextBtn);
       } else {
-        var bVid = el('button', 'sf-go is-primary', '01 이해 영상 다시 보기');
-        bVid.type = 'button';
-        bVid.addEventListener('click', function () { setTab(sec, 'video', true); });
-        var bRead = el('button', 'sf-go', '02 개념 읽기');
-        bRead.type = 'button';
-        bRead.addEventListener('click', function () { setTab(sec, 'read', true); });
-        var bMemo = el('button', 'sf-go', '03 이건 외우자 !');
+        var bMemo = el('button', 'sf-go is-primary', '★ 이건 외우자 ! 다시 보기');
         bMemo.type = 'button';
         bMemo.addEventListener('click', function () { setTab(sec, 'memo', true); });
-        actions.appendChild(bVid);
-        actions.appendChild(bRead);
+        var firstSid = (grp && grp.secs && grp.secs[0]) ? grp.secs[0] : sec.id;
+        var bRead = el('button', 'sf-go', roomShort(firstSid) + ' 첫 개념부터 다시 보기');
+        bRead.type = 'button';
+        bRead.addEventListener('click', function () {
+          if (firstSid === sec.id) setTab(sec, 'read', true);
+          else { pendingTabOnHash = { sid: firstSid, tab: 'read' }; go(firstSid); }
+        });
         actions.appendChild(bMemo);
+        actions.appendChild(bRead);
       }
-      var retryBtn = el('button', 'sf-go', '다시 풀기');
+      var retryBtn = el('button', 'sf-go', '새 문제로 다시 풀기');
       retryBtn.type = 'button';
       retryBtn.addEventListener('click', function () { renderGateQuiz(sec); });
       actions.appendChild(retryBtn);
@@ -642,17 +734,18 @@
 
   function buildPracticePane(sec) {
     var c = sec.getAttribute('data-c');
+    var grp = findGroupBySec(sec.id);
     var pane = el('div', 'sf-pane sf-pane-practice');
     pane.setAttribute('data-pane', 'practice');
 
     var hdRow = el('div', 'sf-gate-hd');
     var hdTitle = el('h4', 'sf-pane-hd');
     hdTitle.appendChild(svgIcon('check', 15));
-    hdTitle.appendChild(doc.createTextNode(' 연습 문제 · 80점 통과 관문'));
+    hdTitle.appendChild(el('span', 'sf-pane-hd-txt', ' ' + (grp ? grp.name + ' — 중단원 연습 문제' : '연습 문제 · 80점 통과 관문')));
     hdRow.appendChild(hdTitle);
-    hdRow.appendChild(el('span', 'sf-gate-status', '진행 0 / 5'));
+    hdRow.appendChild(el('span', 'sf-gate-status', '진행 0 / 6'));
     pane.appendChild(hdRow);
-    pane.appendChild(el('p', 'sf-practice-lead', '이 소단원의 핵심 5문제를 풀어 80점(4/5) 이상이면 다음 단원으로 넘어갑니다.'));
+    pane.appendChild(el('p', 'sf-practice-lead', '이 중단원의 핵심 문제를 풀어 80점 이상이면 다음 중단원으로 넘어갑니다.'));
 
     var body = el('div', 'sf-gate-body');
     pane.appendChild(body);
@@ -672,7 +765,6 @@
     subRow.appendChild(ex);
     pane.appendChild(subRow);
 
-    if (quizBank[sec.id]) renderGateQuiz(sec);
     return pane;
   }
 
@@ -718,12 +810,12 @@
     } catch (e) { return {}; }
   }
 
-  function buildGroupStrip(sec) {
+  function buildCourseNav(sec) {
     var grp = findGroupBySec(sec.id);
     if (!grp || !grp.secs || !grp.secs.length) return null;
-    var strip = el('div', 'sf-grp-strip');
-    strip.setAttribute('aria-label', grp.name + ' 중단원 소단원 순서');
-    strip.setAttribute('data-cnt', String(grp.secs.length));
+    var nav = el('div', 'sf-course-nav');
+    nav.setAttribute('aria-label', grp.name + ' 중단원 학습 코스');
+    nav.setAttribute('data-cnt', String(grp.secs.length));
 
     var row = el('div', 'sf-grp-chips');
     var doneMap = readDoneMap();
@@ -731,7 +823,7 @@
       var target = doc.getElementById(sid);
       var title = target ? secTitle(target) : sid;
       var shortT = title.replace(/^\d+-\d+\.\s*/, '').replace(/\s*\([^)]*\)\s*/g, ' ').trim();
-      if (shortT.length > 22) shortT = shortT.slice(0, 21) + '…';
+      if (shortT.length > 20) shortT = shortT.slice(0, 19) + '…';
       var isNow = sid === sec.id;
       var isDone = !!doneMap[sid];
       var btn = el('button', 'sf-grp-chip' + (isNow ? ' is-now' : '') + (isDone ? ' is-done' : ''));
@@ -742,27 +834,95 @@
       btn.appendChild(el('span', 'sf-grp-step', isDone ? ('✓ ' + code) : code));
       btn.appendChild(el('span', 'sf-grp-lbl', shortT));
       btn.addEventListener('click', function () {
-        if (sid === sec.id) { setTab(sec, DEFAULT_TAB, true); }
-        else { go(sid); }
+        if (sid === sec.id) {
+          var cur = secTab[sec.id] || DEFAULT_TAB;
+          var targetTab = (cur === 'memo' || cur === 'practice')
+            ? (secConceptTab[sec.id] || DEFAULT_TAB)
+            : cur;
+          setTab(sec, targetTab, true);
+        } else {
+          go(sid);
+        }
       });
       row.appendChild(btn);
     });
-    strip.appendChild(row);
-    return strip;
+    nav.appendChild(row);
+
+    var sep = el('span', 'sf-course-sep', '›');
+    sep.setAttribute('aria-hidden', 'true');
+    nav.appendChild(sep);
+
+    var wrap = el('div', 'sf-course-wrap');
+    wrap.setAttribute('role', 'group');
+    wrap.setAttribute('aria-label', grp.name + ' 중단원 마무리');
+
+    var memoBtn = el('button', 'sf-wrap-btn is-memo');
+    memoBtn.type = 'button';
+    memoBtn.setAttribute('data-tab', 'memo');
+    var mIco = el('span', 'sf-wrap-ico');
+    mIco.appendChild(svgIcon('star', 13));
+    memoBtn.appendChild(mIco);
+    memoBtn.appendChild(el('span', 'sf-wrap-lbl', '이건 외우자 !'));
+    memoBtn.addEventListener('click', function () { setTab(sec, 'memo', true); });
+    wrap.appendChild(memoBtn);
+
+    var gateRec = readGateStore()[grp.id];
+    var isPassed = !!(gateRec && gateRec.passed);
+    var pracBtn = el('button', 'sf-wrap-btn is-practice' + (isPassed ? ' is-done' : ''));
+    pracBtn.type = 'button';
+    pracBtn.setAttribute('data-tab', 'practice');
+    var pIco = el('span', 'sf-wrap-ico');
+    pIco.appendChild(svgIcon('check', 13));
+    pracBtn.appendChild(pIco);
+    pracBtn.appendChild(el('span', 'sf-wrap-lbl', isPassed ? '연습 문제 ✓' : '연습 문제'));
+    pracBtn.addEventListener('click', function () { setTab(sec, 'practice', true); });
+    wrap.appendChild(pracBtn);
+
+    nav.appendChild(wrap);
+    return nav;
   }
 
-  function refreshGroupStrip(sec) {
-    var strip = sec && sec.querySelector('.sf-grp-strip');
-    if (!strip) return;
+  function refreshCourseNav(sec) {
+    var nav = sec && sec.querySelector('.sf-course-nav');
+    if (!nav) return;
+    var curTab = secTab[sec.id] || DEFAULT_TAB;
+    var isConcept = (curTab === 'video' || curTab === 'read');
     var doneMap = readDoneMap();
-    [].slice.call(strip.querySelectorAll('.sf-grp-chip')).forEach(function (b, idx) {
+    var grp = findGroupBySec(sec.id);
+    var gateRec = grp ? readGateStore()[grp.id] : null;
+    var isPassed = !!(gateRec && gateRec.passed);
+
+    [].slice.call(nav.querySelectorAll('.sf-grp-chip')).forEach(function (b) {
       var sid = b.getAttribute('data-sid');
       var isDone = !!doneMap[sid];
+      var isNow = isConcept && sid === sec.id;
       b.classList.toggle('is-done', isDone);
+      b.classList.toggle('is-now', isNow);
+      if (isNow) b.setAttribute('aria-current', 'step');
+      else b.removeAttribute('aria-current');
       var st = b.querySelector('.sf-grp-step');
       var code = roomShort(sid);
       if (st) st.textContent = isDone ? ('✓ ' + code) : code;
     });
+
+    var memoBtn = nav.querySelector('.sf-wrap-btn[data-tab="memo"]');
+    if (memoBtn) {
+      var onM = curTab === 'memo';
+      memoBtn.classList.toggle('is-now', onM);
+      if (onM) memoBtn.setAttribute('aria-current', 'step');
+      else memoBtn.removeAttribute('aria-current');
+    }
+
+    var pracBtn = nav.querySelector('.sf-wrap-btn[data-tab="practice"]');
+    if (pracBtn) {
+      var onP = curTab === 'practice';
+      pracBtn.classList.toggle('is-now', onP);
+      pracBtn.classList.toggle('is-done', isPassed);
+      if (onP) pracBtn.setAttribute('aria-current', 'step');
+      else pracBtn.removeAttribute('aria-current');
+      var pLbl = pracBtn.querySelector('.sf-wrap-lbl');
+      if (pLbl) pLbl.textContent = isPassed ? '연습 문제 ✓' : '연습 문제';
+    }
   }
 
   function cleanTreeHeading(node) {
@@ -839,8 +999,262 @@
     return card;
   }
 
-  function fillGroupMemo() {
-    // 각 소단원(01, 02, 03...)의 '이건 외우자 !'에는 오직 해당 소단원에서 배운 암기표만 1:1 노출한다.
+  function focusTableColumnInMemo(th) {
+    var table = th && th.closest ? th.closest('table') : null;
+    if (!table || !th.parentNode) return;
+    var tr = th.parentNode;
+    var idx = [].indexOf.call(tr.children, th);
+    if (idx <= 0) {
+      table.removeAttribute('data-ux-col');
+      [].slice.call(table.querySelectorAll('.ux-dimcol, .ux-focuscol')).forEach(function (c) {
+        c.classList.remove('ux-dimcol', 'ux-focuscol');
+      });
+      return;
+    }
+    var same = table.getAttribute('data-ux-col') === String(idx);
+    [].slice.call(table.querySelectorAll('tr')).forEach(function (row) {
+      [].slice.call(row.children).forEach(function (cell, j) {
+        cell.classList.toggle('ux-dimcol', !same && j > 0 && j !== idx);
+        cell.classList.toggle('ux-focuscol', !same && j === idx);
+      });
+    });
+    if (same) table.removeAttribute('data-ux-col');
+    else table.setAttribute('data-ux-col', String(idx));
+  }
+
+  function syncGroupMemoClozeUI(pane) {
+    if (!pane) return;
+    var on = pane.classList.contains('ux-cloze');
+    var marks = pane.querySelectorAll('mark');
+    var rev = pane.querySelectorAll('mark.ux-rev').length;
+    var total = marks.length;
+    var btn = pane.querySelector('.sf-gm-cloze-btn');
+    var stat = pane.querySelector('.sf-gm-cloze-stat');
+    var reset = pane.querySelector('.sf-gm-cloze-reset');
+    if (btn) {
+      btn.classList.toggle('is-on', on);
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      btn.textContent = on ? '🧠 빈칸 가리기 ON (모두 보기)' : '🧠 핵심 빈칸 가리기';
+    }
+    if (stat) {
+      stat.textContent = on
+        ? ('확인 ' + rev + ' / ' + total)
+        : ('핵심 빈칸 ' + total + '개');
+    }
+    if (reset) {
+      reset.hidden = !(on && rev > 0);
+    }
+  }
+
+  function cloneCleanWithTooltips(origNode) {
+    var origAnchors = origNode.querySelectorAll('.ex-a');
+    var clone = origNode.cloneNode(true);
+    var cloneAnchors = clone.querySelectorAll('.ex-a');
+    for (var i = 0; i < origAnchors.length && i < cloneAnchors.length; i++) {
+      if (origAnchors[i].__ex) cloneAnchors[i].__ex = origAnchors[i].__ex;
+      if (origAnchors[i].__srcSec) cloneAnchors[i].__srcSec = origAnchors[i].__srcSec;
+      if (origAnchors[i].__srcPath) cloneAnchors[i].__srcPath = origAnchors[i].__srcPath;
+    }
+    if (clone.hasAttribute && clone.hasAttribute('id')) clone.removeAttribute('id');
+    [].slice.call(clone.querySelectorAll('[id]')).forEach(function (n) { n.removeAttribute('id'); });
+    [].slice.call(clone.querySelectorAll('.ux-fold-btn, .ux-cloze-btn, .ex')).forEach(function (n) {
+      if (n.parentNode) n.parentNode.removeChild(n);
+    });
+    clone.classList.remove('ux-folded', 'ux-cloze', 'ux-hide');
+    [].slice.call(clone.querySelectorAll('.ux-folded, .ux-cloze, .ux-hide')).forEach(function (n) {
+      n.classList.remove('ux-folded', 'ux-cloze', 'ux-hide');
+    });
+    [].slice.call(clone.querySelectorAll('mark.ux-rev')).forEach(function (m) {
+      m.classList.remove('ux-rev');
+    });
+    return clone;
+  }
+
+  function buildGroupMemoPane() {
+    var pane = el('div', 'sf-pane sf-pane-gmemo');
+    pane.setAttribute('data-pane', 'memo');
+    pane.addEventListener('click', function (e) {
+      var t = e.target;
+      if (!t || !t.closest) return;
+      var th = t.closest('table th');
+      if (th && pane.contains(th)) focusTableColumnInMemo(th);
+    });
+    return pane;
+  }
+
+  function clearGroupMemoPane(sec) {
+    var pane = sec && sec.querySelector('.sf-pane-gmemo');
+    if (!pane) return;
+    pane.classList.remove('ux-cloze');
+    pane.removeAttribute('data-rendered');
+    while (pane.firstChild) pane.removeChild(pane.firstChild);
+  }
+
+  function renderGroupMemoPane(sec) {
+    var pane = sec && sec.querySelector('.sf-pane-gmemo');
+    if (!pane) return;
+    clearGroupMemoPane(sec);
+
+    var grp = findGroupBySec(sec.id) || { id: sec.id, name: secTitle(sec), secs: [sec.id] };
+    var firstCode = roomShort(grp.secs[0]);
+    var lastCode = roomShort(grp.secs[grp.secs.length - 1]);
+    var rangeLabel = grp.secs.length > 1
+      ? (firstCode + ' ~ ' + lastCode + ' (' + grp.secs.length + '개 소단원)')
+      : firstCode;
+
+    // 1) 상단 헤더 + 중단원 전체 빈칸 인출 바 + 빠른 섹션 점프
+    var head = el('div', 'sf-gm-head');
+    var topRow = el('div', 'sf-gm-top');
+    topRow.appendChild(el('span', 'sf-gmemo-badge', '★ 중단원 총정리'));
+    topRow.appendChild(el('h3', 'sf-gm-main-title', grp.name + ' — 이건 외우자 !'));
+    head.appendChild(topRow);
+    head.appendChild(el('p', 'sf-gm-lead',
+      rangeLabel + '에서 학습한 개념의 통합 비교표와 단원별 핵심 암기표를 한곳에서 정리합니다.'));
+
+    var clozeBar = el('div', 'sf-gm-cloze-bar');
+    var clozeLeft = el('div', 'sf-gm-cloze-left');
+    var clozeBtn = el('button', 'sf-gm-cloze-btn', '🧠 핵심 빈칸 가리기');
+    clozeBtn.type = 'button';
+    clozeBtn.setAttribute('aria-pressed', 'false');
+    var clozeStat = el('span', 'sf-gm-cloze-stat', '');
+    var clozeReset = el('button', 'sf-gm-cloze-reset', '↺ 다시 가리기');
+    clozeReset.type = 'button';
+    clozeReset.hidden = true;
+
+    clozeBtn.addEventListener('click', function () {
+      var nextOn = !pane.classList.contains('ux-cloze');
+      pane.classList.toggle('ux-cloze', nextOn);
+      [].slice.call(pane.querySelectorAll('mark.ux-rev')).forEach(function (m) {
+        m.classList.remove('ux-rev');
+      });
+      syncGroupMemoClozeUI(pane);
+    });
+    clozeReset.addEventListener('click', function () {
+      pane.classList.add('ux-cloze');
+      [].slice.call(pane.querySelectorAll('mark.ux-rev')).forEach(function (m) {
+        m.classList.remove('ux-rev');
+      });
+      syncGroupMemoClozeUI(pane);
+    });
+
+    clozeLeft.appendChild(clozeBtn);
+    clozeLeft.appendChild(clozeStat);
+    clozeLeft.appendChild(clozeReset);
+    clozeBar.appendChild(clozeLeft);
+    clozeBar.appendChild(el('span', 'sf-gm-cloze-hint', '표 머리칸(열 제목)을 누르면 해당 열만 집중 비교할 수 있습니다.'));
+    head.appendChild(clozeBar);
+
+    var jumps = el('div', 'sf-gm-jumps');
+    pane.appendChild(head);
+
+    // 2) 중단원 한눈 통합 비교표 (group_memo_tables.json)
+    var gm = groupMemos[grp.id];
+    if (gm && Array.isArray(gm.tables) && gm.tables.length) {
+      var intSec = el('section', 'sf-gm-integrated');
+      var intHd = el('div', 'sf-gm-int-hd');
+      intHd.appendChild(el('span', 'sf-gm-int-tag', '한눈 통합 비교'));
+      intHd.appendChild(el('h4', 'sf-gmemo-title', gm.title || (grp.name + ' 핵심 비교표')));
+      intSec.appendChild(intHd);
+      if (gm.subtitle) intSec.appendChild(el('p', 'sf-gmemo-sub', gm.subtitle));
+
+      gm.tables.forEach(function (t) {
+        if (t.caption) intSec.appendChild(el('div', 'sf-gmemo-cap', t.caption));
+        var wrap = el('div', 'sf-gmemo-wrap');
+        var tbl = el('table', 'sf-gmemo-tbl');
+        if (Array.isArray(t.headers) && t.headers.length) {
+          var thead = el('thead');
+          var hr = el('tr');
+          t.headers.forEach(function (h, hi) {
+            var th = el('th', hi > 0 ? 'ux-th' : '', h);
+            if (hi > 0) th.title = '이 열만 집중해서 보기 (다시 누르면 해제)';
+            hr.appendChild(th);
+          });
+          thead.appendChild(hr);
+          tbl.appendChild(thead);
+        }
+        var tbody = el('tbody');
+        (t.rows || []).forEach(function (r) {
+          var tr = el('tr');
+          r.forEach(function (cell, idx) {
+            tr.appendChild(el(idx === 0 ? 'th' : 'td', idx === 0 ? 'is-key' : '', cell));
+          });
+          tbody.appendChild(tr);
+        });
+        tbl.appendChild(tbody);
+        wrap.appendChild(tbl);
+        intSec.appendChild(wrap);
+      });
+
+      var jInt = el('button', 'sf-gm-jump is-int', '통합 비교표');
+      jInt.type = 'button';
+      jInt.addEventListener('click', function () {
+        try { intSec.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) { /* noop */ }
+      });
+      jumps.appendChild(jInt);
+      pane.appendChild(intSec);
+    }
+
+    // 3) 소단원별 세부 암기표 & 핵심 정리 (01 → 02 → 03 순서)
+    grp.secs.forEach(function (sid) {
+      var tSec = doc.getElementById(sid);
+      if (!tSec) return;
+      var origMemo = tSec.querySelector('.fz.body .cols > .g.ux-memo');
+      var origTip = tSec.querySelector(':scope > .fused > .fz.tip');
+      if (!origMemo && !origTip) return;
+
+      var code = roomShort(sid);
+      var cleanT = secTitle(tSec).replace(/^\d+-\d+\.\s*/, '').trim();
+
+      var secCard = el('section', 'sf-gm-sec');
+      secCard.setAttribute('data-gm-sid', sid);
+
+      var sHd = el('div', 'sf-gm-sec-hd');
+      var sLeft = el('div', 'sf-gm-sec-left');
+      sLeft.appendChild(el('span', 'sf-gm-sec-code', code));
+      sLeft.appendChild(el('h4', 'sf-gm-sec-title', cleanT));
+      sHd.appendChild(sLeft);
+
+      var backBtn = el('button', 'sf-gm-back-read', '📖 개념 다시 보기 →');
+      backBtn.type = 'button';
+      backBtn.addEventListener('click', function () {
+        if (sid === sec.id) {
+          setTab(sec, 'read', true);
+        } else {
+          pendingTabOnHash = { sid: sid, tab: 'read' };
+          go(sid);
+        }
+      });
+      sHd.appendChild(backBtn);
+      secCard.appendChild(sHd);
+
+      if (origMemo) {
+        var memoClone = cloneCleanWithTooltips(origMemo);
+        var topH4 = memoClone.firstElementChild;
+        if (topH4 && topH4.tagName === 'H4') memoClone.removeChild(topH4);
+        secCard.appendChild(memoClone);
+      }
+
+      if (origTip) {
+        var tipClone = cloneCleanWithTooltips(origTip);
+        var tipHd = tipClone.querySelector(':scope > .fz-hd');
+        if (tipHd) tipHd.textContent = '핵심 정리';
+        secCard.appendChild(tipClone);
+      }
+
+      var jSec = el('button', 'sf-gm-jump', code + ' ' + (cleanT.length > 14 ? cleanT.slice(0, 13) + '…' : cleanT));
+      jSec.type = 'button';
+      jSec.addEventListener('click', function () {
+        try { secCard.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) { /* noop */ }
+      });
+      jumps.appendChild(jSec);
+
+      pane.appendChild(secCard);
+    });
+
+    if (jumps.children.length > 1) head.appendChild(jumps);
+
+    pane.setAttribute('data-rendered', grp.id);
+    syncGroupMemoClozeUI(pane);
   }
 
   function ensureSection(sec) {
@@ -850,15 +1264,15 @@
     if (!fused || !bar) return;
     sec.setAttribute('data-sf', '1');
 
-    // 정방향 위계: GPS(숲) → 중단원 내 순서 스테퍼(가지, .sf-grp-strip) → 현재 단원 제목(잎, .sec-bar) → 4단계 탭(.sf-tabs)
-    var strip = buildGroupStrip(sec);
-    if (strip) bar.parentNode.insertBefore(strip, bar);
+    // 정방향 위계: GPS(숲) → 중단원 1줄 학습 코스(.sf-course-nav: [01 · 02 · 03] › [★ 이건 외우자 ! · ☑ 연습 문제]) → 현재 소단원 제목(.sec-bar) → 2모드 전환(.sf-submode)
+    var courseNav = buildCourseNav(sec);
+    if (courseNav) bar.parentNode.insertBefore(courseNav, bar);
 
-    // 탭 바
-    var nav = el('div', 'sf-tabs');
+    // 소단원 내부 학습 방식 2모드 스위치 (이해 영상 | 개념 읽기)
+    var nav = el('div', 'sf-submode');
     nav.setAttribute('role', 'tablist');
-    nav.setAttribute('aria-label', '학습 단계');
-    TABS.forEach(function (t) {
+    nav.setAttribute('aria-label', '소단원 학습 방식');
+    CONCEPT_TABS.forEach(function (t) {
       var b = el('button', 'sf-tab');
       b.type = 'button';
       b.setAttribute('role', 'tab');
@@ -918,7 +1332,10 @@
     var tipHd = fused.querySelector(':scope > .fz.tip > .fz-hd');
     if (tipHd && /Tip/.test(tipHd.textContent)) tipHd.textContent = tipHd.textContent.replace(/\s*\(Tip\)\s*/, ' ').replace(/\s+/g, ' ').trim();
 
-    // ④ 연습 문제 칸
+    // ③ 중단원 통합 '이건 외우자 !' 칸 (탭 활성화 시에만 지연 렌더 → 평소 mark/ex 수 불변)
+    fused.appendChild(buildGroupMemoPane());
+
+    // ④ 중단원 종합 '연습 문제' 칸
     fused.appendChild(buildPracticePane(sec));
 
     // 다음 단계 버튼
@@ -982,13 +1399,38 @@
 
   function tabIndex(id) {
     for (var i = 0; i < TABS.length; i++) if (TABS[i].id === id) return i;
-    return 1;
+    return -1;
   }
 
-  function nextSection(sec) {
-    var all = sections();
-    var i = all.indexOf(sec);
-    return i >= 0 && i < all.length - 1 ? all[i + 1] : null;
+  function updateNextButtonLabel(sec, id) {
+    var nb = sec && sec.querySelector('.sf-next-btn');
+    if (!nb) return;
+    var grp = findGroupBySec(sec.id);
+    if (id === 'video') {
+      nb.textContent = '다음 단계 → 개념 읽기';
+      return;
+    }
+    if (id === 'read') {
+      var idx = grp ? grp.secs.indexOf(sec.id) : -1;
+      if (grp && idx >= 0 && idx < grp.secs.length - 1) {
+        var nSid = grp.secs[idx + 1];
+        var nSec = doc.getElementById(nSid);
+        var nShort = nSec ? secTitle(nSec).replace(/^\d+-\d+\.\s*/, '').trim() : nSid;
+        nb.textContent = '다음 개념 → ' + roomShort(nSid) + ' ' + nShort;
+      } else {
+        nb.textContent = '개념 완주! → ★ 이건 외우자 ! 총정리';
+      }
+      return;
+    }
+    if (id === 'memo') {
+      nb.textContent = '다음 단계 → ☑ 중단원 연습 문제';
+      return;
+    }
+    var nGrp = nextGroupOf(grp);
+    var nFirst = nGrp && nGrp.secs && nGrp.secs[0];
+    nb.textContent = nFirst
+      ? ('다음 중단원 → ' + nGrp.name + ' (' + roomShort(nFirst) + ')')
+      : '전체 지도로 돌아가기 →';
   }
 
   function setTab(sec, id, scroll) {
@@ -996,6 +1438,7 @@
     ensureSection(sec);
     if (tabIndex(id) < 0) id = DEFAULT_TAB;
     secTab[sec.id] = id;
+    if (id === 'video' || id === 'read') secConceptTab[sec.id] = id;
     sec.setAttribute('data-sf-tab', id);
     [].slice.call(sec.querySelectorAll('.sf-tab')).forEach(function (b) {
       var on = b.getAttribute('data-tab') === id;
@@ -1003,28 +1446,22 @@
       b.classList.toggle('is-on', on);
       b.tabIndex = on ? 0 : -1;
     });
-    var nb = sec.querySelector('.sf-next-btn');
-    if (nb) {
-      var i = tabIndex(id);
-      if (i < TABS.length - 1) {
-        var t = TABS[i + 1];
-        nb.textContent = '다음 단계 → ' + t.label;
-      } else {
-        var ns = nextSection(sec);
-        nb.textContent = ns ? '다음 소단원 → ' + secTitle(ns) : '목차로 돌아가기 →';
-      }
-    }
+    updateNextButtonLabel(sec, id);
     if (id === 'video') adoptShorts(sec);
     if (id !== 'video') pauseVideos(sec);
     if (id === 'read') placeMapBtn(sec);
-    if (id === 'memo') fillGroupMemo(sec);
-    refreshGroupStrip(sec);
+    if (id === 'memo') renderGroupMemoPane(sec);
+    else clearGroupMemoPane(sec);
+    refreshCourseNav(sec);
     if (id === 'practice') {
       var gb = sec.querySelector('.sf-gate-body');
-      if (gb && !gb.querySelector('.sf-gq') && quizBank[sec.id]) renderGateQuiz(sec);
+      if (gb && !gb.querySelector('.sf-gq') && Object.keys(quizBank).length) renderGateQuiz(sec);
+    }
+    if (doc.body.classList.contains('v-rd') && sec.classList.contains('on') && curHash() === sec.id) {
+      updateGps();
     }
     if (scroll) {
-      var nav = sec.querySelector('.sf-tabs');
+      var nav = sec.querySelector('.sf-course-nav') || sec.querySelector('.sf-submode');
       var top = (nav || sec).getBoundingClientRect().top + global.pageYOffset - stickyOffset() - 8;
       if (global.pageYOffset > top) global.scrollTo(0, Math.max(0, top));
     }
@@ -1037,18 +1474,34 @@
   }
 
   function nextStep(sec) {
-    var i = tabIndex(secTab[sec.id] || DEFAULT_TAB);
-    if (i < TABS.length - 1) { setTab(sec, TABS[i + 1].id, true); return; }
-    var ns = nextSection(sec);
-    go(ns ? ns.id : '');
+    var cur = secTab[sec.id] || DEFAULT_TAB;
+    var grp = findGroupBySec(sec.id);
+    if (cur === 'video') {
+      setTab(sec, 'read', true);
+      return;
+    }
+    if (cur === 'read') {
+      var idx = grp ? grp.secs.indexOf(sec.id) : -1;
+      if (grp && idx >= 0 && idx < grp.secs.length - 1) {
+        go(grp.secs[idx + 1]);
+        return;
+      }
+      setTab(sec, 'memo', true);
+      return;
+    }
+    if (cur === 'memo') {
+      setTab(sec, 'practice', true);
+      return;
+    }
+    var nGrp = nextGroupOf(grp);
+    var nFirst = nGrp && nGrp.secs && nGrp.secs[0];
+    go(nFirst || '');
   }
 
   function stickyOffset() {
     var g = doc.querySelector('.sf-gps');
     var top = parseFloat(getComputedStyle(doc.documentElement).getPropertyValue('--sf-top')) || 0;
-    var tabs = doc.querySelector('section.sec.on .sf-tabs');
-    var tabH = tabs && getComputedStyle(tabs).position === 'sticky' ? tabs.offsetHeight : 0;
-    return top + (g ? g.offsetHeight : 0) + tabH;
+    return top + (g ? g.offsetHeight : 0);
   }
 
   function syncTop() {
@@ -1078,6 +1531,8 @@
   // ------------------------------------------------------------------ 라우팅 연동
   function render() {
     syncTop();
+    // 비활성 섹션의 지연 렌더 메모를 정리해 전역 mark/ex 수를 원본 그대로 유지
+    [].slice.call(doc.querySelectorAll('section.sec[data-sf="1"]:not(.on)')).forEach(clearGroupMemoPane);
     var h = curHash();
     // 구 허브 화면(#hub-p1~p7) 요청 시 즉시 마인드맵 대단원으로 우회
     var hm = h.match(/^hub-(p\d+b?)$/);
@@ -1085,13 +1540,23 @@
       jumpToMindmap('part', hm[1] === 'p2b' ? 'p2' : hm[1]);
       return;
     }
-    if (doc.body.classList.contains('v-toc') && pendingMindmapTarget) {
-      var pt = pendingMindmapTarget;
-      pendingMindmapTarget = null;
-      global.setTimeout(function () { applyMindmapTarget(pt); }, 60);
+    if (doc.body.classList.contains('v-toc')) {
+      [].slice.call(doc.querySelectorAll('section.sec[data-sf="1"]')).forEach(clearGroupMemoPane);
+      if (pendingMindmapTarget) {
+        var pt = pendingMindmapTarget;
+        pendingMindmapTarget = null;
+        global.setTimeout(function () { applyMindmapTarget(pt); }, 60);
+      }
     }
     var on = [].slice.call(doc.querySelectorAll('section.sec.on'));
-    on.forEach(function (sec) { setTab(sec, DEFAULT_TAB, false); });
+    on.forEach(function (sec) {
+      var targetTab = DEFAULT_TAB;
+      if (pendingTabOnHash && pendingTabOnHash.sid === sec.id) {
+        targetTab = pendingTabOnHash.tab || DEFAULT_TAB;
+        pendingTabOnHash = null;
+      }
+      setTab(sec, targetTab, false);
+    });
     updateGps();
     syncTop();
     // 단일 소단원 화면에서 브라우저 해시 앵커 스크롤이 GPS 바 아래로 파고드는 현상 방지
@@ -1147,9 +1612,10 @@
       .then(function (r) { return r.ok ? r.json() : {}; })
       .then(function (data) {
         quizBank = data || {};
+        if (!Object.keys(quizBank).length) return;
         [].slice.call(doc.querySelectorAll('section.sec[data-sf="1"]')).forEach(function (sec) {
           var gb = sec.querySelector('.sf-gate-body');
-          if (gb && !gb.querySelector('.sf-gq') && quizBank[sec.id]) renderGateQuiz(sec);
+          if (gb && !gb.querySelector('.sf-gq')) renderGateQuiz(sec);
         });
       })
       .catch(function () { /* 문제 은행 없이도 폴백 링크 동작 */ });
@@ -1161,7 +1627,7 @@
       .then(function (r) { return r.ok ? r.json() : {}; })
       .then(function (data) {
         groupMemos = data || {};
-        [].slice.call(doc.querySelectorAll('section.sec[data-sf="1"]')).forEach(fillGroupMemo);
+        [].slice.call(doc.querySelectorAll('section.sec[data-sf="1"][data-sf-tab="memo"]')).forEach(renderGroupMemoPane);
       })
       .catch(function () { /* 비교표 없이도 기존 암기표 동작 */ });
   }
@@ -1177,6 +1643,15 @@
     loadQuizBank();
     loadGroupMemos();
     global.addEventListener('hashchange', onHash);
+    // study-ux.js의 document capture 클릭 핸들러(stopPropagation)와 동일 레벨에서 빈칸 공개 카운터 갱신
+    doc.addEventListener('click', function (e) {
+      var t = e.target;
+      if (!t || !t.closest) return;
+      var m = t.closest('.sf-pane-gmemo.ux-cloze mark');
+      if (!m) return;
+      var pane = m.closest('.sf-pane-gmemo');
+      if (pane) global.requestAnimationFrame(function () { syncGroupMemoClozeUI(pane); });
+    }, true);
     var rt = null;
     global.addEventListener('resize', function () {
       if (rt) global.clearTimeout(rt);
