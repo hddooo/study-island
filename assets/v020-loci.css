@@ -359,6 +359,66 @@ body.loci-v020.sf-on .sf-next-btn:hover {
 /* --------------------------------------------------------------------------
  * 5. '02 개념 읽기' 통합 자리법 기억 앵커 & 비유 히어로 카드 (.loci-hero)
  * -------------------------------------------------------------------------- */
+/* GPS 좌측 7점 거미줄 아이콘 숨김 (브레드크럼 공간 확보 & 인지 노이즈 제거) */
+body.loci-v020 .loci-minimap-btn {
+  display: none !important;
+}
+
+.loci-hero.is-slim {
+  margin: 0 0 14px;
+  padding: 10px 14px 11px;
+  border-radius: 11px;
+}
+.loci-hero.is-slim .loci-hero-top {
+  margin-bottom: 5px;
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+.loci-hero-analogy {
+  margin: 0;
+  font-size: 13.4px;
+  line-height: 1.62;
+  color: var(--ink);
+  word-break: keep-all;
+}
+.loci-read-outro {
+  margin: 16px 0 8px;
+  padding: 13px 15px;
+  border-radius: 12px;
+  background: linear-gradient(180deg, var(--loci-tint) 0%, rgba(20, 25, 36, 0.92) 100%);
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  border-left: 3.5px solid var(--loci-accent);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.loci-read-outro[hidden] {
+  display: none !important;
+}
+.loci-outro-formula {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  font-size: 13.5px;
+  line-height: 1.65;
+  word-break: keep-all;
+}
+.loci-outro-k {
+  flex: none;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--loci-pill-bg);
+  border: 1px solid var(--loci-bd);
+  color: var(--loci-accent);
+  font-size: 11.5px;
+  font-weight: 800;
+}
+.loci-outro-v {
+  color: #fde68a;
+  font-weight: 700;
+}
+
 .loci-hero {
   margin: 0 0 18px;
   padding: 18px 20px;
@@ -665,7 +725,8 @@ body.loci-v020 .sec[data-sf-tab="read"] .sf-meta-card,
 body.loci-v020 .sec[data-sf-tab="read"] .fused > .fz.def {
   display: none !important;
 }
-body.loci-v020 .sec:not([data-sf-tab="read"]) .loci-hero {
+body.loci-v020 .sec:not([data-sf-tab="read"]) .loci-hero,
+body.loci-v020 .sec:not([data-sf-tab="read"]) .loci-read-outro {
   display: none !important;
 }
 
@@ -1034,9 +1095,10 @@ body.loci-v020 .sec[data-sf-tab="memo"] .fused > .sf-next {
   .loci-video-banner {
     padding: 10px 12px;
   }
-  .loci-hero {
-    padding: 14px 13px 15px;
-    margin-bottom: 14px;
+  .loci-hero,
+  .loci-hero.is-slim {
+    padding: 10px 12px 11px;
+    margin-bottom: 12px;
   }
   .loci-hero-grid {
     grid-template-columns: 1fr;
@@ -1076,11 +1138,11 @@ body.loci-v020 .sec[data-sf-tab="memo"] .fused > .sf-next {
   .loci-rb-hint {
     display: none;
   }
-  /* 모바일 복도 칩 스크롤 경계 소프트 페이드 */
+  /* 모바일 복도 칩: 잘림 없는 전체 노출 유지 */
   body.loci-v020 .sf-grp-chips {
-    -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 10px, #000 calc(100% - 14px), transparent 100%);
-    mask-image: linear-gradient(90deg, transparent 0, #000 10px, #000 calc(100% - 14px), transparent 100%);
-    padding: 0 4px;
+    -webkit-mask-image: none;
+    mask-image: none;
+    padding: 0;
   }
   /* 모바일 비교표: .ux-cmp 래퍼 밖 단독 표만 블록 스크롤, 내부 표는 정식 table 레이아웃 유지 */
   body.loci-v020 .g.ux-memo > table {

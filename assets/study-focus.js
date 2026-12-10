@@ -722,16 +722,12 @@
     var grp = findGroupBySec(sec.id);
     if (!grp || !grp.secs || !grp.secs.length) return null;
     var strip = el('div', 'sf-grp-strip');
-    strip.setAttribute('aria-label', grp.name + ' 중단원 소단원 이동');
-    var hd = el('div', 'sf-grp-hd');
-    hd.appendChild(el('span', 'sf-grp-tag', '중단원'));
-    hd.appendChild(el('span', 'sf-grp-name', grp.name));
-    hd.appendChild(el('span', 'sf-grp-cnt', (grp.secs.indexOf(sec.id) + 1) + ' / ' + grp.secs.length));
-    strip.appendChild(hd);
+    strip.setAttribute('aria-label', grp.name + ' 중단원 소단원 순서');
+    strip.setAttribute('data-cnt', String(grp.secs.length));
 
     var row = el('div', 'sf-grp-chips');
     var doneMap = readDoneMap();
-    grp.secs.forEach(function (sid, idx) {
+    grp.secs.forEach(function (sid) {
       var target = doc.getElementById(sid);
       var title = target ? secTitle(target) : sid;
       var shortT = title.replace(/^\d+-\d+\.\s*/, '').replace(/\s*\([^)]*\)\s*/g, ' ').trim();
@@ -740,12 +736,13 @@
       var isDone = !!doneMap[sid];
       var btn = el('button', 'sf-grp-chip' + (isNow ? ' is-now' : '') + (isDone ? ' is-done' : ''));
       btn.type = 'button';
+      if (isNow) btn.setAttribute('aria-current', 'step');
       var code = roomShort(sid);
       btn.setAttribute('data-sid', sid);
       btn.appendChild(el('span', 'sf-grp-step', isDone ? ('✓ ' + code) : code));
       btn.appendChild(el('span', 'sf-grp-lbl', shortT));
       btn.addEventListener('click', function () {
-        if (sid === sec.id) { setTab(sec, 'video', true); }
+        if (sid === sec.id) { setTab(sec, DEFAULT_TAB, true); }
         else { go(sid); }
       });
       row.appendChild(btn);
@@ -922,9 +919,9 @@
     if (!fused || !bar) return;
     sec.setAttribute('data-sf', '1');
 
-    // 중단원 연속 학습 스트립 (해당 중단원의 소단원 칩들)
+    // 정방향 위계: GPS(숲) → 중단원 내 순서 스테퍼(가지, .sf-grp-strip) → 현재 단원 제목(잎, .sec-bar) → 4단계 탭(.sf-tabs)
     var strip = buildGroupStrip(sec);
-    if (strip) bar.parentNode.insertBefore(strip, bar.nextSibling);
+    if (strip) bar.parentNode.insertBefore(strip, bar);
 
     // 탭 바
     var nav = el('div', 'sf-tabs');
@@ -943,8 +940,7 @@
       b.addEventListener('click', function () { setTab(sec, t.id, true); });
       nav.appendChild(b);
     });
-    var afterBar = strip || bar;
-    afterBar.parentNode.insertBefore(nav, afterBar.nextSibling);
+    bar.parentNode.insertBefore(nav, bar.nextSibling);
 
     // ① 영상 칸
     fused.insertBefore(buildVideoPane(sec), fused.firstChild);

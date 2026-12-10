@@ -706,10 +706,10 @@ body.sf-on .sec .fused svg { max-width: 100%; }
     mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 14px), transparent 100%);
   }
 
-  /* 탭 컴팩트 배치 */
-  body.sf-on .sf-tabs { position: static; gap: 3px; padding: 4px; margin: 0 0 10px; }
-  .sf-tab { flex-direction: column; gap: 3px; min-height: 46px; padding: 5px 2px; font-size: 11.5px; }
-  .sf-tab-ico svg { width: 15px; height: 15px; }
+  /* 탭 컴팩트 1줄 배치 */
+  body.sf-on .sf-tabs { position: static; gap: 3px; padding: 3px; margin: 0 0 10px; }
+  .sf-tab { flex-direction: row; justify-content: center; gap: 4px; min-height: 36px; padding: 4px 3px; font-size: 11.8px; white-space: nowrap; }
+  .sf-tab-ico svg { width: 13px; height: 13px; }
 
   .sf-pane { padding: 14px 14px; }
   .sf-next { justify-content: stretch; }
@@ -760,58 +760,33 @@ body.sf-on .sec .sf-next { margin: 14px 0 8px; }
 
 /* ------------------------------------------------------------------ 9. v0.7.0 Borderless 중단원 스트립 · 계보 · 동등 비교 암기표 */
 .sf-grp-strip {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0 0 10px;
-  padding: 0 0 10px;
+  display: block;
+  margin: 0 0 8px;
+  padding: 0;
   background: transparent;
   border: 0;
-  border-bottom: 1px solid rgba(148, 163, 184, 0.13);
-  border-radius: 0;
 }
-.sf-grp-hd {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  margin-bottom: 0;
-  font-size: 12px;
-  padding-right: 8px;
-  border-right: 1px solid rgba(148, 163, 184, 0.16);
-}
-.sf-grp-tag {
-  display: inline-flex;
-  align-items: center;
-  padding: 2px 7px;
-  border-radius: 5px;
-  background: rgba(148, 163, 184, 0.14);
-  border: 1px solid rgba(148, 163, 184, 0.24);
-  color: #CBD5E1;
-  font-size: 11px;
-  font-weight: 700;
-  line-height: 1.25;
-  white-space: nowrap;
-}
-.sf-grp-name { color: #F8FAFC; font-weight: 800; font-size: 12.5px; white-space: nowrap; }
-.sf-grp-cnt { margin-left: 2px; color: var(--sf-muted); font-family: var(--font-mono, monospace); font-weight: 700; white-space: nowrap; }
 .sf-grp-chips {
-  flex: 1 1 auto;
-  min-width: 0;
   display: flex;
-  flex-wrap: nowrap;
-  overflow-x: auto;
+  flex-wrap: wrap;
   gap: 6px;
-  scrollbar-width: none;
+  min-width: 0;
 }
-.sf-grp-chips::-webkit-scrollbar { display: none; }
+.sf-grp-strip[data-cnt="2"] .sf-grp-chips {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.sf-grp-strip[data-cnt="3"] .sf-grp-chips {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
 .sf-grp-chip {
-  flex: none;
+  min-width: 0;
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 5px 9px;
-  border-radius: 7px;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 8px;
   border: 1px solid var(--sf-line);
   background: var(--sf-panel-2);
   color: var(--sf-ink-2);
@@ -820,7 +795,13 @@ body.sf-on .sec .sf-next { margin: 14px 0 8px; }
   font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
+  overflow: hidden;
   transition: border-color 0.15s, background 0.15s, color 0.15s;
+}
+.sf-grp-lbl {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .sf-grp-chip:hover { border-color: rgba(125, 211, 252, 0.5); color: #fff; }
 .sf-grp-chip.is-now {
@@ -1023,12 +1004,36 @@ body.sf-on .sec .sf-next { margin: 14px 0 8px; }
 .sf-gmemo-tbl tbody tr:last-child th,
 .sf-gmemo-tbl tbody tr:last-child td { border-bottom: 0; }
 
+/* 단일 소단원 집중 모드: 구버전 하단 이전/다음(.nav2), 플로팅 복습(.ux-dock), 레거시 접기 버튼 제거 + 타이틀 1줄 고정 */
+body.sf-on.v-rd .nav2,
+body.sf-on.v-rd .ux-dock,
+body.sf-on.v-rd .sf-tools-btn,
+body.sf-on.v-rd .sec-bar .ux-ex-btn,
+body.sf-on.v-rd .sec-bar .ux-ex-toggle,
+body.sf-on.v-rd .sec-bar .ux-outline,
+body.sf-on.v-rd .sec-bar .b-col {
+  display: none !important;
+}
+body.sf-on.v-rd .sec-bar {
+  display: flex !important;
+  flex-wrap: nowrap !important;
+  align-items: center !important;
+  gap: 8px !important;
+  padding: 4px 0 10px !important;
+}
+body.sf-on.v-rd .sec-bar h3 {
+  flex: 1 1 auto !important;
+  flex-basis: auto !important;
+  min-width: 0 !important;
+  margin: 0 !important;
+}
+
 @media (max-width: 640px) {
-  .sf-grp-strip { padding: 0 0 8px; gap: 6px; }
-  .sf-grp-hd { padding-right: 6px; }
-  .sf-grp-tag,
-  .sf-grp-name { display: none; }
-  .sf-grp-chip { font-size: 12px; padding: 4px 8px; }
+  .sf-grp-strip { margin: 0 0 6px; }
+  .sf-grp-chips { gap: 4px; }
+  .sf-grp-chip { font-size: 11.5px; padding: 5px 6px; gap: 4px; }
+  body.sf-on.v-rd .sec-bar h3 { font-size: 1.16em !important; }
+  body.sf-on.v-rd .sec-bar button { padding: 4px 8px !important; font-size: 11.5px !important; white-space: nowrap; flex: none; }
   .sf-tree-card { padding: 10px 12px; }
   .sf-gmemo-card { padding: 12px; }
   .sf-gmemo-cap::after {

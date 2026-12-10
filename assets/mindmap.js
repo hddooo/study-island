@@ -1012,8 +1012,9 @@
     }
 
     var padX = isLeaf ? 10 : 12;
+    var subText = opts.subText || '';
     var hasHeader = !!(metaLeft || badges.length);
-    var inlineBadgesOnly = !metaLeft && badges.length > 0 && h <= 38;
+    var inlineBadgesOnly = !metaLeft && badges.length > 0 && (h <= 38 || !!subText);
 
     if (hasHeader && !inlineBadgesOnly) {
       var hy = y + 16;
@@ -1041,7 +1042,7 @@
       }
     } else if (inlineBadgesOnly) {
       var ibx = x + w - padX;
-      var iby = y + (h - 16) / 2;
+      var iby = subText ? (y + 9) : (y + (h - 16) / 2);
       for (var ibi = badges.length - 1; ibi >= 0; ibi--) {
         var ib = badges[ibi];
         var ibw = Math.max(20, Math.round(textUnits(ib.text) * 9.8 + 10));
@@ -1061,17 +1062,28 @@
       }
     }
 
-    var bodyTop = (hasHeader && !inlineBadgesOnly) ? y + 23 : y + 4;
-    var bodyBottom = y + h - (isLeaf ? 5 : 6);
-    var bodyMid = (bodyTop + bodyBottom) / 2;
-    var blockH = lines.length * lh;
-    var firstY = bodyMid - blockH / 2 + fs * 0.82;
+    if (subText) {
+      var titleY = y + 21.5;
+      var tTop = svgEl('text', { 'class': 'mm-node-title', x: x + padX, y: titleY, 'font-size': fs });
+      tTop.appendChild(svgEl('tspan', { x: x + padX, dy: 0 }, lines[0] || ''));
+      g.appendChild(tTop);
+      g.appendChild(svgEl('text', {
+        'class': 'mm-node-sub', x: x + padX, y: y + 41.5,
+        'font-size': 10.5, 'font-weight': 500, fill: '#94A3B8'
+      }, subText));
+    } else {
+      var bodyTop = (hasHeader && !inlineBadgesOnly) ? y + 23 : y + 4;
+      var bodyBottom = y + h - (isLeaf ? 5 : 6);
+      var bodyMid = (bodyTop + bodyBottom) / 2;
+      var blockH = lines.length * lh;
+      var firstY = bodyMid - blockH / 2 + fs * 0.82;
 
-    var txt = svgEl('text', { 'class': 'mm-node-title', x: x + padX, y: firstY, 'font-size': fs });
-    lines.forEach(function (ln, li) {
-      txt.appendChild(svgEl('tspan', { x: x + padX, dy: li === 0 ? 0 : lh }, ln));
-    });
-    g.appendChild(txt);
+      var txt = svgEl('text', { 'class': 'mm-node-title', x: x + padX, y: firstY, 'font-size': fs });
+      lines.forEach(function (ln, li) {
+        txt.appendChild(svgEl('tspan', { x: x + padX, dy: li === 0 ? 0 : lh }, ln));
+      });
+      g.appendChild(txt);
+    }
 
     if (opts.onClick) bindNodeClick(g, opts.onClick, opts.shouldIgnoreClick);
     parent.appendChild(g);
@@ -1633,13 +1645,27 @@
   /* -----------------------------------------------------------------------
    * Depth 0 데스크톱 (기본 2단: 정보보호론 → 7대 대영역 → 18개 중분류 개념 묶음)
    * ----------------------------------------------------------------------- */
+  function groupSubPreviewText(grp, maxUnits) {
+    if (!grp || !grp.subs || !grp.subs.length) return '';
+    var show = grp.subs.slice(0, 3).map(function (s) {
+      var m = s.id.match(/^p\d+-(\d+)$/);
+      var num = m ? (m[1].length < 2 ? '0' + m[1] : m[1]) : '';
+      var t = String(s.title || '').replace(/\s*\([^)]*\)\s*/g, ' ').replace(/\s+/g, ' ').trim();
+      if (textUnits(t) > 7.4) t = truncateUnits(t, 7.1);
+      return (num ? num + ' ' : '') + t;
+    });
+    var joined = show.join(' · ');
+    if (grp.subs.length > 3) joined += ' 외 +' + (grp.subs.length - 3);
+    return truncateUnits(joined, maxUnits || 26);
+  }
+
   function buildDepth0Desktop2(prog, match, animate) {
-    var W = 1220;
-    var partW = 194;
+    var W = 1300;
+    var partW = 190;
     var partH = 64;
-    var grpW = 266;
-    var grpH = 44;
-    var grpGap = 8;
+    var grpW = 296;
+    var grpH = 56;
+    var grpGap = 9;
     var partGap = 22;
     var padTop = 24;
     var hubR = 60;
@@ -1738,12 +1764,20 @@
             x: gX, y: gy, w: grpW, h: gi.h, color: p.color,
             isGroup: true,
             badges: gBadges,
-            lines: [truncateUnits(grp.name, 13.5)],
-            fontSize: 12.6, isLeaf: true, matched: gMatch, dimmed: gDim,
+            lines: [truncateUnits(grp.name, 14)],
+            subText: groupSubPreviewText(grp, 26.8),
+            fontSize: 12.6, isLeaf: false, matched: gMatch, dimmed: gDim,
             animate: animate, staggerMs: Math.min(200, (nodeSeq++) * 10),
-            ariaLabel: grp.name + ' 중단원 바로 학습 시작',
+            ariaLabel: grp.name + ' 하위 소단원 펼치기',
             shouldIgnoreClick: ignoreClickAfterDrag,
-            onClick: function () { launchGroupStudy(grp); }
+            onClick: function (gEl) {
+              transitionZoomIn(gEl, 'group:' + grp.id, function () {
+                tocState.depth = 2;
+                tocState.partId = p.id;
+                tocState.groupId = grp.id;
+                tocState.subId = null;
+              });
+            }
           });
         });
       });
@@ -1862,7 +1896,11 @@
             isGroup: true,
             lines: [truncateUnits(grp.name, 13.5)], fontSize: 12.2, matched: gMatch, dimmed: gDim,
             shouldIgnoreClick: ignoreClickAfterDrag,
-            onClick: function () { launchGroupStudy(grp); }
+            onClick: function (gEl) {
+              transitionZoomIn(gEl, 'group:' + grp.id, function () {
+                tocState.depth = 2; tocState.partId = p.id; tocState.groupId = grp.id; tocState.subId = null;
+              });
+            }
           });
 
           gBlk.subs.forEach(function (sItem) {
@@ -1972,9 +2010,13 @@
           badges: [{ text: grp.subs.length + '단원', color: grp.color, bg: 'rgba(255,255,255,0.05)' }],
           lines: wrapKorean(grp.name, 14, 2), fontSize: 13, matched: gMatch, dimmed: gDim,
           animate: animate, staggerMs: (seq++) * 22,
-          ariaLabel: grp.name + ' 중단원 바로 학습 시작',
+          ariaLabel: grp.name + ' 하위 소단원 펼치기',
           shouldIgnoreClick: ignoreClickAfterDrag,
-          onClick: function () { launchGroupStudy(grp); }
+          onClick: function (gEl) {
+            transitionZoomIn(gEl, 'group:' + grp.id, function () {
+              tocState.depth = 2; tocState.partId = part.id; tocState.groupId = grp.id; tocState.subId = null;
+            });
+          }
         });
 
         blk.subs.forEach(function (sItem) {
@@ -2032,13 +2074,15 @@
     var blocks = [];
     var curY = padTop;
     grp.subs.forEach(function (sub) {
-      var lCnt = sub.leaves.length;
+      var visLeaves = sub.leaves.filter(function (l) { return l.source !== 'memo'; }).slice(0, 4);
+      if (!visLeaves.length) visLeaves = sub.leaves.slice(0, 4);
+      var lCnt = visLeaves.length;
       var lTotH = lCnt ? (lCnt * leafH + (lCnt - 1) * leafGap) : 0;
       var blkH = Math.max(subH, lTotH);
       var sy = curY + (blkH - subH) / 2;
       var ly = curY + (blkH - lTotH) / 2;
       var lItems = [];
-      sub.leaves.forEach(function (lf) {
+      visLeaves.forEach(function (lf) {
         lItems.push({ leaf: lf, y: ly, h: leafH });
         ly += leafH + leafGap;
       });
@@ -2074,13 +2118,9 @@
         lines: wrapKorean(sub.title, 18, 2), fontSize: 13.2, matched: sMatch, dimmed: sDim,
         doneFill: !!prog.done[sub.id],
         animate: animate, staggerMs: (seq++) * 24,
-        ariaLabel: sub.id + ' ' + sub.title + ' 단원 세부 지도로 줌인',
+        ariaLabel: sub.id + ' ' + sub.title + ' 바로 학습 시작',
         shouldIgnoreClick: ignoreClickAfterDrag,
-        onClick: function (gEl) {
-          transitionZoomIn(gEl, 'sub:' + sub.id, function () {
-            tocState.depth = 3; tocState.partId = part.id; tocState.groupId = grp.id; tocState.subId = sub.id;
-          });
-        }
+        onClick: function () { openSubPreview(sub); }
       });
 
       blk.leaves.forEach(function (lItem) {
@@ -2380,7 +2420,9 @@
       grp.subs.forEach(function (s) {
         var se = { sub: s, y: curY2, h: 46, leaves: [] };
         curY2 += se.h + 7;
-        s.leaves.forEach(function (lf) {
+        var visL2 = s.leaves.filter(function (l) { return l.source !== 'memo'; }).slice(0, 4);
+        if (!visL2.length) visL2 = s.leaves.slice(0, 4);
+        visL2.forEach(function (lf) {
           se.leaves.push({ leaf: lf, y: curY2, h: 34 });
           curY2 += 40;
         });
@@ -2411,11 +2453,7 @@
           doneFill: !!prog.done[s.id],
           animate: animate, staggerMs: Math.min(180, (seq++) * 16),
           shouldIgnoreClick: ignoreClickAfterDrag,
-          onClick: function (gEl) {
-            transitionZoomIn(gEl, 'sub:' + s.id, function () {
-              tocState.depth = 3; tocState.partId = part2.id; tocState.groupId = grp.id; tocState.subId = s.id;
-            });
-          }
+          onClick: function () { openSubPreview(s); }
         });
         var prevL2 = se.y + se.h;
         se.leaves.forEach(function (le) {
@@ -2455,7 +2493,7 @@
       var pe = { part: part, y: curY0, h: 52, groups: [] };
       if (!isDrill) curY0 += pe.h + 8;
       part.groups.forEach(function (grp) {
-        var ge = { grp: grp, y: curY0, h: 42, subs: [] };
+        var ge = { grp: grp, y: curY0, h: showSubs ? 42 : 54, subs: [] };
         curY0 += ge.h + 6;
         if (showSubs) {
           grp.subs.forEach(function (sub) { ge.subs.push({ sub: sub, y: curY0, h: 38 }); curY0 += 44; });
@@ -2526,10 +2564,16 @@
         drawCard(nL0, {
           nodeId: 'group:' + grp.id, x: gX, y: ge.y, w: gW, h: ge.h, color: grp.color,
           isGroup: true, badges: gBadges,
-          lines: [truncateUnits(grp.name, 14)], fontSize: 12.2, matched: gMatch, dimmed: gDim,
+          lines: [truncateUnits(grp.name, 14)],
+          subText: showSubs ? '' : groupSubPreviewText(grp, 24.5),
+          fontSize: 12.2, matched: gMatch, dimmed: gDim,
           animate: animate, staggerMs: Math.min(200, (seq++) * 10),
           shouldIgnoreClick: ignoreClickAfterDrag,
-          onClick: function () { launchGroupStudy(grp); }
+          onClick: function (gEl) {
+            transitionZoomIn(gEl, 'group:' + grp.id, function () {
+              tocState.depth = 2; tocState.partId = part.id; tocState.groupId = grp.id; tocState.subId = null;
+            });
+          }
         });
 
         var prevS = ge.y + ge.h;
@@ -2923,7 +2967,7 @@
     lgItems.appendChild(el('span', 'mm-lg-short-unwatched', '▶ 숏츠 미시청'));
     lgItems.appendChild(el('span', 'mm-lg-short', '▶ 숏츠 시청 완료'));
     legend.appendChild(lgItems);
-    legend.appendChild(el('span', '', '대영역 줌인 · 중단원 · 소단원 클릭 = 바로 학습 시작 · Esc 상위 복귀'));
+    legend.appendChild(el('span', '', '대단원 · 중단원 클릭 = 하위 단원 펼치기 · 소단원 클릭 = 바로 학습 시작 · Esc 상위 복귀'));
 
     panel.appendChild(hd);
     panel.appendChild(subbar);

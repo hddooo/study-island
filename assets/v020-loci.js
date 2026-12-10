@@ -579,38 +579,27 @@
     if (vbSpot) vbSpot.textContent = spotTxt;
     if (vbScene) vbScene.textContent = analogyTxt;
 
-    // (B) 02 개념 읽기 히어로 카드 갱신
-    var hBadge = sec.querySelector('.loci-hero .loci-room-badge');
+    // (B) 02 개념 읽기 상단 컴팩트 비유 배너 (.loci-hero) + 하단 1줄 공식 & 3초 인출 체크포인트 (.loci-read-outro)
     var hSpot = sec.querySelector('.loci-hero .loci-spot-title');
-    if (hBadge) {
-      var wingTxt = corr ? corr.wing : grpName;
-      hBadge.textContent = '🏛️ ' + lm.dong + ' ' + lm.palace + (wingTxt ? (' · ' + wingTxt) : '') + ' · ' + roomCode;
-    }
     if (hSpot) hSpot.textContent = spotTxt;
 
-    var storyCol = sec.querySelector('.loci-story-col');
-    if (storyCol) {
-      clearNode(storyCol);
+    var hAnalogy = sec.querySelector('.loci-hero .loci-hero-analogy');
+    if (hAnalogy) {
+      hAnalogy.textContent = analogyTxt || '';
+      hAnalogy.hidden = !analogyTxt;
+    }
 
-      if (analogyTxt) {
-        var r1 = el('div', 'loci-row');
-        r1.appendChild(el('span', 'loci-row-k is-analogy', '일상 비유'));
-        r1.appendChild(el('p', 'loci-row-v', analogyTxt));
-        storyCol.appendChild(r1);
-      }
-
-      if (room && room.why) {
-        var r2 = el('div', 'loci-row');
-        r2.appendChild(el('span', 'loci-row-k is-why', '왜 그럴까'));
-        r2.appendChild(el('p', 'loci-row-v is-why', room.why));
-        storyCol.appendChild(r2);
-      }
+    var outro = sec.querySelector('.loci-read-outro');
+    if (outro) {
+      clearNode(outro);
+      var hasOutro = false;
 
       if (room && room.anchor) {
-        var r3 = el('div', 'loci-row');
-        r3.appendChild(el('span', 'loci-row-k is-formula', '1줄 공식'));
-        r3.appendChild(el('p', 'loci-formula-box', room.anchor));
-        storyCol.appendChild(r3);
+        var fRow = el('div', 'loci-outro-formula');
+        fRow.appendChild(el('span', 'loci-outro-k', '1줄 핵심 공식'));
+        fRow.appendChild(el('span', 'loci-outro-v', room.anchor));
+        outro.appendChild(fRow);
+        hasOutro = true;
       }
 
       if (room && room.q && room.a) {
@@ -620,7 +609,7 @@
         qBtn.setAttribute('aria-expanded', 'false');
 
         var qWrap = el('span', 'loci-quiz-qwrap');
-        qWrap.appendChild(el('span', 'loci-quiz-tag', '🧠 3초 기억 인출 — 머릿속으로 먼저 떠올려 보세요'));
+        qWrap.appendChild(el('span', 'loci-quiz-tag', '🧠 읽은 내용 3초 인출 — 머릿속으로 먼저 떠올려 보세요'));
         qWrap.appendChild(el('span', 'loci-quiz-q', 'Q. ' + room.q));
 
         var cta = el('span', 'loci-quiz-cta', '정답 확인 ▾');
@@ -638,32 +627,10 @@
 
         qBox.appendChild(qBtn);
         qBox.appendChild(ans);
-        storyCol.appendChild(qBox);
+        outro.appendChild(qBox);
+        hasOutro = true;
       }
-    }
-
-    // 우측 평면도 하단 실무 사용처 & 앞 방 연결고리 동기화
-    var fpMeta = sec.querySelector('.loci-fp-meta');
-    if (fpMeta) {
-      clearNode(fpMeta);
-      var ctxVal = sec.querySelector('.sf-ctx-v');
-      var brFrom = sec.querySelector('.sf-bridge-from');
-      var brTo = sec.querySelector('.sf-bridge-to');
-
-      if (ctxVal && ctxVal.textContent) {
-        var mRow1 = el('div', 'loci-fp-meta-row');
-        mRow1.appendChild(el('strong', '', '실무 활용 · '));
-        mRow1.appendChild(doc.createTextNode(ctxVal.textContent));
-        fpMeta.appendChild(mRow1);
-      }
-      if ((brFrom && brFrom.textContent) || (brTo && brTo.textContent)) {
-        var mRow2 = el('div', 'loci-fp-meta-row');
-        mRow2.appendChild(el('strong', '', '앞 방 연결 · '));
-        var bTxt = ((brFrom ? brFrom.textContent : '') + ' ' + (brTo ? brTo.textContent : '')).replace(/\s+/g, ' ').trim();
-        mRow2.appendChild(doc.createTextNode(bTxt));
-        fpMeta.appendChild(mRow2);
-      }
-      fpMeta.hidden = !fpMeta.firstChild;
+      outro.hidden = !hasOutro;
     }
 
     // (C) 03 이건 외우자 ! 상단 1줄 공식 리마인더 갱신
@@ -694,41 +661,18 @@
     // 1) 방 안의 기억 자리 핀(자리 ①~④) 부착
     var stations = decorateStations(sec);
 
-    // 2) '01 이해 영상' 상단 슬림 방 문패 배너 마운트
-    var vPane = fused.querySelector(':scope > .sf-pane-video');
-    if (vPane && !vPane.querySelector('.loci-video-banner')) {
-      var vb = el('div', 'loci-video-banner');
-      var vbTop = el('div', 'loci-vb-top');
-      var vbBadges = el('div', 'loci-vb-badges');
-      vbBadges.appendChild(el('span', 'loci-room-badge loci-vb-room', ''));
-      vbBadges.appendChild(el('span', 'loci-vb-spot', ''));
-      vbTop.appendChild(vbBadges);
-
-      var vbGo = el('button', 'loci-vb-go', '📖 비유·개념 읽기 →');
-      vbGo.type = 'button';
-      vbGo.addEventListener('click', function () {
-        if (global.StudyFocus && typeof global.StudyFocus.setTab === 'function') {
-          global.StudyFocus.setTab(sec.id, 'read');
-        }
-      });
-      vbTop.appendChild(vbGo);
-
-      vb.appendChild(vbTop);
-      vb.appendChild(el('p', 'loci-vb-scene', ''));
-      vPane.insertBefore(vb, vPane.firstChild);
-    }
-
-    // 3) '02 개념 읽기' 통합 자리법 기억 앵커 & 비유 히어로 카드 마운트
-    var hero = el('div', 'loci-hero');
+    // 2) '02 개념 읽기' 상단 슬림 기억 비유 배너 (.loci-hero) + 하단 3초 인출 체크포인트 (.loci-read-outro)
+    var hero = el('div', 'loci-hero is-slim');
     var hTop = el('div', 'loci-hero-top');
     var hId = el('div', 'loci-hero-id');
-    hId.appendChild(el('span', 'loci-room-badge', ''));
     hId.appendChild(el('span', 'loci-spot-title', ''));
     hTop.appendChild(hId);
 
     var hActs = el('div', 'loci-hero-actions');
+    var mapBtn = sec.querySelector('.sf-tree-card .sf-map-btn');
+    if (mapBtn) hActs.appendChild(mapBtn);
     if (readClozeTargets(sec).length > 0) {
-      var rBlankBtn = el('button', 'loci-blank-btn', '🧠 본문 빈칸 인출');
+      var rBlankBtn = el('button', 'loci-blank-btn', '🧠 빈칸 가리기');
       rBlankBtn.type = 'button';
       rBlankBtn.setAttribute('aria-pressed', 'false');
       rBlankBtn.addEventListener('click', function () { toggleReadCloze(sec); });
@@ -736,35 +680,7 @@
     }
     hTop.appendChild(hActs);
     hero.appendChild(hTop);
-
-    var hGrid = el('div', 'loci-hero-grid');
-    var storyCol = el('div', 'loci-story-col');
-    var fp = el('div', 'loci-floorplan');
-
-    var fpHd = el('div', 'loci-fp-hd');
-    fpHd.appendChild(el('span', 'loci-fp-title', '📍 이 방의 기억 자리 (' + stations.length + '곳)'));
-    var mapBtn = sec.querySelector('.sf-tree-card .sf-map-btn');
-    if (mapBtn) fpHd.appendChild(mapBtn);
-    fp.appendChild(fpHd);
-
-    var slotList = el('div', 'loci-fp-slots');
-    stations.forEach(function (st) {
-      var sb = el('button', 'loci-fp-slot');
-      sb.type = 'button';
-      sb.appendChild(el('span', 'loci-slot-pin', st.pin));
-      sb.appendChild(el('span', 'loci-slot-lbl', st.title));
-      sb.addEventListener('click', function () { jumpToStation(st.el); });
-      slotList.appendChild(sb);
-    });
-    fp.appendChild(slotList);
-
-    var fpMeta = el('div', 'loci-fp-meta');
-    fpMeta.hidden = true;
-    fp.appendChild(fpMeta);
-
-    hGrid.appendChild(storyCol);
-    hGrid.appendChild(fp);
-    hero.appendChild(hGrid);
+    hero.appendChild(el('p', 'loci-hero-analogy', ''));
 
     var firstReadAnchor =
       fused.querySelector(':scope > .vc-strip') ||
@@ -773,6 +689,12 @@
       fused.querySelector(':scope > .fz.body');
     if (firstReadAnchor) fused.insertBefore(hero, firstReadAnchor);
     else fused.appendChild(hero);
+
+    var outro = el('div', 'loci-read-outro');
+    outro.hidden = true;
+    var nextWrap = fused.querySelector(':scope > .sf-next');
+    if (nextWrap) fused.insertBefore(outro, nextWrap);
+    else fused.appendChild(outro);
 
     // 4) '03 이건 외우자 !' 상단 능동 인출 컨트롤 바 마운트
     var rBar = el('div', 'loci-recall-bar');
@@ -914,11 +836,6 @@
       var curTab = single.getAttribute('data-sf-tab') || 'video';
       doc.body.setAttribute('data-loci-tab', curTab);
       updateRail(single);
-      var chips = single.querySelector('.sf-grp-chips');
-      var nowChip = chips && chips.querySelector('.sf-grp-chip.is-now');
-      if (chips && nowChip && chips.scrollWidth > chips.clientWidth) {
-        chips.scrollLeft = Math.max(0, nowChip.offsetLeft - chips.offsetLeft - 12);
-      }
     } else {
       doc.body.removeAttribute('data-loci-tab');
       updateRail(null);
