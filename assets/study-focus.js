@@ -21,7 +21,7 @@
   'use strict';
 
   var doc = global.document;
-  var VERSION = 'v0.11.0';
+  var VERSION = 'v0.12.0';
   var ROOT_LABEL = '정보보호론';
   var BRIDGE_URL = './assets/bridges_55.json';
   var REALWORLD_URL = './assets/realworld_55.json';
@@ -417,22 +417,21 @@
     pane.appendChild(slot);
     pane.appendChild(el('p', 'sf-video-empty', '이 소단원의 이해 영상은 준비 중입니다. 아래 주의 포인트부터 먼저 확인해 보세요.'));
 
-    var box = el('div', 'sf-caution');
-    box.appendChild(el('div', 'sf-caution-hd', '⚠️ 주의 포인트'));
-    var list = el('div', 'sf-caution-list');
     var nodes = cautionNodes(sec);
-    nodes.forEach(function (n) {
-      var c = n.cloneNode(true);
-      [].slice.call(c.querySelectorAll('[id]')).forEach(function (x) { x.removeAttribute('id'); });
-      var item = el('div', 'sf-caution-item');
-      item.appendChild(c);
-      list.appendChild(item);
-    });
-    if (!nodes.length) {
-      list.appendChild(el('p', 'sf-caution-none', '따로 표시된 주의 포인트가 없습니다. ③ 이건 외우자 ! 표의 비교 항목을 확인해 보세요.'));
+    if (nodes.length) {
+      var box = el('div', 'sf-caution');
+      box.appendChild(el('div', 'sf-caution-hd', '주의 포인트'));
+      var list = el('div', 'sf-caution-list');
+      nodes.forEach(function (n) {
+        var c = n.cloneNode(true);
+        [].slice.call(c.querySelectorAll('[id]')).forEach(function (x) { x.removeAttribute('id'); });
+        var item = el('div', 'sf-caution-item');
+        item.appendChild(c);
+        list.appendChild(item);
+      });
+      box.appendChild(list);
+      pane.appendChild(box);
     }
-    box.appendChild(list);
-    pane.appendChild(box);
     return pane;
   }
 

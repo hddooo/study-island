@@ -13,16 +13,75 @@
 (function (global) {
   'use strict';
 
-  var VERSION = '1.1.0';
-  var ASSET_VER = '0.11.0';
+  var VERSION = '2.0.0';
+  var ASSET_VER = '0.12.0';
   var STORE_KEY = 'si_shorts';
-  var RATES = [1, 1.25, 1.5];
+  var RATES = [1, 1.25, 1.5, 1.75, 2];
   var COMPLETE_RATIO = 0.85;
   var doc = global.document;
+  var SVG_NS = 'http://www.w3.org/2000/svg';
 
   function withVer(url) {
     if (!url) return '';
     return url + (url.indexOf('?') >= 0 ? '&v=' : '?v=') + ASSET_VER;
+  }
+
+  function mIcon(kind) {
+    var svg = doc.createElementNS(SVG_NS, 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('aria-hidden', 'true');
+    svg.setAttribute('focusable', 'false');
+    svg.classList.add('sp-ico');
+    function add(tag, attrs) {
+      var n = doc.createElementNS(SVG_NS, tag);
+      Object.keys(attrs).forEach(function (k) { n.setAttribute(k, attrs[k]); });
+      svg.appendChild(n);
+    }
+    if (kind === 'play') {
+      add('path', { d: 'M8 6.82v10.36c0 .79.87 1.27 1.54.84l8.14-5.18a1 1 0 0 0 0-1.69L9.54 5.98A.998.998 0 0 0 8 6.82z', fill: 'currentColor' });
+    } else if (kind === 'pause') {
+      add('rect', { x: '6.5', y: '5.5', width: '4', height: '13', rx: '1.5', fill: 'currentColor' });
+      add('rect', { x: '13.5', y: '5.5', width: '4', height: '13', rx: '1.5', fill: 'currentColor' });
+    } else if (kind === 'replay10') {
+      add('path', { d: 'M12 5V2.21c0-.45-.54-.67-.85-.35l-3.8 3.79c-.2.2-.2.51 0 .71l3.79 3.79c.32.31.86.09.86-.36V7c3.73 0 6.68 3.42 5.86 7.29-.47 2.27-2.31 4.1-4.57 4.57-3.57.75-6.75-1.7-7.23-5.01a1 1 0 0 0-.99-.85c-.6 0-1.08.53-1 1.13.62 4.39 4.8 7.64 9.53 6.72 3.12-.61 5.63-3.12 6.24-6.24C20.84 9.48 16.94 5 12 5z', fill: 'currentColor' });
+      var t1 = doc.createElementNS(SVG_NS, 'text');
+      t1.setAttribute('x', '12'); t1.setAttribute('y', '15.2');
+      t1.setAttribute('text-anchor', 'middle'); t1.setAttribute('font-size', '7.2');
+      t1.setAttribute('font-weight', '800'); t1.setAttribute('fill', 'currentColor');
+      t1.textContent = '10';
+      svg.appendChild(t1);
+    } else if (kind === 'forward10') {
+      add('path', { d: 'M18 13c0 3.31-2.69 6-6 6s-6-2.69-6-6 2.69-6 6-6v2.79c0 .45.54.67.85.35l3.79-3.79c.2-.2.2-.51 0-.71l-3.79-3.79a.5.5 0 0 0-.85.35V5c-4.94 0-8.84 4.48-7.84 9.61.61 3.12 3.12 5.63 6.24 6.24 4.73.92 8.91-2.33 9.53-6.72.08-.6-.4-1.13-1-1.13-.5 0-.92.37-.99.85-.01.05-.01.1-.01.15z', fill: 'currentColor' });
+      var t2 = doc.createElementNS(SVG_NS, 'text');
+      t2.setAttribute('x', '12'); t2.setAttribute('y', '15.2');
+      t2.setAttribute('text-anchor', 'middle'); t2.setAttribute('font-size', '7.2');
+      t2.setAttribute('font-weight', '800'); t2.setAttribute('fill', 'currentColor');
+      t2.textContent = '10';
+      svg.appendChild(t2);
+    } else if (kind === 'volOn') {
+      add('path', { d: 'M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 7.97v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z', fill: 'currentColor' });
+    } else if (kind === 'volOff') {
+      add('path', { d: 'M16.5 12A4.5 4.5 0 0 0 14 7.97v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51A8.796 8.796 0 0 0 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3 3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06a8.99 8.99 0 0 0 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4 9.91 6.09 12 8.18V4z', fill: 'currentColor' });
+    } else if (kind === 'pip') {
+      add('path', { d: 'M19 11h-8v6h8v-6zm4 8V4.98C23 3.88 22.1 3 21 3H3c-1.1 0-2 .88-2 1.98V19c0 1.1.9 2 2 2h18c1.1 0 2-.9 2-2zm-2 .02H3V4.97h18v14.05z', fill: 'currentColor' });
+    } else if (kind === 'full') {
+      add('path', { d: 'M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z', fill: 'currentColor' });
+    } else if (kind === 'fullExit') {
+      add('path', { d: 'M5 16h3v3h2v-5H5v2zm3-8H5v2h5V5H8v3zm6 11h2v-3h3v-2h-5v5zm2-11V5h-2v5h5V8h-3z', fill: 'currentColor' });
+    } else if (kind === 'info') {
+      add('path', { d: 'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z', fill: 'currentColor' });
+    } else if (kind === 'check') {
+      add('path', { d: 'M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z', fill: 'currentColor' });
+    }
+    return svg;
+  }
+
+  function fmtClock(sec) {
+    if (!isFinite(sec) || sec < 0) sec = 0;
+    var s = Math.floor(sec);
+    var m = Math.floor(s / 60);
+    var r = s % 60;
+    return m + ':' + (r < 10 ? '0' : '') + r;
   }
 
   /* =========================================================================
@@ -750,7 +809,7 @@
 
   function syncProgressUI() {
     var p = computeProgress();
-    var label = '숏츠 진도 ' + p.watched + '/' + p.total + '편 (' + p.pct + '%)';
+    var label = '시청 완료 ' + p.watched + ' / ' + p.total;
     progressEls.forEach(function (ui) {
       ui.fill.style.width = p.pct + '%';
       ui.text.textContent = label;
@@ -762,6 +821,11 @@
     players.forEach(function (p) {
       if (p.video) {
         try { p.video.playbackRate = state.rate; } catch (e) { /* 무시 */ }
+      }
+      if (p.speedBtn) {
+        p.speedBtn.textContent = state.rate + '×';
+        p.speedBtn.setAttribute('data-rate', String(state.rate));
+        p.speedBtn.classList.toggle('is-fast', state.rate !== 1);
       }
       p.rateBtns.forEach(function (btn) {
         var r = Number(btn.getAttribute('data-rate'));
@@ -841,16 +905,10 @@
     var srcUrl = media.src;
     var posterUrl = media.poster;
 
-    var card = el('div', 'sp-card' + (existingCaWrap ? ' has-ca' : '') + (isVertical ? ' is-vertical' : ''));
+    var card = el('div', 'sp-card sp-g3' + (existingCaWrap ? ' has-ca' : '') + (isVertical ? ' is-vertical' : ''));
     card.setAttribute('data-sp-mounted', '1');
     card.setAttribute('data-short-id', meta.id);
     if (hasVert) card.setAttribute('data-orient', isVertical ? 'vertical' : 'landscape');
-
-    // 1. 헤더 (탭 전환 또는 단일 숏츠 배지 + 메타)
-    var head = el('div', 'sp-head');
-    var headLeft = el('div', 'sp-head-left');
-    var tabShortsBtn = null;
-    var tabCaBtn = null;
 
     function fmtDur(sec) {
       if (sec >= 60) {
@@ -860,6 +918,12 @@
       }
       return sec + '초';
     }
+
+    // 1. 구글 Material 3 미니멀 헤더 (하단 밑줄 탭 + 비율 전환 + 길이)
+    var head = el('div', 'sp-head');
+    var headLeft = el('div', 'sp-head-left');
+    var tabShortsBtn = null;
+    var tabCaBtn = null;
 
     if (existingCaWrap) {
       var tabs = el('div', 'sp-tabs');
@@ -892,11 +956,11 @@
       var orientGrp = el('div', 'sp-orient-grp');
       orientGrp.setAttribute('role', 'group');
       orientGrp.setAttribute('aria-label', '영상 화면 비율');
-      orientVertBtn = el('button', 'sp-orient-btn' + (isVertical ? ' is-on' : ''), '세로형');
+      orientVertBtn = el('button', 'sp-orient-btn' + (isVertical ? ' is-on' : ''), '세로 9:16');
       orientVertBtn.type = 'button';
       orientVertBtn.setAttribute('data-orient-btn', 'vertical');
       orientVertBtn.setAttribute('aria-pressed', isVertical ? 'true' : 'false');
-      orientLandBtn = el('button', 'sp-orient-btn' + (!isVertical ? ' is-on' : ''), '가로형');
+      orientLandBtn = el('button', 'sp-orient-btn' + (!isVertical ? ' is-on' : ''), '가로 16:9');
       orientLandBtn.type = 'button';
       orientLandBtn.setAttribute('data-orient-btn', 'landscape');
       orientLandBtn.setAttribute('aria-pressed', !isVertical ? 'true' : 'false');
@@ -904,19 +968,15 @@
       orientGrp.appendChild(orientLandBtn);
       headRight.appendChild(orientGrp);
     }
-    var examCnt = Number(meta.exams || meta.exam_count || 0);
-    if (examCnt > 0) {
-      headRight.appendChild(el('span', 'sp-pill is-gold', '핵심'));
-    }
     var dur = Number(meta.dur || meta.duration_sec || 0);
     if (dur > 0) {
-      headRight.appendChild(el('span', 'sp-pill', fmtDur(dur)));
+      headRight.appendChild(el('span', 'sp-dur-txt', fmtDur(dur)));
     }
     head.appendChild(headLeft);
     head.appendChild(headRight);
     card.appendChild(head);
 
-    // 2. 패널 A: 30초 숏츠 (기본 표시)
+    // 2. 패널 A: 커스텀 Google Material 3 / YouTube Studio 플레이어
     var paneShorts = el('div', 'sp-pane sp-pane-shorts');
     paneShorts.setAttribute('role', 'tabpanel');
 
@@ -924,51 +984,390 @@
       paneShorts.appendChild(el('div', 'sp-title', meta.title || meta.short_title));
     }
 
+    var playerShell = el('div', 'sp-player');
+    playerShell.tabIndex = 0;
+    playerShell.setAttribute('role', 'region');
+    playerShell.setAttribute('aria-label', (meta.title || meta.id) + ' 영상 플레이어');
+
     var stage = el('div', 'sp-stage');
     var video = doc.createElement('video');
     video.className = 'sp-video';
-    video.controls = true;
+    video.controls = false;
     video.playsInline = true;
     video.setAttribute('playsinline', '');
     video.setAttribute('webkit-playsinline', '');
     video.preload = 'metadata';
     video.src = srcUrl;
     if (posterUrl) video.poster = posterUrl;
-    video.setAttribute('aria-label', (meta.title || meta.id) + ' 핵심 숏츠 영상');
+    video.setAttribute('aria-label', (meta.title || meta.id) + ' 이해 영상');
+
+    // 일시정지 시 중앙 프로스트 글래스 재생 FAB + 더블탭 탐색 토스트
+    var scrim = el('div', 'sp-scrim');
+    var bigPlay = el('button', 'sp-big-play');
+    bigPlay.type = 'button';
+    bigPlay.setAttribute('aria-label', '영상 재생');
+    bigPlay.appendChild(mIcon('play'));
+
+    var seekToast = el('div', 'sp-seek-toast');
+    seekToast.setAttribute('aria-hidden', 'true');
+    var toastTimer = null;
+    function flashToast(label, side) {
+      seekToast.textContent = label;
+      seekToast.className = 'sp-seek-toast is-show' + (side ? (' is-' + side) : '');
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(function () {
+        seekToast.classList.remove('is-show');
+      }, 560);
+    }
 
     var fallback = el('div', 'sp-fallback');
     fallback.hidden = true;
 
+    stage.appendChild(video);
+    stage.appendChild(scrim);
+    stage.appendChild(bigPlay);
+    stage.appendChild(seekToast);
+    stage.appendChild(fallback);
+    playerShell.appendChild(stage);
+
+    // 2-B. 영상 아래에 깔끔하게 분리 도킹되는 Google Material 3 컨트롤 독 (영상 화면 0% 가림!)
+    var dock = el('div', 'sp-dock');
+
+    // 타임라인 스크러버
+    var scrub = el('div', 'sp-scrub');
+    scrub.setAttribute('role', 'slider');
+    scrub.setAttribute('aria-label', '재생 위치');
+    scrub.setAttribute('aria-valuemin', '0');
+    scrub.setAttribute('aria-valuemax', String(dur || 100));
+    scrub.setAttribute('aria-valuenow', '0');
+    scrub.tabIndex = 0;
+
+    var scrubRail = el('div', 'sp-scrub-rail');
+    var scrubBuf = el('div', 'sp-scrub-buf');
+    var scrubFill = el('div', 'sp-scrub-fill');
+    var scrubThumb = el('div', 'sp-scrub-thumb');
+    var scrubTip = el('div', 'sp-scrub-tip', '0:00');
+    scrubRail.appendChild(scrubBuf);
+    scrubRail.appendChild(scrubFill);
+    scrubRail.appendChild(scrubThumb);
+    scrub.appendChild(scrubRail);
+    scrub.appendChild(scrubTip);
+    dock.appendChild(scrub);
+
+    // 단일 행 Google 컨트롤 바
+    var ctrlRow = el('div', 'sp-ctrl-row');
+    var ctrlLeft = el('div', 'sp-ctrl-grp');
+    var ctrlRight = el('div', 'sp-ctrl-grp');
+
+    var playBtn = el('button', 'sp-icobtn sp-play-btn');
+    playBtn.type = 'button';
+    playBtn.title = '재생 / 일시정지 (Space)';
+    playBtn.setAttribute('aria-label', '재생');
+    playBtn.appendChild(mIcon('play'));
+
+    var backBtn = el('button', 'sp-icobtn');
+    backBtn.type = 'button';
+    backBtn.title = '10초 뒤로 (J)';
+    backBtn.setAttribute('aria-label', '10초 뒤로');
+    backBtn.appendChild(mIcon('replay10'));
+
+    var fwdBtn = el('button', 'sp-icobtn');
+    fwdBtn.type = 'button';
+    fwdBtn.title = '10초 앞으로 (L)';
+    fwdBtn.setAttribute('aria-label', '10초 앞으로');
+    fwdBtn.appendChild(mIcon('forward10'));
+
+    var timeEl = el('div', 'sp-time');
+    var curEl = el('span', 'sp-time-cur', '0:00');
+    var sepEl = el('span', 'sp-time-sep', ' / ');
+    var totEl = el('span', 'sp-time-tot', dur > 0 ? fmtClock(dur) : '0:00');
+    timeEl.appendChild(curEl);
+    timeEl.appendChild(sepEl);
+    timeEl.appendChild(totEl);
+
+    ctrlLeft.appendChild(playBtn);
+    ctrlLeft.appendChild(backBtn);
+    ctrlLeft.appendChild(fwdBtn);
+    ctrlLeft.appendChild(timeEl);
+
+    // 우측: 배속 칩(1×→2×) · 음소거/볼륨 · PiP · 전체화면
+    var speedBtn = el('button', 'sp-chip-btn sp-speed-btn', state.rate + '×');
+    speedBtn.type = 'button';
+    speedBtn.title = '재생 배속 변경';
+    speedBtn.setAttribute('aria-label', '재생 배속');
+    speedBtn.setAttribute('data-rate', String(state.rate));
+    speedBtn.addEventListener('click', function () {
+      var idx = RATES.indexOf(state.rate);
+      var next = RATES[(idx + 1) % RATES.length];
+      setRate(next);
+      flashToast(next + '× 배속', '');
+    });
+
+    var volWrap = el('div', 'sp-vol-wrap');
+    var muteBtn = el('button', 'sp-icobtn');
+    muteBtn.type = 'button';
+    muteBtn.title = '음소거 (M)';
+    muteBtn.setAttribute('aria-label', '음소거');
+    muteBtn.appendChild(mIcon('volOn'));
+
+    var volSlider = doc.createElement('input');
+    volSlider.type = 'range';
+    volSlider.className = 'sp-vol-range';
+    volSlider.min = '0';
+    volSlider.max = '1';
+    volSlider.step = '0.05';
+    volSlider.value = '1';
+    volSlider.setAttribute('aria-label', '볼륨 조절');
+    volWrap.appendChild(muteBtn);
+    volWrap.appendChild(volSlider);
+
+    var pipBtn = el('button', 'sp-icobtn sp-pip-btn');
+    pipBtn.type = 'button';
+    pipBtn.title = '작은 창(PiP)';
+    pipBtn.setAttribute('aria-label', '작은 창으로 보기');
+    pipBtn.appendChild(mIcon('pip'));
+    if (!doc.pictureInPictureEnabled) pipBtn.hidden = true;
+
+    var fullBtn = el('button', 'sp-icobtn');
+    fullBtn.type = 'button';
+    fullBtn.title = '전체 화면 (F)';
+    fullBtn.setAttribute('aria-label', '전체 화면');
+    fullBtn.appendChild(mIcon('full'));
+
+    ctrlRight.appendChild(speedBtn);
+    ctrlRight.appendChild(volWrap);
+    ctrlRight.appendChild(pipBtn);
+    ctrlRight.appendChild(fullBtn);
+
+    ctrlRow.appendChild(ctrlLeft);
+    ctrlRow.appendChild(ctrlRight);
+    dock.appendChild(ctrlRow);
+    playerShell.appendChild(dock);
+    paneShorts.appendChild(playerShell);
+
+    // 플레이어 상태 동기화
+    function setPlayIcon(playing) {
+      while (playBtn.firstChild) playBtn.removeChild(playBtn.firstChild);
+      playBtn.appendChild(mIcon(playing ? 'pause' : 'play'));
+      playBtn.setAttribute('aria-label', playing ? '일시정지' : '재생');
+      playerShell.classList.toggle('is-playing', playing);
+    }
+
+    function setMuteIcon(muted) {
+      while (muteBtn.firstChild) muteBtn.removeChild(muteBtn.firstChild);
+      muteBtn.appendChild(mIcon(muted ? 'volOff' : 'volOn'));
+      muteBtn.setAttribute('aria-label', muted ? '음소거 해제' : '음소거');
+    }
+
+    function setFullIcon(isFull) {
+      while (fullBtn.firstChild) fullBtn.removeChild(fullBtn.firstChild);
+      fullBtn.appendChild(mIcon(isFull ? 'fullExit' : 'full'));
+      fullBtn.setAttribute('aria-label', isFull ? '전체 화면 종료' : '전체 화면');
+    }
+
+    function togglePlay() {
+      if (video.paused || video.ended) {
+        // 다른 재생 중인 영상은 자동 일시정지
+        players.forEach(function (other) {
+          if (other.video && other.video !== video && !other.video.paused) {
+            try { other.video.pause(); } catch (e) { /* 무시 */ }
+          }
+        });
+        var p = video.play();
+        if (p && typeof p.catch === 'function') p.catch(function () {});
+      } else {
+        video.pause();
+      }
+    }
+
+    function seekBy(delta) {
+      var target = Math.max(0, Math.min((video.duration || dur || 0), (video.currentTime || 0) + delta));
+      try { video.currentTime = target; } catch (e) { /* 무시 */ }
+      flashToast((delta > 0 ? '+' : '') + delta + '초', delta < 0 ? 'left' : 'right');
+      syncScrub();
+    }
+
+    function syncScrub() {
+      var d = (video.duration && isFinite(video.duration)) ? video.duration : (dur || 0);
+      var c = video.currentTime || 0;
+      var pct = d > 0 ? Math.max(0, Math.min(100, (c / d) * 100)) : 0;
+      scrubFill.style.width = pct + '%';
+      scrubThumb.style.left = pct + '%';
+      curEl.textContent = fmtClock(c);
+      if (d > 0) {
+        totEl.textContent = fmtClock(d);
+        scrub.setAttribute('aria-valuemax', String(Math.floor(d)));
+      }
+      scrub.setAttribute('aria-valuenow', String(Math.floor(c)));
+      try {
+        if (video.buffered && video.buffered.length > 0 && d > 0) {
+          var bEnd = video.buffered.end(video.buffered.length - 1);
+          scrubBuf.style.width = Math.min(100, (bEnd / d) * 100) + '%';
+        }
+      } catch (e) { /* 무시 */ }
+    }
+
+    // 스크러버 포인터 드래그 + 호버 미리보기
+    var scrubbing = false;
+    function scrubRatioFromEvent(e) {
+      var rect = scrubRail.getBoundingClientRect();
+      if (!rect.width) return 0;
+      return Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+    }
+    function applyScrubEvent(e, commit) {
+      var ratio = scrubRatioFromEvent(e);
+      var d = (video.duration && isFinite(video.duration)) ? video.duration : (dur || 0);
+      scrubTip.style.left = (ratio * 100) + '%';
+      scrubTip.textContent = fmtClock(ratio * d);
+      if (commit && d > 0) {
+        try { video.currentTime = ratio * d; } catch (err) { /* 무시 */ }
+        syncScrub();
+      }
+    }
+    scrub.addEventListener('pointerdown', function (e) {
+      scrubbing = true;
+      scrub.classList.add('is-drag');
+      try { scrub.setPointerCapture(e.pointerId); } catch (err) { /* 무시 */ }
+      applyScrubEvent(e, true);
+    });
+    scrub.addEventListener('pointermove', function (e) {
+      applyScrubEvent(e, scrubbing);
+    });
+    scrub.addEventListener('pointerup', function (e) {
+      if (!scrubbing) return;
+      scrubbing = false;
+      scrub.classList.remove('is-drag');
+      try { scrub.releasePointerCapture(e.pointerId); } catch (err) { /* 무시 */ }
+    });
+    scrub.addEventListener('pointercancel', function () {
+      scrubbing = false;
+      scrub.classList.remove('is-drag');
+    });
+
+    // 스테이지 클릭(재생/일시정지) + 좌우 더블탭(-10s/+10s)
+    var lastTapTs = 0;
+    var lastTapSide = '';
+    var singleTapTimer = null;
+    function handleStageClick(e) {
+      var rect = stage.getBoundingClientRect();
+      var relX = rect.width ? ((e.clientX - rect.left) / rect.width) : 0.5;
+      var side = relX < 0.28 ? 'left' : (relX > 0.72 ? 'right' : 'center');
+      var now = Date.now();
+      if (side !== 'center' && side === lastTapSide && (now - lastTapTs) < 300) {
+        if (singleTapTimer) { clearTimeout(singleTapTimer); singleTapTimer = null; }
+        lastTapTs = 0;
+        seekBy(side === 'left' ? -10 : 10);
+        return;
+      }
+      lastTapTs = now;
+      lastTapSide = side;
+      if (side === 'center') {
+        togglePlay();
+      } else {
+        if (singleTapTimer) clearTimeout(singleTapTimer);
+        singleTapTimer = setTimeout(function () {
+          singleTapTimer = null;
+          togglePlay();
+        }, 210);
+      }
+    }
+    video.addEventListener('click', handleStageClick);
+    scrim.addEventListener('click', togglePlay);
+    bigPlay.addEventListener('click', function (e) { e.stopPropagation(); togglePlay(); });
+
+    playBtn.addEventListener('click', togglePlay);
+    backBtn.addEventListener('click', function () { seekBy(-10); });
+    fwdBtn.addEventListener('click', function () { seekBy(10); });
+
+    muteBtn.addEventListener('click', function () {
+      video.muted = !video.muted;
+      if (!video.muted && video.volume === 0) {
+        video.volume = 1;
+        volSlider.value = '1';
+      }
+      setMuteIcon(video.muted || video.volume === 0);
+    });
+    volSlider.addEventListener('input', function () {
+      var v = parseFloat(volSlider.value);
+      video.volume = isNaN(v) ? 1 : v;
+      video.muted = video.volume === 0;
+      setMuteIcon(video.muted);
+    });
+
+    pipBtn.addEventListener('click', function () {
+      try {
+        if (doc.pictureInPictureElement === video) doc.exitPictureInPicture();
+        else if (video.requestPictureInPicture) video.requestPictureInPicture();
+      } catch (e) { /* 무시 */ }
+    });
+
+    fullBtn.addEventListener('click', function () {
+      try {
+        if (doc.fullscreenElement === playerShell || doc.webkitFullscreenElement === playerShell) {
+          if (doc.exitFullscreen) doc.exitFullscreen();
+          else if (doc.webkitExitFullscreen) doc.webkitExitFullscreen();
+        } else if (playerShell.requestFullscreen) {
+          playerShell.requestFullscreen();
+        } else if (playerShell.webkitRequestFullscreen) {
+          playerShell.webkitRequestFullscreen();
+        } else if (typeof video.webkitEnterFullscreen === 'function') {
+          video.webkitEnterFullscreen();
+        }
+      } catch (e) { /* 무시 */ }
+    });
+    doc.addEventListener('fullscreenchange', function () {
+      setFullIcon(doc.fullscreenElement === playerShell);
+    });
+
     video.addEventListener('loadedmetadata', function () {
       try { video.playbackRate = state.rate; } catch (e) { /* 무시 */ }
+      syncScrub();
     });
     video.addEventListener('play', function () {
       try { video.playbackRate = state.rate; } catch (e) { /* 무시 */ }
+      setPlayIcon(true);
     });
+    video.addEventListener('pause', function () {
+      setPlayIcon(false);
+    });
+    video.addEventListener('progress', syncScrub);
+    video.addEventListener('seeked', syncScrub);
     video.addEventListener('timeupdate', function () {
+      syncScrub();
       if (!state.watched[meta.id] && video.duration > 0 && (video.currentTime / video.duration) >= COMPLETE_RATIO) {
         setWatched(meta.id, meta.sec, true);
       }
     });
     video.addEventListener('ended', function () {
+      setPlayIcon(false);
       setWatched(meta.id, meta.sec, true);
     });
     video.addEventListener('error', function () {
       video.hidden = true;
+      scrim.hidden = true;
+      bigPlay.hidden = true;
       fallback.hidden = false;
       fallback.textContent = '영상을 불러올 수 없습니다 (' + meta.id + '.mp4)';
     });
 
-    // <video> 포커스 시 스페이스/화살표가 앱 단축키(암기모드·단원이동)와 충돌하지 않도록 보호
-    video.addEventListener('keydown', function (e) {
-      if (e.key === ' ' || e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
-        e.stopPropagation();
+    // 플레이어 포커스 시 YouTube 스타일 단축키 지원 + 앱 단축키 충돌 방지
+    playerShell.addEventListener('keydown', function (e) {
+      if (e.key === ' ' || e.key === 'k' || e.key === 'K') {
+        e.preventDefault(); e.stopPropagation(); togglePlay();
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault(); e.stopPropagation(); seekBy(-5);
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault(); e.stopPropagation(); seekBy(5);
+      } else if (e.key === 'j' || e.key === 'J') {
+        e.preventDefault(); e.stopPropagation(); seekBy(-10);
+      } else if (e.key === 'l' || e.key === 'L') {
+        e.preventDefault(); e.stopPropagation(); seekBy(10);
+      } else if (e.key === 'm' || e.key === 'M') {
+        e.preventDefault(); e.stopPropagation(); muteBtn.click();
+      } else if (e.key === 'f' || e.key === 'F') {
+        e.preventDefault(); e.stopPropagation(); fullBtn.click();
       }
     });
-
-    stage.appendChild(video);
-    stage.appendChild(fallback);
-    paneShorts.appendChild(stage);
 
     if (hasVert && orientVertBtn && orientLandBtn) {
       function setOrient(nextVert) {
@@ -988,6 +1387,8 @@
         orientLandBtn.classList.toggle('is-on', !isVertical);
         orientLandBtn.setAttribute('aria-pressed', !isVertical ? 'true' : 'false');
         video.hidden = false;
+        scrim.hidden = false;
+        bigPlay.hidden = false;
         fallback.hidden = true;
         if (nextMedia.poster) video.poster = nextMedia.poster;
         video.src = nextMedia.src;
@@ -999,6 +1400,7 @@
               video.currentTime = savedTime;
             }
             video.playbackRate = state.rate;
+            syncScrub();
             if (wasPlaying) video.play();
           } catch (e) { /* 무시 */ }
         };
@@ -1008,27 +1410,20 @@
       orientLandBtn.addEventListener('click', function () { setOrient(false); });
     }
 
+    // 2-C. 구글 Material 3 차분한 핵심 포인트 콜아웃
     if (meta.trap || meta.trap_1line) {
       var trap = el('div', 'sp-trap');
-      trap.appendChild(el('span', 'sp-trap-lbl', '주의 포인트'));
+      var trapHead = el('span', 'sp-trap-lbl');
+      trapHead.appendChild(mIcon('info'));
+      trapHead.appendChild(doc.createTextNode('핵심 포인트'));
+      trap.appendChild(trapHead);
       trap.appendChild(el('span', 'sp-trap-txt', meta.trap || meta.trap_1line));
       paneShorts.appendChild(trap);
     }
 
-    // 컨트롤 바: 배속 1x/1.25x/1.5x + 완료 체크 + 연습 문제 풀기
+    // 2-D. 깔끔한 단일 푸터 (진도율 + 완료 체크 + 연습 문제)
     var bar = el('div', 'sp-bar');
-    var rateGroup = el('div', 'sp-rates');
-    rateGroup.setAttribute('role', 'group');
-    rateGroup.setAttribute('aria-label', '재생 배속');
-    var rateBtns = RATES.map(function (r) {
-      var b = el('button', 'sp-btn sp-rate', r + 'x');
-      b.type = 'button';
-      b.setAttribute('data-rate', String(r));
-      b.setAttribute('aria-pressed', r === state.rate ? 'true' : 'false');
-      b.addEventListener('click', function () { setRate(r); });
-      rateGroup.appendChild(b);
-      return b;
-    });
+    bar.appendChild(createProgressBlock());
 
     var actions = el('div', 'sp-actions');
     var doneBtn = el('button', 'sp-btn sp-done', '완료 표시');
@@ -1040,17 +1435,17 @@
     actions.appendChild(doneBtn);
 
     var examHash = meta.exam_jump_hash || (meta.part ? '#exam-' + meta.part : '#exam-p2');
-    var jump = el('a', 'sp-btn sp-exam', '연습 문제 풀기 →');
+    var jump = el('a', 'sp-btn sp-exam', '연습 문제 →');
     jump.href = examHash;
     if (meta.sec) jump.setAttribute('data-sec', meta.sec);
     jump.title = '관련 단원 연습 문제로 이동';
     actions.appendChild(jump);
 
-    bar.appendChild(rateGroup);
     bar.appendChild(actions);
     paneShorts.appendChild(bar);
-    paneShorts.appendChild(createProgressBlock());
     card.appendChild(paneShorts);
+
+    var rateBtns = [];
 
     // 3. 패널 B: 기존 인터랙티브 도식(.ca-wrap) — 탭 전환 시 표시
     var paneCa = null;
@@ -1087,6 +1482,7 @@
       meta: meta,
       root: card,
       video: video,
+      speedBtn: speedBtn,
       rateBtns: rateBtns,
       doneBtn: doneBtn,
       caWrap: existingCaWrap || null
