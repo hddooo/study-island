@@ -611,6 +611,123 @@
     }
     body.appendChild(progBar);
 
+  var STEM_ITEM_RE = /^((?:[가-하]\.|[ㄱ-ㅎ]\.|\([가-하]\)|\([A-Za-z]\)|[①-⑮]|[㉠-㉤](?=\s)|[0-9]+\.|[A-Za-z]\.|[•·▪◦\-]))\s*(.+)$/;
+  var STEM_SUBHD_RE = /^(?:<보기(?:\s*\d+)?>|\[보기(?:\s*\d+)?\]|제\d+조(?:의\d+)?(?:\([^)]*\))?)$/;
+  var STEM_LEGEND_RE = /^(?:[㉠-㉤](?:\s*[-·,]?\s*[㉠-㉤])+|\([가-하]\)(?:\s*[-·,]?\s*\([가-하]\))+|[가-하](?:\s+[가-하]){1,4}|(?:공개키|개인키)=.+)$/;
+
+  function splitInlineBlanks(str) {
+    return str.replace(/([.?!])\s+(?=\(\s*[가-하㉠-㉤]\s*\))/g, '$1\n').split('\n');
+  }
+
+  function normalizeStemLines(rawStem) {
+    var raw = String(rawStem || '').replace(/\r\n?/g, '\n').split('\n');
+    var merged = [];
+    for (var i = 0; i < raw.length; i++) {
+      var line = raw[i].trim();
+      if (!line) continue;
+      if (!merged.length) {
+        merged.push(line);
+        continue;
+      }
+      var prev = merged[merged.length - 1];
+      var isHardNew = STEM_ITEM_RE.test(line) || STEM_SUBHD_RE.test(line) || STEM_LEGEND_RE.test(line) || /^\(단[,:\s]/.test(line) || (STEM_ITEM_RE.test(prev) && /\?/.test(line)) || STEM_SUBHD_RE.test(prev);
+      var openParens = (prev.match(/\(/g) || []).length - (prev.match(/\)/g) || []).length;
+      var prevEnded = openParens <= 0 && (/[?.!)」』>]$/.test(prev) || /(?:것은\?|다\.|함|음|요|까\?)$/.test(prev));
+      if (!isHardNew && !prevEnded) {
+        merged[merged.length - 1] = prev + ' ' + line;
+      } else {
+        merged.push(line);
+      }
+    }
+
+    var expanded = [];
+    for (var j = 0; j < merged.length; j++) {
+      var cur = merged[j];
+      if (j > 0) {
+        var trailLegend = cur.match(/^(.+[.?!])\s+([가-하](?:\s+[가-하]){1,4}|[㉠-㉤](?:\s+[㉠-㉤]){1,4})$/);
+        if (trailLegend) {
+          var partsA = splitInlineBlanks(trailLegend[1].trim());
+          for (var pa = 0; pa < partsA.length; pa++) expanded.push(partsA[pa].trim());
+          expanded.push(trailLegend[2].trim());
+          continue;
+        }
+        if (/\(\s*[가-하㉠-㉤]\s*\)/.test(cur)) {
+          var partsB = splitInlineBlanks(cur);
+          if (partsB.length > 1) {
+            for (var pb = 0; pb < partsB.length; pb++) expanded.push(partsB[pb].trim());
+            continue;
+          }
+        }
+        if (/^[㉠-㉤]\s/.test(cur) && /\s{2,}[㉠-㉤]\s/.test(cur)) {
+          var partsC = cur.split(/\s{2,}(?=[㉠-㉤]\s)/);
+          for (var pc = 0; pc < partsC.length; pc++) expanded.push(partsC[pc].trim());
+          continue;
+        }
+      }
+      expanded.push(cur);
+    }
+    return expanded;
+  }
+
+  function formatLegend(legend) {
+    if (legend.indexOf('=') >= 0) return legend;
+    if (legend.indexOf('-') >= 0) return '순서: ' + legend;
+    return '순서: ' + legend.split(/\s+/).join('  ·  ');
+  }
+
+  function buildQuizStem(rawStem) {
+    var wrap = el('div', 'sf-gq-stem');
+    var lines = normalizeStemLines(rawStem);
+    if (!lines.length) return wrap;
+
+    if (lines.length === 1) {
+      wrap.appendChild(el('p', 'sf-gq-lead', lines[0]));
+      return wrap;
+    }
+
+    wrap.appendChild(el('p', 'sf-gq-lead', lines[0]));
+
+    var rest = lines.slice(1);
+    var legend = null;
+    var tailQ = null;
+
+    if (rest.length && STEM_LEGEND_RE.test(rest[rest.length - 1])) {
+      legend = rest.pop();
+    }
+    if (rest.length > 1 && !STEM_ITEM_RE.test(rest[rest.length - 1]) && !STEM_SUBHD_RE.test(rest[rest.length - 1]) && /\?/.test(rest[rest.length - 1])) {
+      tailQ = rest.pop();
+    }
+
+    if (rest.length) {
+      var box = el('div', 'sf-gq-box');
+      for (var i = 0; i < rest.length; i++) {
+        var line = rest[i];
+        if (STEM_SUBHD_RE.test(line)) {
+          box.appendChild(el('div', 'sf-gq-subhd', line));
+          continue;
+        }
+        var m = line.match(STEM_ITEM_RE);
+        if (m) {
+          var row = el('div', 'sf-gq-item');
+          row.appendChild(el('span', 'sf-gq-mk', m[1]));
+          row.appendChild(el('span', 'sf-gq-tx', m[2]));
+          box.appendChild(row);
+        } else {
+          box.appendChild(el('p', 'sf-gq-line', line));
+        }
+      }
+      wrap.appendChild(box);
+    }
+
+    if (tailQ) {
+      wrap.appendChild(el('p', 'sf-gq-tail', tailQ));
+    }
+    if (legend) {
+      wrap.appendChild(el('div', 'sf-gq-legend', formatLegend(legend)));
+    }
+    return wrap;
+  }
+
     qs.forEach(function (q, idx) {
       var card = el('div', 'sf-gq');
       var top = el('div', 'sf-gq-top');
@@ -618,7 +735,7 @@
       if (q._roomLabel) top.appendChild(el('span', 'sf-gq-room', q._roomLabel));
       top.appendChild(el('span', 'sf-gq-kind', q.kind || '개념'));
       card.appendChild(top);
-      card.appendChild(el('p', 'sf-gq-stem', q.stem));
+      card.appendChild(buildQuizStem(q.stem));
 
       if (q.img) {
         var img = el('img', 'sf-gq-img');

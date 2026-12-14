@@ -65,7 +65,7 @@ def head_block(root: str) -> str:
         f'<link rel="stylesheet" href="{root}assets/mindmap.css?v=20261210b">\n'
         f'<link rel="stylesheet" href="{root}assets/crypto-lab.css">\n'
         f'<link rel="stylesheet" href="{root}assets/visual-cards.css">\n'
-        f'<link rel="stylesheet" href="{root}assets/study-focus.css?v=20261210b">\n'
+        f'<link rel="stylesheet" href="{root}assets/study-focus.css?v=20261214a">\n'
         f'<link rel="stylesheet" href="{root}assets/v010-theme.css?v=20261210b">\n'
         f'<link rel="stylesheet" href="{root}assets/v020-loci.css?v=20261210b">\n'
         f"{END}\n"

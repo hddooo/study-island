@@ -736,7 +736,7 @@ def add_tooltip(doc: str, root: str) -> str:
         f'<script src="{root}assets/mindmap.js?v=20261210b"></script>\n'
         f'<script src="{root}assets/crypto-lab.js"></script>\n'
         f'<script src="{root}assets/visual-cards.js"></script>\n'
-        f'<script src="{root}assets/study-focus.js?v=20261210b"></script>\n'
+        f'<script src="{root}assets/study-focus.js?v=20261214a"></script>\n'
         f'<script src="{root}assets/v010-chrome.js?v=20261210b"></script>\n'
         f'<script src="{root}assets/v020-loci.js?v=20261210b"></script>\n'
         f'{END}\n'
