@@ -54,6 +54,11 @@
   --tip-bd: rgba(229, 193, 105, 0.24);
   --tip-hd: #f0d07e;
 
+  /* Worked Example Box */
+  --ex-bg: rgba(52, 211, 153, 0.065);
+  --ex-bd: rgba(52, 211, 153, 0.25);
+  --ex-hd: #6ee7b7;
+
   /* Feedback */
   --ok-bg: rgba(52, 211, 153, 0.10);
   --ok-bd: rgba(52, 211, 153, 0.34);
@@ -109,6 +114,10 @@
   --tip-bg: #fcf6e8;
   --tip-bd: #ebd7a7;
   --tip-hd: #8c5a08;
+
+  --ex-bg: #eefbf5;
+  --ex-bd: #a7e3c5;
+  --ex-hd: #047857;
 
   --ok-bg: #ecfaf1;
   --ok-bd: #6ec48b;
@@ -637,6 +646,46 @@ mark {
 }
 .tb-story-hd { font-size: 12.8px; font-weight: 800; color: var(--story-hd); margin-bottom: 5px; }
 .tb-story-body { font-size: 14.2px; line-height: 1.78; color: var(--ink); }
+.tb-ex {
+  margin: 14px 0 16px;
+  padding: 14px 16px;
+  border-radius: 10px;
+  background: var(--ex-bg);
+  border: 1px solid var(--ex-bd);
+  border-left: 3px solid var(--ex-hd);
+}
+.tb-ex-hd {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--ex-hd);
+  margin: 0 0 8px;
+  letter-spacing: -0.01em;
+}
+.tb-ex p { margin: 6px 0; font-size: 14.3px; line-height: 1.78; }
+.tb-ex p:last-child { margin-bottom: 0; }
+.tb-code {
+  margin: 10px 0 8px;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: var(--surface-2);
+  border: 1px solid var(--line-hi);
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 1.66;
+  color: var(--ink-strong);
+  word-break: normal;
+  overflow-wrap: normal;
+}
+.tb-code code {
+  background: transparent;
+  border: none;
+  padding: 0;
+  font-size: inherit;
+  color: inherit;
+  white-space: pre;
+}
 .tb-chapter p { margin: 8px 0 12px; line-height: 1.82; }
 .tb-chapter table {
   width: 100%;
@@ -940,6 +989,9 @@ mark {
   #btn-font-m, #btn-font-p { display: none; }
   .search-input { width: 100%; font-size: 16px; }
   .tb-chapter { padding: 15px 14px; }
+  .tb-chapter table { font-size: 12.8px; }
+  .tb-chapter th, .tb-chapter td { padding: 7px 8px; }
+  .tb-ex { padding: 12px 12px; }
   .tb-aside { grid-template-columns: 1fr; }
   .q-card { padding: 15px 14px; }
   .card-box { padding: 14px 15px; }
