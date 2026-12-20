@@ -18,7 +18,7 @@
     5: '정보보안 관리 및 법규',
   };
 
-  let DB = { curriculum: null, glossary: [], quizzes: {}, cbtSets: [] };
+  let DB = { curriculum: null, glossary: [], quizzes: {}, blanks: {}, cbtSets: [] };
   let GLOSSARY_MAP = new Map();
   let ACTIVE_CBT = null;
   let CBT_TIMER = null;
@@ -267,7 +267,7 @@
   }
 
   // =========================================================================
-  // VIEW 2: SECTION — 개념 학습 | 영상 학습 | 연습 문제 (1화면 1목적)
+  // VIEW 2: SECTION — 개념 학습 | 영상 학습 | 빈칸 학습 | 연습 문제 (1화면 1목적)
   // =========================================================================
   function renderSection(secId, activeTab = 'concept', jumpCh = null) {
     stopCbtTimer();
@@ -275,7 +275,12 @@
     const sec = getSection(secId);
     const part = getPart(sec.part);
     const videos = sec.videos || [];
-    const tab = activeTab === 'quiz' ? 'quiz' : (activeTab === 'video' && videos.length ? 'video' : 'concept');
+    const secBlanks = DB.blanks[sec.id] || [];
+    const tab = activeTab === 'quiz'
+      ? 'quiz'
+      : (activeTab === 'blank' && secBlanks.length
+        ? 'blank'
+        : (activeTab === 'video' && videos.length ? 'video' : 'concept'));
 
     const idx = DB.curriculum.sections.findIndex((s) => s.id === sec.id);
     const prevSec = idx > 0 ? DB.curriculum.sections[idx - 1] : null;
@@ -284,6 +289,8 @@
 
     const app = $('#app');
     app.className = tab === 'concept' ? 'app-main textbook' : 'app-main narrow';
+
+    const tabCnt = 2 + (videos.length ? 1 : 0) + (secBlanks.length ? 1 : 0);
 
     app.innerHTML = `
       <div class="gps-bar">
@@ -302,9 +309,10 @@
         <h1 class="sec-h1">${esc(sec.title)}</h1>
       </div>
 
-      <div class="stage-tabs ${videos.length ? 'cols-3' : ''}" role="tablist">
+      <div class="stage-tabs cols-${tabCnt}" role="tablist">
         <button type="button" class="stage-tab ${tab === 'concept' ? 'on' : ''}" data-tab="concept">개념 학습</button>
         ${videos.length ? `<button type="button" class="stage-tab ${tab === 'video' ? 'on' : ''}" data-tab="video">영상 학습 (${videos.length})</button>` : ''}
+        ${secBlanks.length ? `<button type="button" class="stage-tab ${tab === 'blank' ? 'on' : ''}" data-tab="blank">빈칸 학습 (${secBlanks.length})</button>` : ''}
         <button type="button" class="stage-tab ${tab === 'quiz' ? 'on' : ''}" data-tab="quiz">연습 문제 (${secQuizzes.length})</button>
       </div>
 
@@ -332,9 +340,180 @@
       }
     } else if (tab === 'video') {
       renderVideoStage(sec, videos, body);
+    } else if (tab === 'blank') {
+      renderBlankStage(sec, secBlanks, body);
     } else {
       renderQuizStage(sec, secQuizzes, body);
     }
+  }
+
+  function renderBlankStage(sec, rawBlanks, body) {
+    if (!rawBlanks.length) {
+      body.innerHTML = `<div class="empty-box">등록된 빈칸 문제가 없습니다.</div>`;
+      return;
+    }
+
+    const PAGE_SIZE = 20;
+    let items = rawBlanks.map((b, i) => ({ ...b, _id: i }));
+    let mode = 'tap'; // 'tap' | 'type'
+    let page = 0; // -1 means ALL
+    let revealAll = false;
+    const state = {}; // key `${_id}-${slot}` -> { ok, revealed, val }
+
+    const normAns = (s) => String(s || '').toLowerCase().replace(/[\s\-_·.,()]/g, '');
+
+    function countDone() {
+      let total = 0;
+      let done = 0;
+      for (const it of items) {
+        for (let k = 0; k < it.answers.length; k++) {
+          total++;
+          const st = state[`${it._id}-${k}`];
+          if (st && (st.ok || st.revealed)) done++;
+        }
+      }
+      return { done, total };
+    }
+
+    function draw() {
+      const totalPages = Math.ceil(items.length / PAGE_SIZE);
+      const slice = page === -1
+        ? items
+        : items.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
+      const startNum = page === -1 ? 1 : page * PAGE_SIZE + 1;
+      const { done, total } = countDone();
+
+      body.innerHTML = `
+        <div class="q-bar">
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+            <button type="button" class="pill-btn ${mode === 'tap' ? 'on' : ''}" id="bl-mode-tap">클릭 암기</button>
+            <button type="button" class="pill-btn ${mode === 'type' ? 'on' : ''}" id="bl-mode-type">직접 입력</button>
+            <span style="font-size:13px;color:var(--ink-muted);margin-left:6px" id="bl-stat">총 ${items.length}문제 · 확인 ${done}/${total}</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+            <button type="button" class="btn" id="bl-shuffle">순서 섞기</button>
+            <button type="button" class="btn" id="bl-toggle-all">${revealAll ? '전체 가리기' : '전체 정답 보기'}</button>
+          </div>
+        </div>
+
+        ${totalPages > 1 ? `
+          <div class="bl-pages">
+            ${Array.from({ length: totalPages }, (_, pi) => {
+              const s = pi * PAGE_SIZE + 1;
+              const e = Math.min((pi + 1) * PAGE_SIZE, items.length);
+              return `<button type="button" class="pill-btn ${page === pi ? 'on' : ''}" data-pg="${pi}">${s}~${e}</button>`;
+            }).join('')}
+            <button type="button" class="pill-btn ${page === -1 ? 'on' : ''}" data-pg="-1">전체 (${items.length})</button>
+          </div>
+        ` : ''}
+
+        <div class="bl-list">
+          ${slice.map((it, idx) => {
+            const num = startNum + idx;
+            const rendered = esc(it.template).replace(/\{\{(\d+)\}\}/g, (_, kStr) => {
+              const k = Number(kStr);
+              const ans = it.answers[k] || '';
+              const hint = (it.hints && it.hints[k]) || '';
+              const key = `${it._id}-${k}`;
+              const st = state[key] || {};
+              const isOpen = revealAll || st.revealed || st.ok;
+
+              if (mode === 'tap') {
+                return `<button type="button" class="bl-slot ${isOpen ? 'open' : ''}" data-slot="${key}" title="클릭해서 정답 확인">${isOpen ? esc(ans) : '빈칸 확인'}</button>`;
+              }
+              if (isOpen) {
+                return `<span class="bl-slot open">${esc(ans)}</span>`;
+              }
+              return `<input type="text" class="bl-input ${st.wrong ? 'ng' : ''}" data-in="${key}" data-ans="${esc(ans)}" placeholder="${esc(hint || '입력')}" value="${esc(st.val || '')}" autocomplete="off">`;
+            });
+
+            return `
+              <article class="bl-card">
+                <div class="bl-card-top">
+                  <span class="bl-num">#${num}</span>
+                  <span class="bl-lbl">${esc(it.label || sec.title)}</span>
+                  ${mode === 'type' ? `<button type="button" class="bl-peek" data-peek="${it._id}">정답 보기</button>` : ''}
+                </div>
+                <p class="bl-text">${rendered}</p>
+              </article>
+            `;
+          }).join('')}
+        </div>
+
+        <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:18px">
+          <a class="btn" href="#/sec/${sec.id}?tab=concept">← 개념 학습</a>
+          <a class="btn btn-primary" href="#/sec/${sec.id}?tab=quiz">연습 문제 풀기 →</a>
+        </div>
+      `;
+
+      $('#bl-mode-tap', body).addEventListener('click', () => { mode = 'tap'; draw(); });
+      $('#bl-mode-type', body).addEventListener('click', () => { mode = 'type'; draw(); });
+      $('#bl-shuffle', body).addEventListener('click', () => {
+        for (let i = items.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [items[i], items[j]] = [items[j], items[i]];
+        }
+        page = 0;
+        revealAll = false;
+        draw();
+      });
+      $('#bl-toggle-all', body).addEventListener('click', () => {
+        revealAll = !revealAll;
+        if (!revealAll) Object.keys(state).forEach((k) => { delete state[k]; });
+        draw();
+      });
+      $$('[data-pg]', body).forEach((b) => {
+        b.addEventListener('click', () => { page = Number(b.dataset.pg); draw(); });
+      });
+
+      $$('[data-slot]', body).forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const key = btn.dataset.slot;
+          const cur = state[key] || {};
+          state[key] = { revealed: !(revealAll || cur.revealed) };
+          revealAll = false;
+          draw();
+        });
+      });
+
+      $$('[data-in]', body).forEach((inp) => {
+        const check = () => {
+          const key = inp.dataset.in;
+          const expected = inp.dataset.ans;
+          const val = inp.value.trim();
+          if (!val) return;
+          if (normAns(val) === normAns(expected)) {
+            state[key] = { ok: true, val };
+            draw();
+          } else {
+            state[key] = { wrong: true, val };
+            inp.classList.add('ng');
+          }
+        };
+        inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') check(); });
+        inp.addEventListener('input', () => {
+          const expected = inp.dataset.ans;
+          if (normAns(inp.value) === normAns(expected)) {
+            state[inp.dataset.in] = { ok: true, val: inp.value };
+            draw();
+          }
+        });
+      });
+
+      $$('[data-peek]', body).forEach((b) => {
+        b.addEventListener('click', () => {
+          const id = Number(b.dataset.peek);
+          const it = items.find((x) => x._id === id);
+          if (!it) return;
+          for (let k = 0; k < it.answers.length; k++) {
+            state[`${id}-${k}`] = { revealed: true };
+          }
+          draw();
+        });
+      });
+    }
+
+    draw();
   }
 
   function renderVideoStage(sec, videos, body) {
@@ -861,13 +1040,14 @@
   async function boot() {
     applyPrefs();
     try {
-      const [curriculum, glossary, quizzes, cbtSets] = await Promise.all([
+      const [curriculum, glossary, quizzes, blanks, cbtSets] = await Promise.all([
         fetch('./data/curriculum.json').then((r) => r.json()),
         fetch('./data/glossary.json').then((r) => r.json()),
         fetch('./data/section_quizzes.json').then((r) => r.json()),
+        fetch('./data/section_blanks.json').then((r) => r.json()),
         fetch('./data/cbt_sets.json').then((r) => r.json()),
       ]);
-      DB = { curriculum, glossary, quizzes, cbtSets };
+      DB = { curriculum, glossary, quizzes, blanks, cbtSets };
       GLOSSARY_MAP = new Map();
       for (const t of glossary) {
         GLOSSARY_MAP.set(t.key.toLowerCase(), t);

@@ -523,6 +523,9 @@ mark {
 .stage-tabs.cols-3 {
   grid-template-columns: repeat(3, 1fr);
 }
+.stage-tabs.cols-4 {
+  grid-template-columns: repeat(4, 1fr);
+}
 .stage-tab {
   padding: 10px 10px;
   border-radius: 8px;
@@ -908,6 +911,101 @@ mark {
 }
 .video-item-dur { font-size: 11.8px; color: var(--ink-muted); margin-top: 2px; }
 
+/* Blank Recall Stage */
+.bl-pages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+.bl-list {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+.bl-card {
+  padding: 15px 18px;
+  border-radius: 13px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+.bl-card-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.bl-num {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--accent);
+}
+.bl-lbl {
+  font-size: 12.2px;
+  font-weight: 600;
+  color: var(--ink-muted);
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bl-peek {
+  height: 24px;
+  padding: 0 9px;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  color: var(--ink-muted);
+  font-size: 11.8px;
+  font-weight: 600;
+}
+.bl-peek:hover { color: var(--ink-strong); border-color: var(--line-hi); }
+.bl-text {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.9;
+  color: var(--ink);
+}
+.bl-slot {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 11px;
+  margin: 0 3px;
+  border-radius: 7px;
+  border: 1px dashed var(--accent-bd);
+  background: var(--accent-bg);
+  color: var(--accent-strong);
+  font-size: 14px;
+  font-weight: 800;
+  vertical-align: baseline;
+  transition: all 0.14s ease;
+}
+.bl-slot:hover { background: var(--accent-bg-hi); }
+.bl-slot.open {
+  border-style: solid;
+  border-color: var(--ok-bd);
+  background: var(--ok-bg);
+  color: var(--ok-ink);
+}
+.bl-input {
+  display: inline-block;
+  width: min(170px, 48vw);
+  height: 30px;
+  padding: 0 9px;
+  margin: 0 3px;
+  border-radius: 7px;
+  border: 1px solid var(--accent-bd);
+  background: var(--bg);
+  color: var(--ink-strong);
+  font-size: 13.8px;
+  font-weight: 700;
+  vertical-align: baseline;
+}
+.bl-input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-bg); }
+.bl-input.ng { border-color: var(--ng-bd); background: var(--ng-bg); color: var(--ng-ink); }
+
 /* Quiz & Mock Exam */
 .q-bar {
   display: flex;
@@ -1140,8 +1238,11 @@ mark {
   .tb-chapter table { font-size: 12.8px; }
   .tb-chapter th, .tb-chapter td { padding: 7px 8px; }
   .tb-ex { padding: 12px 12px; }
-  .stage-tab { font-size: 12.8px; padding: 9px 4px; }
+  .stage-tabs.cols-4 { grid-template-columns: repeat(2, 1fr); }
+  .stage-tab { font-size: 13px; padding: 9px 6px; }
   .video-card { padding: 15px 14px; }
+  .bl-card { padding: 13px 14px; }
+  .bl-input { font-size: 16px; width: 150px; }
   .tb-aside { grid-template-columns: 1fr; }
   .q-card { padding: 15px 14px; }
   .card-box { padding: 14px 15px; }
