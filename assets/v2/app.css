@@ -520,6 +520,9 @@ mark {
   border: 1px solid var(--line);
   margin-bottom: 22px;
 }
+.stage-tabs.cols-3 {
+  grid-template-columns: repeat(3, 1fr);
+}
 .stage-tab {
   padding: 10px 10px;
   border-radius: 8px;
@@ -813,6 +816,98 @@ mark {
 #si-tooltip[hidden] { display: none; }
 #si-tooltip .tt-title { font-weight: 800; color: var(--def-hd); margin-bottom: 4px; font-size: 13px; }
 
+/* Video Stage (1화면 1목적) */
+.video-card {
+  padding: 20px 22px;
+  border-radius: 15px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-sm);
+}
+.video-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.video-eyebrow { font-size: 12px; font-weight: 800; color: var(--accent); margin-bottom: 3px; }
+.video-title { margin: 0; font-size: 18px; font-weight: 800; color: var(--ink-strong); line-height: 1.35; }
+.video-frame {
+  width: 100%;
+  border-radius: 11px;
+  overflow: hidden;
+  background: #000;
+  border: 1px solid var(--line-hi);
+}
+.video-frame video {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  background: #000;
+}
+.video-frame.portrait {
+  max-width: 340px;
+  margin: 0 auto;
+}
+.video-frame.portrait video {
+  aspect-ratio: 9 / 16;
+}
+.video-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  flex-wrap: wrap;
+}
+.video-speed-label { font-size: 12.8px; color: var(--ink-muted); font-weight: 600; margin-right: 4px; }
+.video-list-box {
+  margin-top: 16px;
+  padding: 16px 18px;
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+.video-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
+  gap: 10px;
+}
+.video-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  text-align: left;
+  transition: border-color 0.14s ease, background 0.14s ease;
+}
+.video-item:hover { border-color: var(--line-hi); }
+.video-item.on { background: var(--accent-bg); border-color: var(--accent-bd); }
+.video-thumb {
+  width: 78px;
+  height: 44px;
+  border-radius: 6px;
+  object-fit: cover;
+  flex: none;
+  background: #000;
+}
+.video-item-meta { min-width: 0; flex: 1; }
+.video-item-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink-strong);
+  line-height: 1.38;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.video-item-dur { font-size: 11.8px; color: var(--ink-muted); margin-top: 2px; }
+
 /* Quiz & Mock Exam */
 .q-bar {
   display: flex;
@@ -1045,6 +1140,8 @@ mark {
   .tb-chapter table { font-size: 12.8px; }
   .tb-chapter th, .tb-chapter td { padding: 7px 8px; }
   .tb-ex { padding: 12px 12px; }
+  .stage-tab { font-size: 12.8px; padding: 9px 4px; }
+  .video-card { padding: 15px 14px; }
   .tb-aside { grid-template-columns: 1fr; }
   .q-card { padding: 15px 14px; }
   .card-box { padding: 14px 15px; }

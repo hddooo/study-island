@@ -267,14 +267,15 @@
   }
 
   // =========================================================================
-  // VIEW 2: SECTION — 개념 학습 | 연습 문제 (하위 세부목차 제거, 본문 집중)
+  // VIEW 2: SECTION — 개념 학습 | 영상 학습 | 연습 문제 (1화면 1목적)
   // =========================================================================
   function renderSection(secId, activeTab = 'concept', jumpCh = null) {
     stopCbtTimer();
     setActiveNav('home');
     const sec = getSection(secId);
     const part = getPart(sec.part);
-    const tab = activeTab === 'quiz' ? 'quiz' : 'concept';
+    const videos = sec.videos || [];
+    const tab = activeTab === 'quiz' ? 'quiz' : (activeTab === 'video' && videos.length ? 'video' : 'concept');
 
     const idx = DB.curriculum.sections.findIndex((s) => s.id === sec.id);
     const prevSec = idx > 0 ? DB.curriculum.sections[idx - 1] : null;
@@ -301,8 +302,9 @@
         <h1 class="sec-h1">${esc(sec.title)}</h1>
       </div>
 
-      <div class="stage-tabs" role="tablist">
+      <div class="stage-tabs ${videos.length ? 'cols-3' : ''}" role="tablist">
         <button type="button" class="stage-tab ${tab === 'concept' ? 'on' : ''}" data-tab="concept">개념 학습</button>
+        ${videos.length ? `<button type="button" class="stage-tab ${tab === 'video' ? 'on' : ''}" data-tab="video">영상 학습 (${videos.length})</button>` : ''}
         <button type="button" class="stage-tab ${tab === 'quiz' ? 'on' : ''}" data-tab="quiz">연습 문제 (${secQuizzes.length})</button>
       </div>
 
@@ -328,9 +330,94 @@
         const chEl = $(`#ch-${jumpCh}`, body);
         if (chEl) requestAnimationFrame(() => chEl.scrollIntoView({ behavior: 'smooth', block: 'start' }));
       }
+    } else if (tab === 'video') {
+      renderVideoStage(sec, videos, body);
     } else {
       renderQuizStage(sec, secQuizzes, body);
     }
+  }
+
+  function renderVideoStage(sec, videos, body) {
+    if (!videos.length) {
+      body.innerHTML = `<div class="empty-box">등록된 영상이 없습니다.</div>`;
+      return;
+    }
+    let curIdx = 0;
+    let speed = 1;
+    const isMobile = window.innerWidth <= 640;
+
+    function draw() {
+      const v = videos[curIdx];
+      const usePortrait = isMobile && v.hasMobile;
+      const srcSlug = usePortrait ? `${v.slug}-m` : v.slug;
+      const srcUrl = `./assets/videos/${srcSlug}.mp4`;
+      const posterUrl = `./assets/videos/posters/${srcSlug}.jpg`;
+
+      body.innerHTML = `
+        <div class="video-card">
+          <div class="video-head">
+            <div>
+              <div class="video-eyebrow">핵심 요약 영상 ${videos.length > 1 ? `${curIdx + 1} / ${videos.length}` : ''}</div>
+              <h2 class="video-title">${esc(v.title)}</h2>
+            </div>
+            <span class="part-cnt">${esc(v.duration)}</span>
+          </div>
+
+          <div class="video-frame ${usePortrait ? 'portrait' : ''}">
+            <video id="si-video" controls playsinline preload="metadata" poster="${posterUrl}" src="${srcUrl}"></video>
+          </div>
+
+          <div class="video-controls">
+            <span class="video-speed-label">재생 속도</span>
+            ${[1, 1.25, 1.5].map((r) => `
+              <button type="button" class="pill-btn ${speed === r ? 'on' : ''}" data-rate="${r}">${r}x</button>
+            `).join('')}
+          </div>
+        </div>
+
+        ${videos.length > 1 ? `
+          <div class="video-list-box">
+            <div class="aside-hd" style="margin-bottom:10px">이 단원 영상 목록 (${videos.length}편)</div>
+            <div class="video-list">
+              ${videos.map((item, i) => `
+                <button type="button" class="video-item ${i === curIdx ? 'on' : ''}" data-vi="${i}">
+                  <img class="video-thumb" src="./assets/videos/posters/${esc(item.slug)}.jpg" alt="${esc(item.title)}" loading="lazy">
+                  <div class="video-item-meta">
+                    <div class="video-item-title">${esc(item.title)}</div>
+                    <div class="video-item-dur">${esc(item.duration)}${i === curIdx ? ' · 재생 중' : ''}</div>
+                  </div>
+                </button>
+              `).join('')}
+            </div>
+          </div>
+        ` : ''}
+
+        <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:18px">
+          <a class="btn" href="#/sec/${sec.id}?tab=concept">← 개념 학습 보기</a>
+          <a class="btn btn-primary" href="#/sec/${sec.id}?tab=quiz">연습 문제 풀기 →</a>
+        </div>
+      `;
+
+      const vidEl = $('#si-video', body);
+      if (vidEl) vidEl.playbackRate = speed;
+
+      $$('[data-rate]', body).forEach((b) => {
+        b.addEventListener('click', () => {
+          speed = Number(b.dataset.rate);
+          if (vidEl) vidEl.playbackRate = speed;
+          $$('[data-rate]', body).forEach((x) => x.classList.toggle('on', Number(x.dataset.rate) === speed));
+        });
+      });
+
+      $$('[data-vi]', body).forEach((b) => {
+        b.addEventListener('click', () => {
+          curIdx = Number(b.dataset.vi);
+          draw();
+        });
+      });
+    }
+
+    draw();
   }
 
   function renderConceptStage(sec, body) {
@@ -732,7 +819,7 @@
             <article class="q-card">
               <div class="q-meta">
                 <span><strong>${i + 1}번</strong> · <strong style="color:${ok ? 'var(--ok-ink)' : 'var(--ng-ink)'}">${ok ? '정답' : (picked === undefined ? '미답' : '오답')}</strong></span>
-                <a class="btn" style="height:26px;font-size:12px;padding:0 10px" href="#/sec/${sec.id}">SECTION ${sec.secNum} 복습 →</a>
+                <a class="btn" style="height:26px;font-size:12px;padding:0 10px" href="#/sec/${sec.id}">${esc(sec.title)} 복습 →</a>
               </div>
               <p class="q-stem">${esc(q.stem)}</p>
               <div class="choices">
