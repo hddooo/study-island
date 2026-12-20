@@ -611,7 +611,7 @@
           <article class="cbt-card">
             <div style="font-size:12px;font-weight:700;color:var(--accent)">${s.questions.length}문제 · ${s.timeMinutes}분</div>
             <h3>모의고사 ${idx + 1}회</h3>
-            <p>5과목 × 20문제 균등 · OMR 즉시 채점</p>
+            <p>5과목 × 20문제 균등 · 전 문제 해설 포함</p>
             <div style="margin-top:auto;padding-top:6px">
               <button type="button" class="btn btn-primary" style="width:100%" data-start-idx="${idx}">응시 시작</button>
             </div>
