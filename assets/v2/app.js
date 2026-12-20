@@ -288,7 +288,7 @@
     const secQuizzes = DB.quizzes[sec.id] || [];
 
     const app = $('#app');
-    app.className = tab === 'concept' ? 'app-main textbook' : 'app-main narrow';
+    app.className = 'app-main';
 
     const tabCnt = 2 + (videos.length ? 1 : 0) + (secBlanks.length ? 1 : 0);
 
@@ -388,7 +388,7 @@
           <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
             <button type="button" class="pill-btn ${mode === 'tap' ? 'on' : ''}" id="bl-mode-tap">클릭 암기</button>
             <button type="button" class="pill-btn ${mode === 'type' ? 'on' : ''}" id="bl-mode-type">직접 입력</button>
-            <span style="font-size:13px;color:var(--ink-muted);margin-left:6px" id="bl-stat">총 ${items.length}문제 · 확인 ${done}/${total}</span>
+            <span style="font-size:13px;color:var(--ink-muted);margin-left:6px" id="bl-stat">총 ${items.length}문제 · 빈칸 ${done}/${total} 확인</span>
           </div>
           <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
             <button type="button" class="btn" id="bl-shuffle">순서 섞기</button>
@@ -476,7 +476,13 @@
         });
       });
 
-      $$('[data-in]', body).forEach((inp) => {
+      $$('[data-in]', body).forEach((inp, inpIdx) => {
+        const focusNext = () => {
+          requestAnimationFrame(() => {
+            const nextInp = $$('[data-in]', body)[inpIdx] || $('[data-in]', body);
+            if (nextInp) nextInp.focus();
+          });
+        };
         const check = () => {
           const key = inp.dataset.in;
           const expected = inp.dataset.ans;
@@ -485,6 +491,7 @@
           if (normAns(val) === normAns(expected)) {
             state[key] = { ok: true, val };
             draw();
+            focusNext();
           } else {
             state[key] = { wrong: true, val };
             inp.classList.add('ng');
@@ -496,6 +503,7 @@
           if (normAns(inp.value) === normAns(expected)) {
             state[inp.dataset.in] = { ok: true, val: inp.value };
             draw();
+            focusNext();
           }
         });
       });
@@ -952,7 +960,7 @@
   let cbtOnlyWrong = true;
   function renderCbtResult() {
     const app = $('#app');
-    app.className = 'app-main narrow';
+    app.className = 'app-main';
     const c = ACTIVE_CBT;
     const r = c.result;
 
@@ -1019,6 +1027,35 @@
     $('#res-hub').addEventListener('click', () => renderCbtHub());
     $('#res-toggle-wrong').addEventListener('click', () => { cbtOnlyWrong = !cbtOnlyWrong; renderCbtResult(); });
   }
+
+  // Keyboard shortcuts during Mock Exam Runner (1-4 answer, ArrowLeft/ArrowRight nav)
+  document.addEventListener('keydown', (e) => {
+    if (!ACTIVE_CBT || ACTIVE_CBT.submitted) return;
+    if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+    if (['1', '2', '3', '4'].includes(e.key)) {
+      ACTIVE_CBT.answers[ACTIVE_CBT.cur] = Number(e.key) - 1;
+      renderCbtRunner();
+    } else if (e.key === 'ArrowRight' && ACTIVE_CBT.cur < ACTIVE_CBT.questions.length - 1) {
+      ACTIVE_CBT.cur += 1;
+      renderCbtRunner();
+    } else if (e.key === 'ArrowLeft' && ACTIVE_CBT.cur > 0) {
+      ACTIVE_CBT.cur -= 1;
+      renderCbtRunner();
+    }
+  });
+
+  // Floating Scroll-to-Top Button
+  const topBtn = document.createElement('button');
+  topBtn.type = 'button';
+  topBtn.className = 'scroll-top-btn';
+  topBtn.setAttribute('aria-label', '맨 위로 이동');
+  topBtn.title = '맨 위로';
+  topBtn.textContent = '↑';
+  document.body.appendChild(topBtn);
+  topBtn.addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
+  window.addEventListener('scroll', () => {
+    topBtn.classList.toggle('show', window.scrollY > 480);
+  }, { passive: true });
 
   // =========================================================================
   // ROUTER & BOOTSTRAP

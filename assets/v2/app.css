@@ -29,7 +29,7 @@
   --ink-strong: #f1f5f9;
   --ink: #e5e7eb;
   --ink-muted: #9aa5b6;
-  --ink-faint: #6c778a;
+  --ink-faint: #8491a6;
 
   /* Warm Gold Accent */
   --accent: #e5c169;
@@ -93,8 +93,8 @@
 
   --ink-strong: #171a21;
   --ink: #2f3542;
-  --ink-muted: #5d6676;
-  --ink-faint: #848d9c;
+  --ink-muted: #556070;
+  --ink-faint: #647082;
 
   --accent: #9a6509;
   --accent-strong: #6e4603;
@@ -142,6 +142,7 @@
 html {
   background: var(--bg);
   overflow-x: clip;
+  scrollbar-gutter: stable;
   scroll-padding-top: calc(var(--nav-h) + var(--gps-h) + 18px);
   -webkit-font-smoothing: antialiased;
 }
@@ -274,14 +275,16 @@ mark {
   color: var(--ink-strong);
 }
 
-/* Main containers */
+/* Main containers — unified 1140px width across ALL tabs/views (Zero layout shift) */
 .app-main {
   max-width: var(--wide-w);
   margin: 0 auto;
-  padding: 24px clamp(14px, 3vw, 28px) 72px;
+  padding: 24px clamp(14px, 3vw, 28px) 80px;
 }
-.app-main.narrow { max-width: var(--page-w); }
-.app-main.textbook { max-width: 1140px; }
+.app-main.narrow,
+.app-main.textbook {
+  max-width: var(--wide-w);
+}
 
 /* GPS Sticky Breadcrumb */
 .gps-bar {
@@ -542,6 +545,7 @@ mark {
   background: var(--accent-bg);
   color: var(--accent-strong);
   border-color: var(--accent-bd);
+  box-shadow: var(--shadow-sm);
 }
 
 /* Textbook 2-Column Reading Layout */
@@ -838,6 +842,8 @@ mark {
 .video-title { margin: 0; font-size: 18px; font-weight: 800; color: var(--ink-strong); line-height: 1.35; }
 .video-frame {
   width: 100%;
+  max-width: 840px;
+  margin: 0 auto;
   border-radius: 11px;
   overflow: hidden;
   background: #000;
@@ -924,7 +930,7 @@ mark {
   gap: 11px;
 }
 .bl-card {
-  padding: 15px 18px;
+  padding: 18px 22px;
   border-radius: 13px;
   background: var(--surface);
   border: 1px solid var(--line);
@@ -1084,16 +1090,19 @@ mark {
   align-items: center;
   justify-content: center;
   gap: 6px;
-  height: 36px;
-  padding: 0 15px;
+  min-height: 38px;
+  padding: 7px 15px;
   border-radius: 9px;
   border: 1px solid var(--line);
   background: var(--surface-2);
   color: var(--ink-strong);
   font-size: 13.5px;
   font-weight: 700;
+  line-height: 1.35;
+  text-align: center;
   transition: all 0.14s ease;
 }
+.btn:disabled { opacity: 0.45; cursor: not-allowed; }
 .btn:hover { border-color: var(--line-hi); background: var(--surface-3); }
 .btn-primary {
   background: var(--accent-bg-hi);
@@ -1213,6 +1222,35 @@ mark {
   color: var(--ink-muted);
 }
 
+/* Floating Scroll-to-Top Button */
+.scroll-top-btn {
+  position: fixed;
+  right: 20px;
+  bottom: 22px;
+  z-index: 45;
+  width: 42px;
+  height: 42px;
+  border-radius: 999px;
+  border: 1px solid var(--line-hi);
+  background: var(--surface);
+  color: var(--ink-strong);
+  font-size: 17px;
+  font-weight: 800;
+  box-shadow: var(--shadow-md);
+  display: grid;
+  place-items: center;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(8px);
+  transition: opacity 0.18s ease, transform 0.18s ease, border-color 0.14s ease;
+}
+.scroll-top-btn.show {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateY(0);
+}
+.scroll-top-btn:hover { border-color: var(--accent); color: var(--accent-strong); }
+
 /* Responsive */
 @media (max-width: 1020px) {
   .tb-layout { grid-template-columns: 1fr; }
@@ -1225,25 +1263,33 @@ mark {
   }
 }
 @media (max-width: 860px) {
-  .part-columns { grid-template-columns: 1fr; }
   .cbt-runner { grid-template-columns: 1fr; }
   .omr-panel { position: static; }
+}
+@media (max-width: 720px) {
+  .part-columns { grid-template-columns: 1fr; }
 }
 @media (max-width: 640px) {
   .topbar-in { padding: 0 10px; gap: 8px; }
   .brand span:not(.brand-dot) { display: none; }
   #btn-font-m, #btn-font-p { display: none; }
   .search-input { width: 100%; font-size: 16px; }
+  .gps-back { height: 34px; padding: 0 11px; }
+  .pill-btn { height: 36px; padding: 0 13px; }
+  .part-bullet-link { padding: 9px 10px; }
   .tb-chapter { padding: 15px 14px; }
   .tb-chapter table { font-size: 12.8px; }
   .tb-chapter th, .tb-chapter td { padding: 7px 8px; }
   .tb-ex { padding: 12px 12px; }
   .stage-tabs.cols-4 { grid-template-columns: repeat(2, 1fr); }
-  .stage-tab { font-size: 13px; padding: 9px 6px; }
+  .stage-tab { font-size: 13px; padding: 10px 6px; }
   .video-card { padding: 15px 14px; }
-  .bl-card { padding: 13px 14px; }
+  .bl-card { padding: 14px 14px; }
   .bl-input { font-size: 16px; width: 150px; }
   .tb-aside { grid-template-columns: 1fr; }
   .q-card { padding: 15px 14px; }
   .card-box { padding: 14px 15px; }
+  .sec-footer-nav { flex-direction: column; align-items: stretch; }
+  .sec-footer-nav .btn { width: 100%; }
+  .scroll-top-btn { right: 14px; bottom: 16px; width: 40px; height: 40px; }
 }
