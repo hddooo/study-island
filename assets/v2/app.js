@@ -1,7 +1,7 @@
 /* ==========================================================================
- * Study Island v2.3 — Clean Stateless Textbook & Mock Exam Engine
+ * Study Island v2.6 — Clean Stateless Textbook & Mock Exam Engine
  * - Top Nav: 이론 학습 | 모의고사 (Zero DB / Progress / Wrong-note Bloat)
- * - Hierarchy: 전체(7 PART) → 중단원(PART) → 섹션(개념 학습 · 연습 문제)
+ * - Hierarchy: 전체(7 PART 긴 카드 + 직행 목록) → 단원(개념 학습 · 연습 문제)
  * - Mock Exam: Unified 모의고사 1회 ~ 9회 (Zero artificial splits)
  * ========================================================================== */
 (() => {
@@ -142,9 +142,9 @@
   }
 
   // =========================================================================
-  // VIEW 1: HOME — 7 PART 중단원 카드 목록 (+ 통합 검색)
+  // VIEW 1: HOME — 7 PART 긴 카드 + 직행 항목 리스트 (하위 세부목차 제거)
   // =========================================================================
-  function renderHome() {
+  function renderHome(scrollToPartId = null) {
     stopCbtTimer();
     setActiveNav('home');
     const app = $('#app');
@@ -154,9 +154,9 @@
       <section class="hero-strip">
         <div>
           <h1 class="hero-title">정보보안 통합 학습</h1>
-          <p class="hero-sub">7개 대단원 · 43개 섹션 교과서 개념 학습 및 연습 문제</p>
+          <p class="hero-sub">7개 중단원 · 43개 핵심 주제 · 클릭 한 번으로 바로 학습</p>
         </div>
-        <input type="search" class="search-input" id="toc-search" placeholder="단원 · 용어 검색 (예: 대칭키, Snort, DNSSEC)" value="${esc(homeQuery)}">
+        <input type="search" class="search-input" id="toc-search" placeholder="단원 · 용어 검색 (예: CIA, AES, Snort)" value="${esc(homeQuery)}">
       </section>
       <div id="home-body"></div>
     `;
@@ -167,6 +167,57 @@
       renderHomeBody();
     });
     renderHomeBody();
+
+    if (scrollToPartId) {
+      const target = $(`#part-${scrollToPartId}`, app);
+      if (target) target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  }
+
+  function getPartBullets(part, secs) {
+    // 단일 섹션 PART(PART 1 정보보호 개요)는 핵심 장(CIA 등)을 직접 직행 목록으로 표시
+    if (secs.length === 1) {
+      const sec = secs[0];
+      const chs = sec.chapters || [];
+      if (chs.length > 1) {
+        return chs.map((ch, idx) => ({
+          label: idx === 0 && sec.id === 's01' ? 'CIA · 정보보호 3대 목표' : ch.heading,
+          href: `#/sec/${sec.id}?ch=${idx + 1}`,
+        }));
+      }
+    }
+    return secs.map((s) => ({
+      label: s.title,
+      href: `#/sec/${s.id}`,
+    }));
+  }
+
+  function renderPartCardHtml(part) {
+    const secs = DB.curriculum.sections.filter((s) => s.part === part.id);
+    const firstSec = secs[0];
+    const items = getPartBullets(part, secs);
+    return `
+      <article class="part-card" id="part-${part.id}">
+        <a class="part-card-head" href="#/sec/${firstSec ? firstSec.id : 's01'}">
+          <div class="part-card-top">
+            <span class="part-code">${esc(part.code)}</span>
+            <span class="part-cnt">${items.length}개 항목</span>
+          </div>
+          <h2 class="part-name">${esc(part.title)}</h2>
+        </a>
+        <ul class="part-bullet-list">
+          ${items.map((it) => `
+            <li>
+              <a class="part-bullet-link" href="${it.href}">
+                <span class="part-dash" aria-hidden="true">-</span>
+                <span class="part-bullet-text">${esc(it.label)}</span>
+                <span class="part-bullet-arrow" aria-hidden="true">›</span>
+              </a>
+            </li>
+          `).join('')}
+        </ul>
+      </article>
+    `;
   }
 
   function renderHomeBody() {
@@ -183,13 +234,13 @@
         return hay.includes(q);
       });
       body.innerHTML = hits.length ? `
-        <div style="font-size:13.5px;color:var(--ink-muted);margin-bottom:12px">검색 결과 <strong>${hits.length}</strong>개 섹션</div>
+        <div style="font-size:13.5px;color:var(--ink-muted);margin-bottom:12px">검색 결과 <strong>${hits.length}</strong>개 단원</div>
         <div class="sec-grid">
           ${hits.map((s) => {
             const p = getPart(s.part);
             return `
               <a class="sec-card" href="#/sec/${s.id}">
-                <div class="sec-card-num">${esc(p.code)} · SECTION ${s.secNum}</div>
+                <div class="sec-card-num">${esc(p.code)} · ${esc(p.title)}</div>
                 <h2 class="sec-card-title">${esc(s.title)}</h2>
                 <p class="sec-card-def">${esc(s.definition)}</p>
               </a>
@@ -200,83 +251,25 @@
       return;
     }
 
+    const leftParts = DB.curriculum.parts.filter((p) => p.id <= 4);
+    const rightParts = DB.curriculum.parts.filter((p) => p.id >= 5);
+
     body.innerHTML = `
-      <div class="part-grid">
-        ${DB.curriculum.parts.map((part) => {
-          const secs = DB.curriculum.sections.filter((s) => s.part === part.id);
-          const first = secs[0]?.secNum || '';
-          const last = secs[secs.length - 1]?.secNum || '';
-          return `
-            <a class="part-card-link" href="#/part/${part.id}">
-              <div class="part-card-top">
-                <span class="part-code">${esc(part.code)}</span>
-                <span class="part-cnt">SECTION ${first}${first !== last ? `–${last}` : ''} (${secs.length})</span>
-              </div>
-              <h2 class="part-name">${esc(part.title)}</h2>
-              <p class="part-sub">${esc(part.subtitle)}</p>
-              <div class="part-foot">
-                <span>단원 들어가기</span>
-                <span>→</span>
-              </div>
-            </a>
-          `;
-        }).join('')}
+      <div class="part-columns">
+        <div class="part-col">
+          ${leftParts.map(renderPartCardHtml).join('')}
+        </div>
+        <div class="part-col">
+          ${rightParts.map(renderPartCardHtml).join('')}
+        </div>
       </div>
     `;
   }
 
   // =========================================================================
-  // VIEW 2: PART (중단원) — 해당 PART의 SECTION 카드 목록
+  // VIEW 2: SECTION — 개념 학습 | 연습 문제 (하위 세부목차 제거, 본문 집중)
   // =========================================================================
-  function renderPart(partId) {
-    stopCbtTimer();
-    setActiveNav('home');
-    const part = getPart(partId);
-    const secs = DB.curriculum.sections.filter((s) => s.part === part.id);
-    const app = $('#app');
-    app.className = 'app-main';
-
-    app.innerHTML = `
-      <div class="gps-bar">
-        <div class="gps-in">
-          <button type="button" class="gps-back" id="gps-home">← 전체 단원</button>
-          <div class="gps-crumb">전체 › <strong>${esc(part.code)} ${esc(part.title)}</strong></div>
-        </div>
-      </div>
-
-      <section class="hero-strip">
-        <div>
-          <div class="sec-eyebrow">${esc(part.code)}</div>
-          <h1 class="hero-title" style="margin-top:2px">${esc(part.title)}</h1>
-          <p class="hero-sub">${esc(part.subtitle)} · 총 ${secs.length}개 섹션</p>
-        </div>
-      </section>
-
-      <div class="sec-grid">
-        ${secs.map((s) => {
-          const qCnt = (DB.quizzes[s.id] || []).length;
-          return `
-            <a class="sec-card" href="#/sec/${s.id}">
-              <div class="sec-card-num">SECTION ${s.secNum}</div>
-              <h2 class="sec-card-title">${esc(s.title)}</h2>
-              <p class="sec-card-def">${esc(s.definition)}</p>
-              <div class="sec-card-meta">
-                <span>${(s.chapters || []).length}개 장</span>
-                <span>연습 문제 ${qCnt}문항 →</span>
-              </div>
-            </a>
-          `;
-        }).join('')}
-      </div>
-    `;
-
-    $('#gps-home').addEventListener('click', () => { location.hash = '#/'; });
-  }
-
-  // =========================================================================
-  // VIEW 3: SECTION — 개념 학습 | 연습 문제 (2개 탭)
-  // =========================================================================
-  function renderSection(secId, activeTab = 'concept') {
+  function renderSection(secId, activeTab = 'concept', jumpCh = null) {
     stopCbtTimer();
     setActiveNav('home');
     const sec = getSection(secId);
@@ -294,21 +287,18 @@
     app.innerHTML = `
       <div class="gps-bar">
         <div class="gps-in">
-          <button type="button" class="gps-back" id="gps-part">← ${esc(part.code)}</button>
+          <button type="button" class="gps-back" id="gps-home">← 전체 단원</button>
           <div class="gps-crumb">
             <a href="#/">전체</a> ›
             <a href="#/part/${part.id}">${esc(part.code)} ${esc(part.title)}</a> ›
-            <strong>SECTION ${sec.secNum} ${esc(sec.title)}</strong>
+            <strong>${esc(sec.title)}</strong>
           </div>
         </div>
       </div>
 
       <div class="sec-hero">
-        <div class="sec-eyebrow">${esc(part.code)} · SECTION ${sec.secNum}</div>
+        <div class="sec-eyebrow">${esc(part.code)} · ${esc(part.title)}</div>
         <h1 class="sec-h1">${esc(sec.title)}</h1>
-        <div class="subtopic-chips">
-          ${sec.subtopics.map((st) => `<span class="chip">${esc(st)}</span>`).join('')}
-        </div>
       </div>
 
       <div class="stage-tabs" role="tablist">
@@ -319,12 +309,12 @@
       <div id="stage-body"></div>
 
       <div class="sec-footer-nav">
-        ${prevSec ? `<a class="btn" href="#/sec/${prevSec.id}">← SECTION ${prevSec.secNum} ${esc(prevSec.title)}</a>` : '<span></span>'}
-        ${nextSec ? `<a class="btn btn-primary" href="#/sec/${nextSec.id}">SECTION ${nextSec.secNum} ${esc(nextSec.title)} →</a>` : '<a class="btn btn-primary" href="#/cbt">모의고사 풀기 →</a>'}
+        ${prevSec ? `<a class="btn" href="#/sec/${prevSec.id}">← ${esc(prevSec.title)}</a>` : '<span></span>'}
+        ${nextSec ? `<a class="btn btn-primary" href="#/sec/${nextSec.id}">${esc(nextSec.title)} →</a>` : '<a class="btn btn-primary" href="#/cbt">모의고사 풀기 →</a>'}
       </div>
     `;
 
-    $('#gps-part').addEventListener('click', () => { location.hash = `#/part/${part.id}`; });
+    $('#gps-home').addEventListener('click', () => { location.hash = '#/'; });
     $$('.stage-tab', app).forEach((t) => {
       t.addEventListener('click', () => {
         location.hash = `#/sec/${sec.id}?tab=${t.dataset.tab}`;
@@ -332,8 +322,15 @@
     });
 
     const body = $('#stage-body');
-    if (tab === 'concept') renderConceptStage(sec, body);
-    else renderQuizStage(sec, secQuizzes, body);
+    if (tab === 'concept') {
+      renderConceptStage(sec, body);
+      if (jumpCh) {
+        const chEl = $(`#ch-${jumpCh}`, body);
+        if (chEl) requestAnimationFrame(() => chEl.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+      }
+    } else {
+      renderQuizStage(sec, secQuizzes, body);
+    }
   }
 
   function renderConceptStage(sec, body) {
@@ -390,14 +387,6 @@
         </div>
 
         <aside class="tb-aside" aria-label="교과서 보조 노트">
-          ${chapters.length > 1 ? `
-            <div class="aside-card">
-              <div class="aside-hd">이 섹션 목차</div>
-              <ul class="aside-toc">
-                ${chapters.map((ch, ci) => `<li><a href="javascript:void(0)" data-jump="ch-${ci + 1}">${esc(ch.num || String(ci + 1))}. ${esc(ch.heading)}</a></li>`).join('')}
-              </ul>
-            </div>
-          ` : ''}
           ${sec.mentor ? `
             <div class="aside-card mentor">
               <div class="aside-hd">학습 멘토</div>
@@ -526,14 +515,14 @@
       <section class="hero-strip">
         <div>
           <h1 class="hero-title">모의고사</h1>
-          <p class="hero-sub">총 ${DB.cbtSets.length}회 · ${totalQ}문항 · 타이머 · OMR 답안판 · 즉시 채점 및 관련 단원 복습</p>
+          <p class="hero-sub">총 ${DB.cbtSets.length}회 · ${totalQ}문제 · 타이머 · OMR 답안판 · 즉시 채점 및 관련 단원 복습</p>
         </div>
       </section>
 
       <div class="cbt-grid">
         ${DB.cbtSets.map((s, idx) => `
           <article class="cbt-card">
-            <div style="font-size:12px;font-weight:700;color:var(--accent)">${s.questions.length}문항 · ${s.timeMinutes}분</div>
+            <div style="font-size:12px;font-weight:700;color:var(--accent)">${s.questions.length}문제 · ${s.timeMinutes}분</div>
             <h3>모의고사 ${idx + 1}회</h3>
             <p>${s.questions.some((q) => q.exp) ? '해설 포함 · ' : ''}OMR 즉시 채점</p>
             <div style="margin-top:auto;padding-top:6px">
@@ -595,7 +584,7 @@
       <div class="hero-strip" style="padding:14px 18px">
         <div>
           <div style="font-size:13px;color:var(--accent);font-weight:800">${esc(c.title)}</div>
-          <div style="font-size:13.5px;color:var(--ink-muted)">진행 ${answeredCnt} / ${c.questions.length}문항</div>
+          <div style="font-size:13.5px;color:var(--ink-muted)">진행 ${answeredCnt} / ${c.questions.length}문제</div>
         </div>
         <button type="button" class="btn" id="cbt-exit">목록으로</button>
       </div>
@@ -776,8 +765,8 @@
     const params = new URLSearchParams(qs || '');
 
     if (!path) { renderHome(); return; }
-    if (path.startsWith('part/')) { renderPart(path.slice(5)); return; }
-    if (path.startsWith('sec/')) { renderSection(path.slice(4), params.get('tab') || 'concept'); return; }
+    if (path.startsWith('part/')) { renderHome(path.slice(5)); return; }
+    if (path.startsWith('sec/')) { renderSection(path.slice(4), params.get('tab') || 'concept', params.get('ch')); return; }
     if (path === 'cbt') { renderCbtHub(); return; }
     renderHome();
   }
