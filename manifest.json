@@ -1,15 +1,15 @@
 {
-  "name": "Research",
-  "short_name": "Research",
-  "description": "Research — Core · Network · Database",
+  "name": "Study Island — 정보보안 통합 학습",
+  "short_name": "Study Island",
+  "description": "7 PART · 43 SECTION 정보보안 교과서 · 요약 영상 · 실전 모의고사",
   "lang": "ko",
   "id": "/",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#0f1117",
-  "theme_color": "#0f1117",
+  "background_color": "#0d1016",
+  "theme_color": "#0d1016",
   "categories": [
     "education"
   ],
