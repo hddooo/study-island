@@ -641,9 +641,25 @@
 
           <div class="card-box memo-box">
             <div class="box-hd">이건 외우자 !</div>
-            <ul class="clean-list">
-              ${(sec.memo || []).map((m) => `<li>${esc(m)}</li>`).join('')}
-            </ul>
+            ${sec.memoTables && sec.memoTables.length ? sec.memoTables.map((t) => `
+              <div class="memo-tbl-block">
+                ${t.caption ? `<div class="memo-tbl-cap">${esc(t.caption)}</div>` : ''}
+                <table class="memo-tbl">
+                  <thead>
+                    <tr>${(t.headers || []).map((h) => `<th>${esc(h)}</th>`).join('')}</tr>
+                  </thead>
+                  <tbody>
+                    ${(t.rows || []).map((row) => `
+                      <tr>${row.map((cell, ci) => `<td>${ci === 0 ? `<strong>${esc(cell)}</strong>` : esc(cell)}</td>`).join('')}</tr>
+                    `).join('')}
+                  </tbody>
+                </table>
+              </div>
+            `).join('') : `
+              <ul class="clean-list">
+                ${(sec.memo || []).map((m) => `<li>${esc(m)}</li>`).join('')}
+              </ul>
+            `}
           </div>
 
           ${sec.cautions && sec.cautions.length ? `
