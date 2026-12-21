@@ -696,25 +696,25 @@ mark {
 .tb-num {
   list-style: none;
   counter-reset: tb-c;
-  margin: 8px 0 12px;
+  margin: 10px 0 14px;
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 9px;
+  gap: 14px;
 }
 .tb-num > li {
   counter-increment: tb-c;
   position: relative;
-  padding-left: 26px;
-  line-height: 1.82;
+  padding-left: 28px;
+  line-height: 1.84;
 }
 .tb-num > li::before {
   content: counter(tb-c);
   position: absolute;
   left: 0;
   top: 4px;
-  width: 19px;
-  height: 19px;
+  width: 20px;
+  height: 20px;
   border-radius: 999px;
   background: var(--surface-2);
   border: 1px solid var(--line-hi);
@@ -726,14 +726,67 @@ mark {
 }
 .tb-ul {
   list-style: none;
-  margin: 8px 0 12px;
+  margin: 10px 0 14px;
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 14px;
 }
-.tb-ul > li { position: relative; padding-left: 16px; line-height: 1.80; }
-.tb-ul > li::before { content: '▪'; position: absolute; left: 1px; color: var(--accent); font-size: 11px; top: 2px; }
+.tb-ul > li { position: relative; padding-left: 16px; line-height: 1.84; }
+.tb-ul > li::before { content: '▪'; position: absolute; left: 1px; color: var(--accent); font-size: 11px; top: 3px; }
+
+/* Hierarchical Item Heading + Indented Body + Hanging Sub-Steps */
+.li-hd {
+  font-weight: 800;
+  color: var(--ink-strong);
+  font-size: 15px;
+  line-height: 1.55;
+  margin-bottom: 4px;
+}
+.li-body {
+  color: var(--ink);
+  line-height: 1.84;
+}
+.li-lead { margin-bottom: 6px; }
+.p-block { margin: 10px 0 14px; line-height: 1.84; }
+.sub-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-top: 6px;
+  padding: 10px 13px;
+  border-radius: 9px;
+  background: var(--surface-2);
+  border-left: 2.5px solid var(--accent-bd);
+}
+.sub-step {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  line-height: 1.72;
+}
+.sub-num {
+  flex: none;
+  color: var(--accent-strong);
+  font-weight: 800;
+  font-size: 14.5px;
+}
+.sub-txt { flex: 1; min-width: 0; }
+.sub-bul {
+  position: relative;
+  padding-left: 14px;
+  margin-top: 5px;
+  line-height: 1.78;
+}
+.sub-bul::before {
+  content: '·';
+  position: absolute;
+  left: 2px;
+  color: var(--accent);
+  font-weight: 900;
+}
+.ln-p { display: block; margin-bottom: 6px; }
+.ln-p:last-child { margin-bottom: 0; }
 .tb-story {
   margin: 12px 0 16px;
   padding: 13px 16px;

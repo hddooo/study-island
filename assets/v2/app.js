@@ -35,6 +35,17 @@
       .replace(/"/g, '&quot;');
   }
 
+  function fmtLines(s) {
+    const clean = String(s ?? '').trim();
+    if (!clean) return '';
+    // Put circled items ①②③④ onto independent lines, and split multi-sentence prose cleanly
+    const withSteps = clean.replace(/\s*[,·→]?\s*(?=[①②③④⑤⑥⑦⑧⑨])/g, '\n');
+    const rawParts = withSteps.split('\n').flatMap((line) => line.split(/(?<=[다요함됨임]\.)\s+/));
+    const parts = rawParts.map((p) => p.replace(/[,·]\s*$/, '').trim()).filter(Boolean);
+    if (parts.length <= 1) return esc(clean);
+    return parts.map((p) => `<span class="ln-p">${esc(p)}</span>`).join('');
+  }
+
   // Tooltip (207 Glossary Terms)
   const tipEl = $('#si-tooltip');
   function hideTooltip() { if (tipEl) tipEl.hidden = true; }
@@ -437,7 +448,7 @@
         ${ch.story && ch.story.body ? `
           <div class="tb-story">
             <div class="tb-story-hd">보안이야기 · ${esc(ch.story.title || '쉬운 비유')}</div>
-            <div class="tb-story-body">${esc(ch.story.body)}</div>
+            <div class="tb-story-body">${fmtLines(ch.story.body)}</div>
           </div>
         ` : ''}
         <div class="tb-ch-body">${ch.bodyHtml || ''}</div>
@@ -450,7 +461,7 @@
         <div class="tb-main">
           <div class="card-box def-box">
             <div class="box-hd">핵심 정의</div>
-            <div style="line-height:1.82">${esc(sec.definition)}</div>
+            <div style="line-height:1.82">${fmtLines(sec.definition)}</div>
           </div>
 
           ${chaptersHtml}
@@ -496,7 +507,7 @@
           ${sec.mentor ? `
             <div class="aside-card mentor">
               <div class="aside-hd">학습 멘토</div>
-              <div>${esc(sec.mentor)}</div>
+              <div>${fmtLines(sec.mentor)}</div>
             </div>
           ` : ''}
           ${checks.length ? `
