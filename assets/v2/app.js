@@ -20,6 +20,8 @@
 
   let DB = { curriculum: null, glossary: [], quizzes: {}, cbtSets: [] };
   let GLOSSARY_MAP = new Map();
+  let GLOSSARY_REGEX = null;
+  let GLOSSARY_STRICT = new Map(); // 짧은 대문자 약어(SET·ST·CA …)는 대소문자까지 일치할 때만 연결
   let ACTIVE_CBT = null;
   let CBT_TIMER = null;
   let homeQuery = '';
@@ -46,11 +48,23 @@
     return parts.map((p) => `<span class="ln-p">${esc(p)}</span>`).join('');
   }
 
-  // Tooltip (207 Glossary Terms)
+  // Tooltip (530+ Glossary Terms — Click/Tap + Desktop Hover)
   const tipEl = $('#si-tooltip');
-  function hideTooltip() { if (tipEl) tipEl.hidden = true; }
-  function showTooltip(anchor, title, body) {
+  let tipPinned = false;
+  let tipHoverTimer = null;
+  let tipScrollY = 0;
+
+  function hideTooltip(force = true) {
+    if (tipHoverTimer) { clearTimeout(tipHoverTimer); tipHoverTimer = null; }
+    if (!force && tipPinned) return;
+    tipPinned = false;
+    if (tipEl) tipEl.hidden = true;
+  }
+
+  function showTooltip(anchor, title, body, pinned = false) {
     if (!tipEl) return;
+    tipPinned = pinned;
+    tipScrollY = window.scrollY;
     tipEl.innerHTML = (title ? `<div class="tt-title">${esc(title)}</div>` : '') + `<div>${esc(body)}</div>`;
     tipEl.hidden = false;
     const rect = anchor.getBoundingClientRect();
@@ -60,7 +74,8 @@
     if (left + tw > window.innerWidth - 12) left = window.innerWidth - tw - 12;
     if (left < 12) left = 12;
     let top = rect.bottom + 8;
-    if (top + th > window.innerHeight - 12) top = Math.max(12, rect.top - th - 8);
+    if (top + th > window.innerHeight - 12) top = rect.top - th - 8;
+    if (top < 60) top = Math.max(60, rect.bottom + 8);
     tipEl.style.left = `${left}px`;
     tipEl.style.top = `${top}px`;
   }
@@ -70,13 +85,34 @@
     if (a) {
       e.preventDefault();
       e.stopPropagation();
-      showTooltip(a, a.dataset.ttTitle || '', a.dataset.ttBody || '');
+      showTooltip(a, a.dataset.ttTitle || '', a.dataset.ttBody || '', true);
       return;
     }
-    if (!e.target.closest('#si-tooltip')) hideTooltip();
+    if (!e.target.closest('#si-tooltip')) hideTooltip(true);
   });
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') hideTooltip(); });
-  window.addEventListener('scroll', hideTooltip, { passive: true });
+
+  document.addEventListener('pointerenter', (e) => {
+    if (e.pointerType !== 'mouse') return;
+    const a = e.target.closest?.('.tip-anchor');
+    if (!a || tipPinned) return;
+    if (tipHoverTimer) clearTimeout(tipHoverTimer);
+    tipHoverTimer = setTimeout(() => {
+      showTooltip(a, a.dataset.ttTitle || '', a.dataset.ttBody || '', false);
+    }, 110);
+  }, true);
+
+  document.addEventListener('pointerleave', (e) => {
+    if (e.pointerType !== 'mouse') return;
+    const a = e.target.closest?.('.tip-anchor');
+    if (!a) return;
+    if (tipHoverTimer) { clearTimeout(tipHoverTimer); tipHoverTimer = null; }
+    if (!tipPinned) hideTooltip(false);
+  }, true);
+
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') hideTooltip(true); });
+  window.addEventListener('scroll', () => {
+    if (Math.abs(window.scrollY - tipScrollY) > 24) hideTooltip(true);
+  }, { passive: true });
 
   // Theme & Font Size (UI preference only)
   let fontSize = Number(localStorage.getItem(FS_KEY)) || 15.5;
@@ -125,23 +161,144 @@
     return DB.curriculum.sections.find((s) => s.id === secId) || DB.curriculum.sections[0];
   }
 
-  function wireContent(container) {
-    $$('mark, strong', container).forEach((el) => {
-      if (el.classList.contains('tip-anchor')) return;
-      const hit = GLOSSARY_MAP.get(el.textContent.trim().toLowerCase());
-      if (hit) {
-        el.classList.add('tip-anchor');
-        el.setAttribute('tabindex', '0');
-        el.dataset.ttTitle = hit.key;
-        el.dataset.ttBody = hit.short;
+  // 앞글자는 맞지만 뜻이 다른 단어 ('로그'인, '비트'코인)
+  const TIP_NOT_BEFORE = { '로그': '인|온|아웃', '비트': '코인' };
+
+  function lookupTerm(text) {
+    const low = text.trim().toLowerCase();
+    const strict = GLOSSARY_STRICT.get(low);
+    if (strict && strict !== text.trim()) return undefined;
+    return GLOSSARY_MAP.get(low);
+  }
+
+  function buildGlossaryMatcher(glossary) {
+    GLOSSARY_MAP = new Map();
+    GLOSSARY_STRICT = new Map();
+    const patterns = [];
+    const seenPat = new Set();
+    const escRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+    const rawTerms = [];
+    for (const t of glossary) {
+      rawTerms.push([t.key, t]);
+      for (const al of t.aliases || []) rawTerms.push([al, t]);
+    }
+    // Longest-first so "확장 유클리드 호제법" matches before "유클리드 호제법", "소인수분해 난제" before "소인수분해"
+    rawTerms.sort((a, b) => b[0].length - a[0].length);
+
+    for (const [term, obj] of rawTerms) {
+      const clean = String(term || '').trim();
+      if (clean.length < 2) continue;
+      const low = clean.toLowerCase();
+      if (!GLOSSARY_MAP.has(low)) GLOSSARY_MAP.set(low, obj);
+      if (seenPat.has(low)) continue;
+      seenPat.add(low);
+      if (/^[A-Z]{2,4}$/.test(clean)) GLOSSARY_STRICT.set(low, clean);
+
+      const escaped = escRe(clean);
+      // ASCII-only terms need strict alphanumeric boundary so "CA" doesn't match inside "SCADA" or "IP" inside "RIP"
+      if (/^[A-Za-z0-9_./\-+ ]+$/.test(clean)) {
+        patterns.push(`(?<![A-Za-z0-9_])${escaped}(?![A-Za-z0-9_])`);
+      } else {
+        // 한글 용어는 단어 중간에서 시작하지 않게 한다 ('프로그램' 속 '로그', '패스워드' 속 '워드' 방지)
+        const head = /^[가-힣]/.test(clean) ? '(?<![가-힣])' : '';
+        const tail = TIP_NOT_BEFORE[clean] ? `(?!${TIP_NOT_BEFORE[clean]})` : '';
+        patterns.push(`${head}${escaped}${tail}`);
       }
+    }
+    GLOSSARY_REGEX = patterns.length ? new RegExp(patterns.join('|'), 'gi') : null;
+  }
+
+  const TIP_SKIP_TAGS = new Set(['PRE', 'CODE', 'SVG', 'A', 'BUTTON', 'H1', 'H2', 'H3', 'H4', 'H5', 'SCRIPT', 'STYLE']);
+
+  function linkTextNodesInScope(scopeEl, seenKeys) {
+    if (!GLOSSARY_REGEX) return;
+    const walker = document.createTreeWalker(scopeEl, NodeFilter.SHOW_TEXT, {
+      acceptNode(node) {
+        if (!node.nodeValue || !node.nodeValue.trim()) return NodeFilter.FILTER_REJECT;
+        let p = node.parentElement;
+        while (p && p !== scopeEl) {
+          // SVG 요소의 tagName은 소문자이므로 대문자로 맞춰 비교 (SVG 안에 span을 넣으면 글자가 사라짐)
+          if (TIP_SKIP_TAGS.has(p.tagName.toUpperCase())) return NodeFilter.FILTER_REJECT;
+          if (p.classList.contains('tip-anchor') || p.classList.contains('box-hd') || p.classList.contains('aside-hd') || p.classList.contains('tb-story-hd') || p.classList.contains('tb-ex-hd') || p.classList.contains('memo-tbl-cap')) {
+            return NodeFilter.FILTER_REJECT;
+          }
+          p = p.parentElement;
+        }
+        return NodeFilter.FILTER_ACCEPT;
+      },
     });
+
+    const nodes = [];
+    let cur;
+    while ((cur = walker.nextNode())) nodes.push(cur);
+
+    for (const node of nodes) {
+      const text = node.nodeValue;
+      GLOSSARY_REGEX.lastIndex = 0;
+      let match;
+      let lastIdx = 0;
+      let frag = null;
+
+      while ((match = GLOSSARY_REGEX.exec(text)) !== null) {
+        const hit = lookupTerm(match[0]);
+        if (!hit || seenKeys.has(hit.key)) continue;
+        seenKeys.add(hit.key);
+
+        if (!frag) frag = document.createDocumentFragment();
+        if (match.index > lastIdx) {
+          frag.appendChild(document.createTextNode(text.slice(lastIdx, match.index)));
+        }
+        const span = document.createElement('span');
+        span.className = 'tip-anchor';
+        span.setAttribute('tabindex', '0');
+        span.dataset.ttTitle = hit.key;
+        span.dataset.ttBody = hit.short;
+        span.textContent = match[0];
+        frag.appendChild(span);
+        lastIdx = match.index + match[0].length;
+      }
+
+      if (frag) {
+        if (lastIdx < text.length) frag.appendChild(document.createTextNode(text.slice(lastIdx)));
+        node.parentNode.replaceChild(frag, node);
+      }
+    }
+  }
+
+  function wireContent(container) {
+    // 1. Exact <mark>/<strong> matches first, tracking per-scope seen keys
+    const scopes = $$('.tb-chapter, .card-box, .aside-card', container);
+    const targets = scopes.length ? scopes : [container];
+
+    for (const scope of targets) {
+      const seenKeys = new Set();
+      $$('mark, strong', scope).forEach((el) => {
+        if (el.classList.contains('tip-anchor') || el.closest('pre, code, h1, h2, h3, h4, h5')) return;
+        const hit = lookupTerm(el.textContent);
+        if (hit) {
+          seenKeys.add(hit.key);
+          el.classList.add('tip-anchor');
+          el.setAttribute('tabindex', '0');
+          el.dataset.ttTitle = hit.key;
+          el.dataset.ttBody = hit.short;
+        }
+      });
+      // 2. Auto-link first occurrence of every remaining glossary term in plain text inside this chapter/box
+      linkTextNodesInScope(scope, seenKeys);
+    }
+
     $$('table', container).forEach((tbl) => {
       if (tbl.parentElement?.classList.contains('table-wrap')) return;
       const w = document.createElement('div');
       w.className = 'table-wrap';
       tbl.parentNode.insertBefore(w, tbl);
       w.appendChild(tbl);
+      // 긴 글이 든 칸은 좁은 화면에서도 읽을 수 있는 최소 폭을 준다 (CSS .td-long)
+      $$('td', tbl).forEach((td) => {
+        if (td.textContent.trim().length > 14) td.classList.add('td-long');
+      });
+      if (w.scrollWidth > w.clientWidth + 4) w.classList.add('is-scroll');
     });
     $$('svg.si-svg', container).forEach((svg) => {
       if (svg.parentElement?.classList.contains('tb-diagram')) return;
@@ -927,11 +1084,7 @@
         fetch('./data/cbt_sets.json').then((r) => r.json()),
       ]);
       DB = { curriculum, glossary, quizzes, cbtSets };
-      GLOSSARY_MAP = new Map();
-      for (const t of glossary) {
-        GLOSSARY_MAP.set(t.key.toLowerCase(), t);
-        for (const al of t.aliases || []) GLOSSARY_MAP.set(al.toLowerCase(), t);
-      }
+      buildGlossaryMatcher(glossary);
       window.addEventListener('hashchange', route);
       route();
     } catch (err) {

@@ -3,6 +3,12 @@
  * Stateless Textbook Reader + Practice Quiz + Mock Exam (Zero DB Bloat)
  * ========================================================================== */
 
+/* 코딩 글꼴의 위·아래 첨자(¹ ² ₁ ₂)가 너무 작아 공식이 안 읽히므로, 첨자만 기기 글꼴로 표시 */
+@font-face {
+  font-family: 'SI SupSub';
+  src: local('Menlo Regular'), local('Menlo-Regular'), local('Menlo'), local('Consolas'), local('Roboto'), local('DejaVu Sans Mono');
+  unicode-range: U+00B2-00B3, U+00B9, U+2070-209F;
+}
 :root {
   color-scheme: dark;
   --nav-h: 52px;
@@ -13,7 +19,7 @@
 
   --font-sans: 'Pretendard Variable', 'Pretendard', -apple-system, BlinkMacSystemFont,
     'Apple SD Gothic Neo', 'Noto Sans KR', system-ui, sans-serif;
-  --font-mono: 'JetBrains Mono', 'Nanum Gothic Coding', 'D2Coding', ui-monospace, monospace;
+  --font-mono: 'SI SupSub', 'JetBrains Mono', 'Nanum Gothic Coding', 'D2Coding', ui-monospace, monospace;
 
   /* Editorial Dark (Midnight Slate) */
   --bg: #0d1016;
@@ -1246,21 +1252,21 @@ mark {
 
 /* Responsive */
 @media (max-width: 1020px) {
-  .tb-layout { grid-template-columns: 1fr; }
+  .tb-layout { grid-template-columns: minmax(0, 1fr); }
   .tb-aside {
     position: static;
     max-height: none;
     overflow: visible;
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
   }
 }
 @media (max-width: 860px) {
-  .cbt-runner { grid-template-columns: 1fr; }
+  .cbt-runner { grid-template-columns: minmax(0, 1fr); }
   .omr-panel { position: static; }
 }
 @media (max-width: 720px) {
-  .part-columns { grid-template-columns: 1fr; }
+  .part-columns { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 640px) {
   .topbar-in { padding: 0 10px; gap: 8px; }
@@ -1273,12 +1279,21 @@ mark {
   .tb-chapter { padding: 15px 14px; }
   .tb-chapter table { font-size: 12.8px; }
   .tb-chapter th, .tb-chapter td { padding: 7px 8px; }
+  td.td-long { min-width: 118px; }
+  .table-wrap.is-scroll::before {
+    content: '↔ 옆으로 밀어 보기';
+    position: sticky;
+    left: 0;
+    display: inline-block;
+    font-size: 11.5px;
+    color: var(--ink-muted);
+  }
   .memo-tbl { font-size: 12.6px; }
   .memo-tbl th, .memo-tbl td { padding: 6px 8px; }
   .tb-ex { padding: 12px 12px; }
   .stage-tab { font-size: 13px; padding: 10px 6px; }
   .video-card { padding: 15px 14px; }
-  .tb-aside { grid-template-columns: 1fr; }
+  .tb-aside { grid-template-columns: minmax(0, 1fr); }
   .q-card { padding: 15px 14px; }
   .card-box { padding: 14px 15px; }
   .sec-footer-nav { flex-direction: column; align-items: stretch; }
