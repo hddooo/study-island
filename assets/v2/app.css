@@ -470,7 +470,7 @@ mark {
 .tb-ch-title { margin: 0; font-size: 17.5px; font-weight: 800; color: var(--ink-strong); }
 .tb-sub { margin: 16px 0; }
 .tb-sub:first-child { margin-top: 0; }
-.tb-ch-body h4 {
+.tb-ch-body h3 {
   margin: 0 0 10px;
   font-size: 15px;
   font-weight: 800;
@@ -694,7 +694,7 @@ mark {
   line-height: 1.62;
   box-shadow: var(--shadow-md);
 }
-#si-tooltip[hidden] { display: none; }
+.tooltip-layer:has(> [hidden]), #si-tooltip[hidden] { display:none; }
 #si-tooltip .tt-title { font-weight: 800; color: var(--def-hd); margin-bottom: 4px; font-size: 13px; }
 
 /* Video Stage (1화면 1목적) */
@@ -968,7 +968,7 @@ mark {
 #ch-notes { display:grid; gap:14px; grid-template-columns:minmax(0,1fr); }
 summary { cursor:pointer; color:var(--ink-strong); font-weight:700; }
 details[open] > summary { margin-bottom:12px; }
-#si-tooltip { max-height:min(65dvh,440px); overflow:auto; font-size:max(15px,.9em); }
+#si-tooltip { max-height:min(65dvh,440px); overflow:auto; overscroll-behavior:contain; font-size:max(15px,.9em); }
 .def-box { background:var(--def-bg); border:1px solid var(--def-bd); padding-block:22px; }
 .def-box .box-hd { font-size:.94em; margin-bottom:6px; }
 .tb-ch-hd { align-items:flex-start; gap:14px; margin-bottom:20px; padding-bottom:18px; }
@@ -982,8 +982,8 @@ details[open] > summary { margin-bottom:12px; }
 .tb-story { background:transparent; padding:12px 14px; margin:20px 0 26px; border:1px solid var(--line-hi); }
 .tb-story-hd, .tb-ex-hd { font-size:.94em; line-height:1.65; margin:0; color:var(--accent-strong); }
 .tb-story-body, .tb-ex p, .q-exp { font-size:max(15px,.97em); }
-.tb-ch-body h4 { margin:32px 0 16px; font-size:1.08em; line-height:1.6; }
-.tb-ch-body h4:first-child { margin-top:20px; }
+.tb-ch-body h3 { margin:32px 0 16px; font-size:1.08em; line-height:1.6; }
+.tb-ch-body h3:first-child { margin-top:20px; }
 .tb-ch-body > .tb-sub + .tb-sub { padding-top:16px; border-top:1px solid var(--line); margin-top:32px; }
 .tb-num, .tb-ul { gap:22px; }
 .li-hd { font-size:1.02em; margin-bottom:7px; }
@@ -998,12 +998,15 @@ mark { color:var(--mark-ink); background:none; padding:0; font-weight:700; }
 .memo-box .box-hd { color:var(--ink-strong); font-size:1.2em; }
 .memo-tbl-block + .memo-tbl-block { margin-top:30px; }
 .table-wrap, .tb-diagram, .tb-code { max-width:100%; overscroll-behavior-inline:contain; }
-.table-wrap { margin:16px 0; container-type:inline-size; padding-bottom:4px; }
+.table-wrap { margin:16px 0; container-type:inline-size; padding-bottom:4px; scroll-padding-inline-end:6px; }
+.table-wrap .tip-anchor:focus-visible { outline-offset:1px; }
+.table-wrap:focus-visible { outline-offset:0; }
 .tb-chapter table, .memo-tbl {
   font-size:max(14px,.92em); line-height:1.65;
   border-spacing:0; border-collapse:separate; margin:0;
   border:none; overflow:visible;
 }
+.memo-tbl :is(td,th) { white-space:pre-line; }
 .memo-tbl-cap {
   text-align:left; font-size:1.08em; line-height:1.5;
   padding:0 0 0 10px; margin:0 0 15px; position:sticky; left:0; max-width:100cqi;
@@ -1019,7 +1022,7 @@ mark { color:var(--mark-ink); background:none; padding:0; font-weight:700; }
 .table-wrap .td-long { min-width:11.5em; }
 .table-wrap .two-columns :is(td,th) { min-width:0; }
 .table-wrap .two-columns tr > :first-child { width:34%; }
-.pin-column tr > :first-child {
+.pin-column:not(.unpin-focus) tr > :first-child {
   position:sticky; left:0; z-index:1;
   background:var(--surface); border-right:1px solid var(--line-hi);
 }
@@ -1048,7 +1051,14 @@ mark { color:var(--mark-ink); background:none; padding:0; font-weight:700; }
 .btn-primary { color:var(--on-accent); background:var(--accent); border-color:var(--accent); }
 .btn-primary:hover { background:var(--accent-strong); color:var(--on-accent); }
 .view-quiz #stage-body, .view-quiz .sec-footer-nav, .exam-results, .exam-list { max-width:900px; margin-inline:auto; }
-.q-stem, .choice-btn { white-space:pre-wrap; }
+.chapter-intro, .distinction, .ln-p, .li-body, .sub-txt, .question-basis {
+  text-wrap:pretty;
+}
+.question-basis {
+  margin:0 0 14px; padding:9px 12px; border-left:3px solid var(--accent);
+  background:var(--accent-bg); color:var(--ink); font-size:max(15px,.93em); line-height:1.7;
+}
+.q-stem, .choice-btn { white-space:pre-wrap; text-wrap:pretty; }
 .q-stem { font-size:1.08em; margin-bottom:22px; }
 .q-meta { flex-wrap:wrap; font-size:max(14px,.86em); margin-bottom:12px; }
 .q-meta .btn { max-width:100%; min-height:44px; height:auto; white-space:normal; font-size:14px; }

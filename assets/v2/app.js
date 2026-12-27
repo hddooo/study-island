@@ -1,5 +1,5 @@
 /* ==========================================================================
- * Study Island v4.1 — Clean Stateless Textbook & Mock Exam Engine
+ * Study Island v4.1.1 — Clean Stateless Textbook & Mock Exam Engine
  * - Top Nav: 이론 학습 | 모의고사 (Zero DB / Progress / Wrong-note Bloat)
  * - Hierarchy: 전체(7 PART 긴 카드 + 직행 목록) → 단원(개념 학습 · 연습 문제)
  * - Mock Exam: Unified 모의고사 1회 ~ 5회 (Zero artificial splits)
@@ -23,6 +23,7 @@
   let GLOSSARY_REGEX = null;
   let GLOSSARY_STRICT = new Map(); // 짧은 대문자 약어(SET·ST·CA …)는 대소문자까지 일치할 때만 연결
   let ACTIVE_CBT = null;
+  let resultSequence = 0;
   let CBT_TIMER = null;
   let homeQuery = '';
 
@@ -70,8 +71,14 @@
   let tipPinned = false;
   let tipHoverTimer = null;
   let tipScrollY = 0;
+  let tipCloseTimer;
+
+  function cancelTipClose() {
+    clearTimeout(tipCloseTimer);
+  }
 
   function hideTooltip(force = true) {
+    cancelTipClose();
     if (tipHoverTimer) { clearTimeout(tipHoverTimer); tipHoverTimer = null; }
     if (!force && tipPinned) return;
     tipPinned = false;
@@ -80,18 +87,20 @@
 
   function showTooltip(anchor, title, body, pinned = false) {
     if (!tipEl) return;
+    cancelTipClose();
     tipPinned = pinned;
     tipScrollY = window.scrollY;
     tipEl.innerHTML = (title ? `<div class="tt-title">${esc(title)}</div>` : '') + `<div>${fmtLines(body)}</div>`;
     tipEl.hidden = false;
+    tipEl.scrollTop = 0;
     const rect = anchor.getBoundingClientRect();
     const tw = tipEl.offsetWidth || 300;
     const th = tipEl.offsetHeight || 90;
     let left = rect.left;
     if (left + tw > window.innerWidth - 12) left = window.innerWidth - tw - 12;
     if (left < 12) left = 12;
-    let top = rect.bottom + 8;
-    if (top + th > window.innerHeight - 12) top = rect.top - th - 8;
+    let top = rect.bottom;
+    if (top + th > window.innerHeight - 12) top = rect.top - th;
     top = Math.max(8, Math.min(top, window.innerHeight - th - 12));
     tipEl.style.left = `${left}px`;
     tipEl.style.top = `${top}px`;
@@ -108,22 +117,25 @@
     if (!e.target.closest('#si-tooltip')) hideTooltip(true);
   });
 
+  // Moving from a term to its definition must not dismiss the definition.
   document.addEventListener('pointerenter', (e) => {
-    if (e.pointerType !== 'mouse') return;
-    const a = e.target.closest?.('.tip-anchor');
-    if (!a || tipPinned) return;
-    if (tipHoverTimer) clearTimeout(tipHoverTimer);
+    if (e.pointerType !== 'mouse' || tipPinned) return;
+    if (e.target === tipEl) { cancelTipClose(); return; }
+    const a = e.target;
+    if (!a.matches?.('.tip-anchor')) return;
+    cancelTipClose();
+    clearTimeout(tipHoverTimer);
     tipHoverTimer = setTimeout(() => {
-      showTooltip(a, a.dataset.ttTitle || '', a.dataset.ttBody || '', false);
+      if (a.isConnected && !tipPinned) showTooltip(a, a.dataset.ttTitle, a.dataset.ttBody);
     }, 110);
   }, true);
 
   document.addEventListener('pointerleave', (e) => {
-    if (e.pointerType !== 'mouse') return;
-    const a = e.target.closest?.('.tip-anchor');
-    if (!a) return;
-    if (tipHoverTimer) { clearTimeout(tipHoverTimer); tipHoverTimer = null; }
-    if (!tipPinned) hideTooltip(false);
+    if (e.pointerType !== 'mouse' || tipPinned) return;
+    if (e.target !== tipEl && !e.target.matches?.('.tip-anchor')) return;
+    clearTimeout(tipHoverTimer);
+    cancelTipClose();
+    tipCloseTimer = setTimeout(() => hideTooltip(false), 200);
   }, true);
 
   document.addEventListener('keydown', (e) => {
@@ -134,7 +146,8 @@
     }
   });
   document.addEventListener('focusout', e => {
-    if (e.target.matches('.tip-anchor')) hideTooltip();
+    if (!e.target.matches('.tip-anchor') || tipEl.contains(e.relatedTarget)) return;
+    if (e.relatedTarget || !tipEl.matches(':hover')) hideTooltip();
   });
   window.addEventListener('scroll', () => {
     if (Math.abs(window.scrollY - tipScrollY) > 24) hideTooltip(true);
@@ -319,9 +332,9 @@
     for (const scope of targets) {
       const seenKeys = new Set();
       $$('mark, strong', scope).forEach((el) => {
-        if (el.classList.contains('tip-anchor') || el.closest('pre, code, h1, h2, h3, h4, h5')) return;
+        if (el.closest('.tip-anchor, pre, code, h1, h2, h3, h4, h5')) return;
         const hit = lookupTerm(el.textContent);
-        if (hit) {
+        if (hit && (!seenKeys.has(hit.key) || el.closest('table'))) {
           seenKeys.add(hit.key);
           el.classList.add('tip-anchor');
           el.setAttribute('tabindex', '0');
@@ -363,39 +376,49 @@
 
   // Search what the reader sees, without matching HTML tags or SVG attributes.
   const normalize = value => value.toLowerCase().replace(/\s+/g, '');
+  function searchField(text) {
+    return { compact: normalize(text), words: new Set(text.toLowerCase().match(/[a-z0-9]+/g)) };
+  }
+
+  function matchesField(field, key) {
+    // CIA must not match "social". Keep the original word breaks in "as a Service".
+    return /^[a-z]{2,5}$/.test(key) ? field.words.has(key) : field.compact.includes(key);
+  }
+
   let index;
   function searchIndex() {
     if (index) return index;
     const fragment = document.createElement('template');
     index = DB.curriculum.sections.map(sec => {
       const rows = sec.chapters.map((ch, i) => {
-        fragment.innerHTML = ch.bodyHtml + (ch.diagramSvg || '');
+        fragment.innerHTML = [ch.bodyHtml, ch.diagramSvg].join(' ')
+          .replace(/<\/(?:td|th|li|div|p|h[1-6]|text)>/gi, '$& ');
         return {
           id: i + 1, label: ch.label, intro: ch.intro,
-          title: normalize(ch.label + ch.heading),
-          text: normalize([ch.intro, ch.distinction, ch.story?.title,
+          title: searchField([ch.label, ch.heading].join(' ')),
+          text: searchField([ch.intro, ch.distinction, ch.story?.title,
             ch.story?.body, fragment.content.textContent].join(' ')),
         };
       });
       const tables = sec.memoTables.map(t => [t.caption, ...t.headers, ...t.rows.flat()].join(' '));
-      rows.push({ id: 'memo', label: '핵심 정리표', title: '', text: normalize(tables.join(' ')) });
-      rows.push({ id: 'notes', label: '시험 포인트와 용어 비교', title: '',
-        text: normalize([sec.mentor, ...sec.checks, ...sec.similarTerms.flat()].join(' ')) });
-      return { sec, rows, text: normalize([sec.title, ...sec.subtopics, sec.scope, sec.definition, ...sec.cautions].join(' ')) };
+      rows.push({ id: 'memo', label: '핵심 정리표', title: searchField(''), text: searchField(tables.join(' ')) });
+      rows.push({ id: 'notes', label: '시험 포인트와 용어 비교', title: searchField(''),
+        text: searchField([sec.mentor, ...sec.checks, ...sec.similarTerms.flat()].join(' ')) });
+      return { sec, rows, text: searchField([sec.title, ...sec.subtopics, sec.scope, sec.definition, ...sec.cautions].join(' ')) };
     });
     return index;
   }
 
   function searchResults(q) {
     const terms = DB.glossary.filter(t => [t.key, ...t.aliases].some(a => normalize(a) === q));
-    const keys = [q, ...terms.map(t => normalize(t.key))];
+    const keys = [...new Set([q, ...terms.map(t => normalize(t.key))])];
     const hits = [];
     for (const {sec, rows, text} of searchIndex()) {
-      const matches = rows.filter(row => keys.some(k => row.title.includes(k) || row.text.includes(k)));
-      if (!matches.length && !keys.some(k => text.includes(k))) continue;
-      const best = matches.find(row => row.title.includes(q)) ||
-        (normalize(sec.title).includes(q) ? null : matches[0]);
-      const score = normalize(sec.title).includes(q) ? 2 : best?.title.includes(q) ? 1 : 0;
+      const matches = rows.filter(row => keys.some(k => matchesField(row.title, k) || matchesField(row.text, k)));
+      if (!matches.length && !keys.some(k => matchesField(text, k))) continue;
+      const titleMatch = matchesField(searchField(sec.title), q);
+      const best = matches.find(row => matchesField(row.title, q)) || (titleMatch ? null : matches[0]);
+      const score = titleMatch ? 2 : best && matchesField(best.title, q) ? 1 : 0;
       hits.push({ sec, best, score });
     }
     hits.sort((a, b) => b.score - a.score);
@@ -749,16 +772,54 @@
     draw();
   }
 
+  // The scroll hint changes the region's height. Apply it after the observer
+  // has finished measuring this frame, and skip regions removed by a route.
   const overflowObserver = new ResizeObserver(entries => {
-    for (const {target} of entries) {
-      const scrolls = target.scrollWidth > target.clientWidth + 3;
-      if (target.classList.contains('table-wrap')) {
+    requestAnimationFrame(() => {
+      const regions = entries.filter(({ target }) => target.isConnected).map(({ target }) => {
+        const scrolls = target.scrollWidth > target.clientWidth + 3;
         const first = target.querySelector('tbody tr > :first-child');
-        target.classList.toggle('pin-column', scrolls && first && first.offsetWidth <= target.clientWidth * .42);
+        const pinned = scrolls && first && first.offsetWidth <= target.clientWidth * .42;
+        return { target, scrolls, inset: pinned ? first.offsetWidth : 0 };
+      });
+      for (const { target, scrolls, inset } of regions) {
+        target.classList.toggle('pin-column', inset > 0);
+        target.classList.toggle('is-scroll', scrolls);
+        target.style.scrollPaddingInlineStart = (inset + 6) + 'px';
+        target.tabIndex = scrolls ? 0 : -1;
       }
-      target.classList.toggle('is-scroll', scrolls);
-      target.tabIndex = scrolls ? 0 : -1;
+    });
+  });
+
+  // A sticky row header can conceal a focused term after native Tab scrolling.
+  function revealTableTerm(term, wrap) {
+    if (term !== document.activeElement || !wrap.isConnected) return;
+    const cell = term.closest('th,td');
+    if (!cell) return;
+    const first = cell.parentElement.cells[0];
+    const bounds = wrap.getBoundingClientRect();
+    const rect = term.getBoundingClientRect();
+    const inset = wrap.classList.contains('pin-column') && cell !== first ? first.offsetWidth : 0;
+    const unpin = inset > 0 && rect.width + inset + 12 > wrap.clientWidth;
+    wrap.classList.toggle('unpin-focus', unpin);
+    const left = bounds.left + (unpin ? 0 : inset) + 6;
+    const right = bounds.left + wrap.clientWidth - 6;
+    if (rect.left < left) wrap.scrollLeft += Math.floor(rect.left - left);
+    else if (rect.right > right) wrap.scrollLeft += Math.ceil(rect.right - right);
+    const bar = $('.gps-bar');
+    if (rect.top < (bar?.getBoundingClientRect().bottom || 0) + 6 || rect.bottom > innerHeight - 56) {
+      term.scrollIntoView({ block: 'center', inline: 'nearest' });
     }
+  }
+
+  document.addEventListener('focusin', e => {
+    const wrap = e.target.closest('.table-wrap');
+    if (!wrap || !e.target.matches('.tip-anchor')) return;
+    revealTableTerm(e.target, wrap);
+    requestAnimationFrame(() => revealTableTerm(e.target, wrap));
+  });
+  document.addEventListener('focusout', e => {
+    e.target.closest('.unpin-focus')?.classList.remove('unpin-focus');
   });
 
   function renderConceptStage(sec, body) {
@@ -783,7 +844,7 @@
             <div class="tb-story-body">${fmtLines(ch.story.body)}</div>
           </details>
         ` : ''}
-        <div class="tb-ch-body">${ch.bodyHtml || ''}</div>
+        <div class="tb-ch-body">${(ch.bodyHtml || '').replace(/<(\/?)h4>/g, '<$1h3>')}</div>
         ${ch.diagramSvg ? `<div class="tb-diagram">${ch.diagramSvg}</div>` : ''}
       </section>
     `).join('');
@@ -881,13 +942,26 @@
     `;
 
     wireContent(body);
+    let tableNumber = 0;
+    let exampleNumber = 0;
     for (const el of $$('.table-wrap, .tb-diagram, .tb-code', body)) {
       el.tabIndex = 0;
       el.setAttribute('role', 'region');
-      el.setAttribute('aria-label', el.querySelector('caption')?.textContent ||
-        (el.classList.contains('table-wrap') ? '비교표' : '도식 또는 코드 예시'));
+      const chapter = el.closest('.tb-chapter')?.querySelector('h2')?.textContent || sec.title;
+      const table = el.querySelector('table');
+      if (table) {
+        const label = table.caption?.textContent || chapter + ' 비교표 ' + (++tableNumber);
+        if (!table.caption) table.setAttribute('aria-label', label);
+        el.setAttribute('aria-label', label);
+      } else {
+        el.setAttribute('aria-label', el.querySelector('svg')?.getAttribute('aria-label') || chapter + ' 예시 ' + (++exampleNumber));
+      }
       overflowObserver.observe(el);
     }
+  }
+
+  function questionContext(q) {
+    return q.basis ? `<p class="question-basis" id="basis-${q.id}">${esc(q.basis)}</p>` : '';
   }
 
   function renderQuizStage(sec, quizzes, body) {
@@ -910,8 +984,9 @@
               <span>문제 ${qi + 1} / ${quizzes.length}</span>
               <span id="qs-${qi}"></span>
             </div>
+            ${questionContext(q)}
             <p class="q-stem" id="stem-${qi}">${esc(q.stem)}</p>
-            <div class="choices" role="group" aria-labelledby="stem-${qi}">
+            <div class="choices" role="group" aria-labelledby="${q.basis ? `basis-${q.id} ` : ''}stem-${qi}">
               ${q.choices.map((c, ci) => `
                 <button type="button" class="choice-btn" data-qi="${qi}" data-ci="${ci}">
                   <span class="c-num">${ci + 1}</span>
@@ -1112,8 +1187,9 @@
               <span><strong>${c.cur + 1}번</strong> / ${c.questions.length}</span>
               <button type="button" class="flag-btn ${c.bookmarks[c.cur] ? 'mark-on' : ''}" id="cbt-bm" aria-pressed="${Boolean(c.bookmarks[c.cur])}">${c.bookmarks[c.cur] ? '★ 검토 표시됨' : '☆ 검토 표시'}</button>
             </div>
-            <p class="q-stem" id="exam-stem" tabindex="-1">${esc(q.stem)}</p>
-            <div class="choices" role="group" aria-labelledby="exam-stem">
+            ${questionContext(q)}
+            <p class="q-stem" id="exam-stem" tabindex="-1"${q.basis ? ` aria-describedby="basis-${q.id}"` : ''}>${esc(q.stem)}</p>
+            <div class="choices" role="group" aria-labelledby="${q.basis ? `basis-${q.id} ` : ''}exam-stem">
               ${q.choices.map((ch, ci) => `
                 <button type="button" class="choice-btn ${sel === ci ? 'sel' : ''}" aria-pressed="${sel === ci}" data-ci="${ci}">
                   <span class="c-num">${ci + 1}</span>
@@ -1230,22 +1306,25 @@
     const hasLow = subjList.some((s) => s.score < 40);
     const passed = score >= 60 && !hasLow;
     c.result = { score, correct, total: c.questions.length, passed, hasLow, subjList };
+    c.onlyWrong = true;
+    c.entry = ++resultSequence;
+    // History stores only an entry number. Answers and the score stay in memory.
+    history.replaceState({ ...history.state, siResult: c.entry }, '');
     renderCbtResult();
     window.scrollTo(0, 0);
     $('#score-title').focus({ preventScroll: true });
   }
 
-  let cbtOnlyWrong = true;
   function renderCbtResult() {
+    setActiveNav('cbt');
     const app = $('#app');
-    app.className = 'app-main';
     const c = ACTIVE_CBT;
     const r = c.result;
 
     app.className = 'app-main exam-results';
     const reviewItems = c.questions
       .map((q, i) => ({ q, i, picked: c.answers[i], ok: c.answers[i] === q.answer }))
-      .filter((x) => (!cbtOnlyWrong || !x.ok));
+      .filter((x) => (!c.onlyWrong || !x.ok));
 
     app.innerHTML = `
       <div class="card-box" style="border-left:4px solid ${r.passed ? 'var(--ok-ink)' : 'var(--ng-ink)'}">
@@ -1272,8 +1351,8 @@
 
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:18px">
           <button type="button" class="btn btn-primary" id="res-hub">모의고사 목록으로</button>
-          <button type="button" class="pill-btn ${cbtOnlyWrong ? 'on' : ''}" id="res-toggle-wrong" style="margin-left:auto">
-            ${cbtOnlyWrong ? `전체 보기 (${r.total})` : `오답만 보기 (${r.total - r.correct})`}
+          <button type="button" class="pill-btn ${c.onlyWrong ? 'on' : ''}" id="res-toggle-wrong" style="margin-left:auto">
+            ${c.onlyWrong ? `전체 보기 (${r.total})` : `오답만 보기 (${r.total - r.correct})`}
           </button>
         </div>
       </div>
@@ -1285,8 +1364,9 @@
             <article class="q-card">
               <div class="q-meta">
                 <span><strong>${i + 1}번</strong> · <strong style="color:${ok ? 'var(--ok-ink)' : 'var(--ng-ink)'}">${ok ? '정답' : (picked === undefined ? '미답' : '오답')}</strong></span>
-                <a class="btn" href="#/sec/${sec.id}">${esc(sec.title)} 복습 →</a>
+                <a class="btn" data-review="${i}" href="#/sec/${sec.id}">${esc(sec.title)} 복습 →</a>
               </div>
+              ${questionContext(q)}
               <p class="q-stem">${esc(q.stem)}</p>
               <div class="choices">
                 ${q.choices.map((ch, ci) => `
@@ -1303,8 +1383,31 @@
       </div>
     `;
 
-    $('#res-hub').addEventListener('click', () => renderCbtHub());
-    $('#res-toggle-wrong').addEventListener('click', () => { cbtOnlyWrong = !cbtOnlyWrong; renderCbtResult(); $('#res-toggle-wrong').focus({ preventScroll: true }); });
+    $('#res-hub').addEventListener('click', () => {
+      history.replaceState(null, '');
+      renderCbtHub();
+    });
+    $('#res-toggle-wrong').addEventListener('click', () => {
+      c.onlyWrong = !c.onlyWrong;
+      renderCbtResult();
+      $('#res-toggle-wrong').focus({ preventScroll: true });
+    });
+    $$('[data-review]', app).forEach(link => link.addEventListener('click', e => {
+      if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+      c.review = { question: link.dataset.review, offset: link.getBoundingClientRect().top };
+    }));
+  }
+
+  function restoreCbtResult() {
+    const review = ACTIVE_CBT.review;
+    renderCbtResult();
+    if (!review) return;
+    const link = $(`[data-review="${review.question}"]`);
+    if (!link) return;
+    link.focus({ preventScroll: true });
+    const offset = Math.max($('.topbar').offsetHeight + 8,
+      Math.min(review.offset, innerHeight - link.offsetHeight - 12));
+    window.scrollBy(0, link.getBoundingClientRect().top - offset);
   }
 
   // Keyboard shortcuts during Mock Exam Runner (1-4 answer, ArrowLeft/ArrowRight nav)
@@ -1315,6 +1418,7 @@
     syncExamTime();
     if (ACTIVE_CBT.submitted) return;
     if (['1', '2', '3', '4'].includes(e.key)) {
+      if (!e.target.closest('#exam-stem, .cbt-runner .choice-btn') || e.isComposing) return;
       ACTIVE_CBT.answers[ACTIVE_CBT.cur] = Number(e.key) - 1;
       updateResponse(ACTIVE_CBT);
     } else if (e.key === 'ArrowRight' && ACTIVE_CBT.cur < ACTIVE_CBT.questions.length - 1) {
@@ -1362,7 +1466,11 @@
     if (!path) { renderHome(); return; }
     if (path.startsWith('part/')) { renderHome(path.slice(5)); return; }
     if (path.startsWith('sec/')) { renderSection(path.slice(4), params.get('tab') || 'concept', params.get('ch')); return; }
-    if (path === 'cbt') { renderCbtHub(); return; }
+    if (path === 'cbt') {
+      if (ACTIVE_CBT?.submitted && history.state?.siResult === ACTIVE_CBT.entry) restoreCbtResult();
+      else renderCbtHub();
+      return;
+    }
     renderHome();
   }
 
