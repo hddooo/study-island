@@ -1,8 +1,8 @@
 /* ==========================================================================
- * Study Island v2.6 — Clean Stateless Textbook & Mock Exam Engine
+ * Study Island v4.0 — Clean Stateless Textbook & Mock Exam Engine
  * - Top Nav: 이론 학습 | 모의고사 (Zero DB / Progress / Wrong-note Bloat)
  * - Hierarchy: 전체(7 PART 긴 카드 + 직행 목록) → 단원(개념 학습 · 연습 문제)
- * - Mock Exam: Unified 모의고사 1회 ~ 9회 (Zero artificial splits)
+ * - Mock Exam: Unified 모의고사 1회 ~ 5회 (Zero artificial splits)
  * ========================================================================== */
 (() => {
   'use strict';
@@ -37,15 +37,32 @@
       .replace(/"/g, '&quot;');
   }
 
+  // Split prose only at sentence ends. Keep step numbers, operators and code intact.
+  const sentenceBreak = /(?<=[다요함됨임][.!?])\s+(?=\S)|(?<=\S)\s+(?=[①-⑳]\s*\S)/u;
   function fmtLines(s) {
-    const clean = String(s ?? '').trim();
-    if (!clean) return '';
-    // Put circled items ①②③④ onto independent lines, and split multi-sentence prose cleanly
-    const withSteps = clean.replace(/\s*[,·→]?\s*(?=[①②③④⑤⑥⑦⑧⑨])/g, '\n');
-    const rawParts = withSteps.split('\n').flatMap((line) => line.split(/(?<=[다요함됨임]\.)\s+/));
-    const parts = rawParts.map((p) => p.replace(/[,·]\s*$/, '').trim()).filter(Boolean);
-    if (parts.length <= 1) return esc(clean);
-    return parts.map((p) => `<span class="ln-p">${esc(p)}</span>`).join('');
+    return String(s ?? '').trim().split(/\n+/).flatMap(line => line.split(sentenceBreak))
+      .map(line => `<span class="ln-p">${esc(line)}</span>`).join('');
+  }
+
+  function separateProse(root) {
+    for (const p of $$('.sub-txt, .li-body, .tb-ch-body p', root)) {
+      if (p.querySelector('.sub-steps') || p.textContent.length < 48 || p.closest('pre, table, svg')) continue;
+      const walker = document.createTreeWalker(p, NodeFilter.SHOW_TEXT);
+      const nodes = [];
+      while (walker.nextNode()) {
+        if (!walker.currentNode.parentElement.closest('code, pre, svg, table')) nodes.push(walker.currentNode);
+      }
+      for (const node of nodes) {
+        const lines = node.data.split(sentenceBreak);
+        if (lines.length < 2) continue;
+        const fragment = document.createDocumentFragment();
+        lines.forEach((line, i) => {
+          if (i) fragment.append(document.createElement('br'));
+          fragment.append(line);
+        });
+        node.replaceWith(fragment);
+      }
+    }
   }
 
   // Tooltip (530+ Glossary Terms — Click/Tap + Desktop Hover)
@@ -65,7 +82,7 @@
     if (!tipEl) return;
     tipPinned = pinned;
     tipScrollY = window.scrollY;
-    tipEl.innerHTML = (title ? `<div class="tt-title">${esc(title)}</div>` : '') + `<div>${esc(body)}</div>`;
+    tipEl.innerHTML = (title ? `<div class="tt-title">${esc(title)}</div>` : '') + `<div>${fmtLines(body)}</div>`;
     tipEl.hidden = false;
     const rect = anchor.getBoundingClientRect();
     const tw = tipEl.offsetWidth || 300;
@@ -75,7 +92,7 @@
     if (left < 12) left = 12;
     let top = rect.bottom + 8;
     if (top + th > window.innerHeight - 12) top = rect.top - th - 8;
-    if (top < 60) top = Math.max(60, rect.bottom + 8);
+    top = Math.max(8, Math.min(top, window.innerHeight - th - 12));
     tipEl.style.left = `${left}px`;
     tipEl.style.top = `${top}px`;
   }
@@ -109,13 +126,28 @@
     if (!tipPinned) hideTooltip(false);
   }, true);
 
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') hideTooltip(true); });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') hideTooltip();
+    if (e.target.matches('.tip-anchor') && ['Enter', ' '].includes(e.key)) {
+      e.preventDefault();
+      e.target.click();
+    }
+  });
+  document.addEventListener('focusout', e => {
+    if (e.target.matches('.tip-anchor')) hideTooltip();
+  });
   window.addEventListener('scroll', () => {
     if (Math.abs(window.scrollY - tipScrollY) > 24) hideTooltip(true);
   }, { passive: true });
 
+  $('.skip').addEventListener('click', e => {
+    e.preventDefault();
+    $('#app').focus({ preventScroll: true });
+    window.scrollTo(0, 0);
+  });
+
   // Theme & Font Size (UI preference only)
-  let fontSize = Number(localStorage.getItem(FS_KEY)) || 15.5;
+  let fontSize = Number(localStorage.getItem(FS_KEY)) || 17;
   function applyPrefs() {
     const savedTheme = localStorage.getItem(THEME_KEY) || 'dark';
     if (savedTheme === 'light') {
@@ -146,12 +178,24 @@
 
   $$('.nav-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
+      if (btn.dataset.route === 'home') {
+        homeQuery = '';
+        if (DB.curriculum && (location.hash === '#/' || !location.hash)) {
+          renderHome();
+          window.scrollTo(0, 0);
+          return;
+        }
+      }
       location.hash = btn.dataset.route === 'home' ? '#/' : `#/${btn.dataset.route}`;
     });
   });
 
   function setActiveNav(routeKey) {
-    $$('.nav-btn').forEach((b) => b.classList.toggle('on', b.dataset.route === routeKey));
+    $$('.nav-btn').forEach((b) => {
+      const selected = b.dataset.route === routeKey;
+      b.classList.toggle('on', selected);
+      b.setAttribute('aria-pressed', String(selected));
+    });
   }
 
   function getPart(partId) {
@@ -220,6 +264,7 @@
         while (p && p !== scopeEl) {
           // SVG 요소의 tagName은 소문자이므로 대문자로 맞춰 비교 (SVG 안에 span을 넣으면 글자가 사라짐)
           if (TIP_SKIP_TAGS.has(p.tagName.toUpperCase())) return NodeFilter.FILTER_REJECT;
+          if (p !== scopeEl && p.classList.contains('tb-story')) return NodeFilter.FILTER_REJECT;
           if (p.classList.contains('tip-anchor') || p.classList.contains('box-hd') || p.classList.contains('aside-hd') || p.classList.contains('tb-story-hd') || p.classList.contains('tb-ex-hd') || p.classList.contains('memo-tbl-cap')) {
             return NodeFilter.FILTER_REJECT;
           }
@@ -267,8 +312,9 @@
   }
 
   function wireContent(container) {
+    separateProse(container);
     // 1. Exact <mark>/<strong> matches first, tracking per-scope seen keys
-    const scopes = $$('.tb-chapter, .card-box, .aside-card', container);
+    const scopes = $$('.tb-chapter, .card-box, .aside-card, .tb-story', container);
     const targets = scopes.length ? scopes : [container];
 
     for (const scope of targets) {
@@ -288,6 +334,12 @@
       linkTextNodesInScope(scope, seenKeys);
     }
 
+    $$('.tip-anchor', container).forEach(a => {
+      a.setAttribute('role', 'button');
+      a.setAttribute('aria-label', `${a.textContent} 뜻 보기`);
+      a.setAttribute('aria-description', a.dataset.ttBody);
+    });
+
     $$('table', container).forEach((tbl) => {
       if (tbl.parentElement?.classList.contains('table-wrap')) return;
       const w = document.createElement('div');
@@ -298,7 +350,7 @@
       $$('td', tbl).forEach((td) => {
         if (td.textContent.trim().length > 14) td.classList.add('td-long');
       });
-      if (w.scrollWidth > w.clientWidth + 4) w.classList.add('is-scroll');
+      $$('thead th', tbl).forEach(cell => cell.scope = 'col');
     });
     $$('svg.si-svg', container).forEach((svg) => {
       if (svg.parentElement?.classList.contains('tb-diagram')) return;
@@ -307,6 +359,57 @@
       svg.parentNode.insertBefore(w, svg);
       w.appendChild(svg);
     });
+  }
+
+  // Search what the reader sees, without matching HTML tags or SVG attributes.
+  const normalize = value => value.toLowerCase().replace(/\s+/g, '');
+  let index;
+  function searchIndex() {
+    if (index) return index;
+    const fragment = document.createElement('template');
+    index = DB.curriculum.sections.map(sec => {
+      const rows = sec.chapters.map((ch, i) => {
+        fragment.innerHTML = ch.bodyHtml + (ch.diagramSvg || '');
+        return {
+          id: i + 1, label: ch.label, intro: ch.intro,
+          title: normalize(ch.label + ch.heading),
+          text: normalize([ch.intro, ch.distinction, ch.story?.title,
+            ch.story?.body, fragment.content.textContent].join(' ')),
+        };
+      });
+      const tables = sec.memoTables.map(t => [t.caption, ...t.headers, ...t.rows.flat()].join(' '));
+      rows.push({ id: 'memo', label: '핵심 정리표', title: '', text: normalize(tables.join(' ')) });
+      rows.push({ id: 'notes', label: '시험 포인트와 용어 비교', title: '',
+        text: normalize([sec.mentor, ...sec.checks, ...sec.similarTerms.flat()].join(' ')) });
+      return { sec, rows, text: normalize([sec.title, ...sec.subtopics, sec.scope, sec.definition, ...sec.cautions].join(' ')) };
+    });
+    return index;
+  }
+
+  function searchResults(q) {
+    const terms = DB.glossary.filter(t => [t.key, ...t.aliases].some(a => normalize(a) === q));
+    const keys = [q, ...terms.map(t => normalize(t.key))];
+    const hits = [];
+    for (const {sec, rows, text} of searchIndex()) {
+      const matches = rows.filter(row => keys.some(k => row.title.includes(k) || row.text.includes(k)));
+      if (!matches.length && !keys.some(k => text.includes(k))) continue;
+      const best = matches.find(row => row.title.includes(q)) ||
+        (normalize(sec.title).includes(q) ? null : matches[0]);
+      const score = normalize(sec.title).includes(q) ? 2 : best?.title.includes(q) ? 1 : 0;
+      hits.push({ sec, best, score });
+    }
+    hits.sort((a, b) => b.score - a.score);
+    return `
+      ${terms.map(t => `<div class="card-box def-box"><strong>${esc(t.key)}</strong>${fmtLines(t.short)}</div>`).join('')}
+      <div class="search-summary" role="status">${hits.length ? `관련 단원 ${hits.length}개` : '일치하는 단원이 없습니다. 다른 용어나 약어를 입력해 보세요.'}</div>
+      <div class="sec-grid">
+        ${hits.map(({sec, best}) => `
+          <a class="sec-card" href="#/sec/${sec.id}${best ? `?ch=${best.id}` : ''}">
+            <div class="sec-card-num">${esc(getPart(sec.part).code)} · ${esc(sec.title)}</div>
+            <h2 class="sec-card-title">${esc(best?.label || sec.title)} →</h2>
+            <p class="sec-card-def">${esc(best?.intro || sec.definition)}</p>
+          </a>`).join('')}
+      </div>`;
   }
 
   // =========================================================================
@@ -319,12 +422,12 @@
     app.className = 'app-main';
 
     app.innerHTML = `
-      <section class="hero-strip">
+      <section class="hero-strip library-head">
         <div>
           <h1 class="hero-title">정보보안 통합 학습</h1>
-          <p class="hero-sub">7개 중단원 · 43개 핵심 주제 · 클릭 한 번으로 바로 학습</p>
+          <p class="hero-sub">7개 파트 · 43개 단원 · 140개 소주제</p>
         </div>
-        <input type="search" class="search-input" id="toc-search" placeholder="단원 · 용어 검색 (예: CIA, AES, Snort)" value="${esc(homeQuery)}">
+        <input type="search" class="search-input" id="toc-search" aria-label="단원, 용어, 본문 검색" placeholder="단원 · 용어 검색 (예: CIA, AES, Snort)" value="${esc(homeQuery)}">
       </section>
       <div id="home-body"></div>
     `;
@@ -334,11 +437,12 @@
       homeQuery = searchEl.value.trim();
       renderHomeBody();
     });
+    if (scrollToPartId) homeQuery = searchEl.value = '';
     renderHomeBody();
 
     if (scrollToPartId) {
-      const target = $(`#part-${scrollToPartId}`, app);
-      if (target) target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      const target = document.getElementById(`part-${scrollToPartId}`);
+      if (target) target.scrollIntoView({ block: 'start' });
     }
   }
 
@@ -349,12 +453,14 @@
       const chs = sec.chapters || [];
       if (chs.length > 1) {
         return chs.map((ch, idx) => ({
-          label: idx === 0 && sec.id === 's01' ? 'CIA · 정보보호 3대 목표' : ch.heading,
+          number: idx + 1,
+          label: idx === 0 && sec.id === 's01' ? 'CIA · 정보보호 3대 목표' : ch.label,
           href: `#/sec/${sec.id}?ch=${idx + 1}`,
         }));
       }
     }
     return secs.map((s) => ({
+      number: s.secNum,
       label: s.title,
       href: `#/sec/${s.id}`,
     }));
@@ -377,7 +483,7 @@
           ${items.map((it) => `
             <li>
               <a class="part-bullet-link" href="${it.href}">
-                <span class="part-dash" aria-hidden="true">-</span>
+                <span class="part-dash" aria-hidden="true">${String(it.number).padStart(2, '0')}</span>
                 <span class="part-bullet-text">${esc(it.label)}</span>
                 <span class="part-bullet-arrow" aria-hidden="true">›</span>
               </a>
@@ -391,31 +497,8 @@
   function renderHomeBody() {
     const body = $('#home-body');
     if (!body) return;
-    const q = homeQuery.toLowerCase();
-
-    if (q) {
-      const hits = DB.curriculum.sections.filter((s) => {
-        const hay = (
-          s.title + ' ' + s.subtopics.join(' ') + ' ' + s.definition + ' ' +
-          (s.chapters || []).map((c) => c.heading + ' ' + c.bodyHtml).join(' ')
-        ).toLowerCase();
-        return hay.includes(q);
-      });
-      body.innerHTML = hits.length ? `
-        <div style="font-size:13.5px;color:var(--ink-muted);margin-bottom:12px">검색 결과 <strong>${hits.length}</strong>개 단원</div>
-        <div class="sec-grid">
-          ${hits.map((s) => {
-            const p = getPart(s.part);
-            return `
-              <a class="sec-card" href="#/sec/${s.id}">
-                <div class="sec-card-num">${esc(p.code)} · ${esc(p.title)}</div>
-                <h2 class="sec-card-title">${esc(s.title)}</h2>
-                <p class="sec-card-def">${esc(s.definition)}</p>
-              </a>
-            `;
-          }).join('')}
-        </div>
-      ` : `<div class="empty-box">검색어와 일치하는 단원이 없습니다.</div>`;
+    if (homeQuery) {
+      body.innerHTML = searchResults(normalize(homeQuery));
       return;
     }
 
@@ -423,6 +506,9 @@
     const rightParts = DB.curriculum.parts.filter((p) => p.id >= 5);
 
     body.innerHTML = `
+      <nav class="part-index" aria-label="파트 바로 가기">
+        ${DB.curriculum.parts.map(p => `<a href="#/part/${p.id}">${esc(p.title)}</a>`).join('')}
+      </nav>
       <div class="part-columns">
         <div class="part-col">
           ${leftParts.map(renderPartCardHtml).join('')}
@@ -466,6 +552,14 @@
             <a href="#/part/${part.id}">${esc(part.code)} ${esc(part.title)}</a> ›
             <strong>${esc(sec.title)}</strong>
           </div>
+          ${tab === 'concept' ? `
+            <select id="chapter-index" aria-label="이 단원의 목차">
+              <option value="">단원 목차</option>
+              <option value="start">핵심 정의</option>
+              ${sec.chapters.map((ch, i) => `<option value="${i + 1}">${i + 1}. ${esc(ch.label)}</option>`).join('')}
+              <option value="memo">핵심 정리표</option>
+              <option value="notes">시험 포인트와 용어 비교</option>
+            </select>` : ''}
         </div>
       </div>
 
@@ -474,7 +568,7 @@
         <h1 class="sec-h1">${esc(sec.title)}</h1>
       </div>
 
-      <div class="stage-tabs cols-${tabCnt}" role="tablist">
+      <div class="stage-tabs cols-${tabCnt}" role="group" aria-label="단원 자료">
         ${videos.length ? `<button type="button" class="stage-tab ${tab === 'video' ? 'on' : ''}" data-tab="video">영상 학습 (${videos.length})</button>` : ''}
         <button type="button" class="stage-tab ${tab === 'concept' ? 'on' : ''}" data-tab="concept">개념 학습</button>
         <button type="button" class="stage-tab ${tab === 'quiz' ? 'on' : ''}" data-tab="quiz">연습 문제 (${secQuizzes.length})</button>
@@ -488,8 +582,9 @@
       </div>
     `;
 
-    $('#gps-home').addEventListener('click', () => { location.hash = '#/'; });
+    $('#gps-home').addEventListener('click', () => { homeQuery = ''; location.hash = '#/'; });
     $$('.stage-tab', app).forEach((t) => {
+      t.setAttribute('aria-pressed', String(t.dataset.tab === tab));
       t.addEventListener('click', () => {
         location.hash = `#/sec/${sec.id}?tab=${t.dataset.tab}`;
       });
@@ -500,10 +595,26 @@
       renderVideoStage(sec, videos, body);
     } else if (tab === 'concept') {
       renderConceptStage(sec, body);
-      if (jumpCh) {
-        const chEl = $(`#ch-${jumpCh}`, body);
-        if (chEl) requestAnimationFrame(() => chEl.scrollIntoView({ behavior: 'smooth', block: 'start' }));
-      }
+      const jump = id => {
+        const target = document.getElementById(`ch-${id}`);
+        if (!target) return;
+        target.tabIndex = -1;
+        target.focus({ preventScroll: true });
+        target.scrollIntoView({ block: 'start' });
+      };
+      $('#chapter-index').addEventListener('change', e => {
+        const id = e.target.value;
+        e.target.value = '';
+        if (id) jump(id);
+      });
+      $$('[data-jump]', body).forEach(a => {
+        a.addEventListener('click', e => {
+          if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+          e.preventDefault();
+          jump(a.dataset.jump);
+        });
+      });
+      if (jumpCh) requestAnimationFrame(() => { if (body.isConnected) jump(jumpCh); });
     } else {
       renderQuizStage(sec, secQuizzes, body);
     }
@@ -591,6 +702,14 @@
     draw();
   }
 
+  const overflowObserver = new ResizeObserver(entries => {
+    for (const {target} of entries) {
+      const scrolls = target.scrollWidth > target.clientWidth + 3;
+      target.classList.toggle('is-scroll', scrolls);
+      target.tabIndex = scrolls ? 0 : -1;
+    }
+  });
+
   function renderConceptStage(sec, body) {
     const chapters = sec.chapters || [];
     const checks = sec.checks || [];
@@ -600,13 +719,18 @@
       <section class="tb-chapter" id="ch-${ci + 1}">
         <div class="tb-ch-hd">
           <span class="tb-ch-num">${esc(ch.num || String(ci + 1))}</span>
-          <h2 class="tb-ch-title">${esc(ch.heading)}</h2>
-        </div>
-        ${ch.story && ch.story.body ? `
-          <div class="tb-story">
-            <div class="tb-story-hd">보안이야기 · ${esc(ch.story.title || '쉬운 비유')}</div>
-            <div class="tb-story-body">${fmtLines(ch.story.body)}</div>
+          <div>
+            <h2 class="tb-ch-title">${esc(ch.label)}</h2>
+            <div class="chapter-subject">${ch.heading === ch.label ? '' : esc(ch.heading)}</div>
           </div>
+        </div>
+        <div class="chapter-intro">${fmtLines(ch.intro)}</div>
+        <div class="distinction"><strong>구분 포인트</strong>${fmtLines(ch.distinction)}</div>
+        ${ch.story && ch.story.body ? `
+          <details class="tb-story">
+            <summary class="tb-story-hd">예시로 이해하기 · ${esc(ch.story.title || '쉬운 비유')}</summary>
+            <div class="tb-story-body">${fmtLines(ch.story.body)}</div>
+          </details>
         ` : ''}
         <div class="tb-ch-body">${ch.bodyHtml || ''}</div>
         ${ch.diagramSvg ? `<div class="tb-diagram">${ch.diagramSvg}</div>` : ''}
@@ -616,19 +740,19 @@
     body.innerHTML = `
       <div class="tb-layout">
         <div class="tb-main">
-          <div class="card-box def-box">
-            <div class="box-hd">핵심 정의</div>
+          <div class="card-box def-box" id="ch-start">
+            <h2 class="box-hd">핵심 정의</h2>
             <div style="line-height:1.82">${fmtLines(sec.definition)}</div>
           </div>
 
           ${chaptersHtml}
 
-          <div class="card-box memo-box">
-            <div class="box-hd">이건 외우자 !</div>
+          <div class="card-box memo-box" id="ch-memo">
+            <h2 class="box-hd">핵심 정리표</h2>
             ${sec.memoTables && sec.memoTables.length ? sec.memoTables.map((t) => `
               <div class="memo-tbl-block">
-                ${t.caption ? `<div class="memo-tbl-cap">${esc(t.caption)}</div>` : ''}
                 <table class="memo-tbl">
+                  ${t.caption ? `<caption class="memo-tbl-cap">${esc(t.caption)}</caption>` : ''}
                   <thead>
                     <tr>${(t.headers || []).map((h) => `<th>${esc(h)}</th>`).join('')}</tr>
                   </thead>
@@ -650,7 +774,7 @@
             <div class="card-box">
               <div class="box-hd" style="color:var(--ink-strong)">주의 포인트</div>
               <ul class="clean-list">
-                ${sec.cautions.map((c) => `<li>${esc(c)}</li>`).join('')}
+                ${sec.cautions.map((c) => `<li>${fmtLines(c)}</li>`).join('')}
               </ul>
             </div>
           ` : ''}
@@ -660,46 +784,59 @@
           </div>
         </div>
 
-        <aside class="tb-aside" aria-label="교과서 보조 노트">
+        <aside class="tb-aside" aria-label="단원 안내">
+          <nav class="aside-card side-index" aria-label="소주제 바로 가기">
+            <h2 class="aside-hd">이 단원의 목차</h2>
+            <ol class="aside-toc">
+              ${chapters.map((ch, i) => `<li><a href="#/sec/${sec.id}?ch=${i+1}" data-jump="${i+1}">${i+1}. ${esc(ch.label)}</a></li>`).join('')}
+              <li><a href="#/sec/${sec.id}?ch=memo" data-jump="memo">핵심 정리표 →</a></li>
+            </ol>
+          </nav>
+          <div id="ch-notes">
+          <details class="aside-card">
+            <summary>단원 범위</summary>
+            ${fmtLines(sec.scope)}
+          </details>
           ${sec.mentor ? `
             <div class="aside-card mentor">
-              <div class="aside-hd">학습 멘토</div>
+              <div class="aside-hd">학습 안내</div>
               <div>${fmtLines(sec.mentor)}</div>
             </div>
           ` : ''}
           ${checks.length ? `
             <div class="aside-card checks">
-              <div class="aside-hd">중요 Check!</div>
+              <div class="aside-hd">시험 포인트</div>
               <ul class="clean-list" style="gap:7px">
-                ${checks.map((c) => `<li>${esc(c)}</li>`).join('')}
+                ${checks.map((c) => `<li>${fmtLines(c)}</li>`).join('')}
               </ul>
             </div>
           ` : ''}
           ${simTerms.length ? `
             <div class="aside-card">
-              <div class="aside-hd" style="color:var(--def-hd)">유사 용어 정리</div>
+              <div class="aside-hd" style="color:var(--def-hd)">헷갈리는 용어 비교</div>
               <div class="aside-terms">
                 ${simTerms.map(([k, v]) => `
                   <div>
                     <div class="aside-term-k">${esc(k)}</div>
-                    <div class="aside-term-v">${esc(v)}</div>
+                    <div class="aside-term-v">${fmtLines(v)}</div>
                   </div>
                 `).join('')}
               </div>
             </div>
           ` : ''}
+          </div>
         </aside>
       </div>
     `;
 
-    $$('[data-jump]', body).forEach((a) => {
-      a.addEventListener('click', (e) => {
-        e.preventDefault();
-        const target = $(`#${a.dataset.jump}`, body);
-        if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      });
-    });
     wireContent(body);
+    for (const el of $$('.table-wrap, .tb-diagram, .tb-code', body)) {
+      el.tabIndex = 0;
+      el.setAttribute('role', 'region');
+      el.setAttribute('aria-label', el.querySelector('caption')?.textContent ||
+        (el.classList.contains('table-wrap') ? '비교표' : '도식 또는 코드 예시'));
+      overflowObserver.observe(el);
+    }
   }
 
   function renderQuizStage(sec, quizzes, body) {
@@ -712,7 +849,7 @@
 
     body.innerHTML = `
       <div class="q-bar">
-        <div id="sq-stat" style="font-weight:700;color:var(--ink-strong)">총 ${quizzes.length}문제 · 선택 즉시 정답과 해설이 표시됩니다.</div>
+        <div id="sq-stat" role="status" style="font-weight:700;color:var(--ink-strong)">총 ${quizzes.length}문제 · 선택 즉시 정답과 해설이 표시됩니다.</div>
         <button type="button" class="btn" id="sq-reset">다시 풀기</button>
       </div>
       <div>
@@ -732,7 +869,7 @@
               `).join('')}
             </div>
             <div class="q-exp" id="qe-${qi}" hidden>
-              <strong>정답: ${CIRC[q.answer]}</strong><br>${esc(q.exp || '개념 학습 탭에서 관련 내용을 확인해 보세요.')}
+              <strong>정답: ${CIRC[q.answer]}</strong><br>${fmtLines(q.exp || '개념 학습 탭에서 관련 내용을 확인해 보세요.')}
             </div>
           </article>
         `).join('')}
@@ -770,7 +907,7 @@
   }
 
   // =========================================================================
-  // VIEW 4: 모의고사 — 단일화된 모의고사 1회 ~ 9회 목록 + OMR 응시
+  // VIEW 4: 모의고사 — 단일화된 모의고사 1회 ~ 5회 목록 + OMR 응시
   // =========================================================================
   function stopCbtTimer() {
     if (CBT_TIMER) { clearInterval(CBT_TIMER); CBT_TIMER = null; }
@@ -1017,7 +1154,7 @@
                   </div>
                 `).join('')}
               </div>
-              ${q.exp ? `<div class="q-exp"><strong>해설:</strong> ${esc(q.exp)}</div>` : ''}
+              ${q.exp ? `<div class="q-exp"><strong>해설:</strong> ${fmtLines(q.exp)}</div>` : ''}
             </article>
           `;
         }).join('') : `<div class="empty-box">모든 문제를 맞혔습니다!</div>`}
@@ -1030,7 +1167,7 @@
 
   // Keyboard shortcuts during Mock Exam Runner (1-4 answer, ArrowLeft/ArrowRight nav)
   document.addEventListener('keydown', (e) => {
-    if (!ACTIVE_CBT || ACTIVE_CBT.submitted) return;
+    if (!ACTIVE_CBT || ACTIVE_CBT.submitted || !$('#cbt-timer')) return;
     if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
     if (['1', '2', '3', '4'].includes(e.key)) {
       ACTIVE_CBT.answers[ACTIVE_CBT.cur] = Number(e.key) - 1;
@@ -1047,13 +1184,15 @@
   // Floating Scroll-to-Top Button
   const topBtn = document.createElement('button');
   topBtn.type = 'button';
+  topBtn.tabIndex = -1;
   topBtn.className = 'scroll-top-btn';
   topBtn.setAttribute('aria-label', '맨 위로 이동');
   topBtn.title = '맨 위로';
   topBtn.textContent = '↑';
   document.body.appendChild(topBtn);
-  topBtn.addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
+  topBtn.addEventListener('click', () => window.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' }));
   window.addEventListener('scroll', () => {
+    topBtn.tabIndex = window.scrollY > 480 ? 0 : -1;
     topBtn.classList.toggle('show', window.scrollY > 480);
   }, { passive: true });
 
@@ -1061,6 +1200,7 @@
   // ROUTER & BOOTSTRAP
   // =========================================================================
   function route() {
+    overflowObserver.disconnect();
     hideTooltip();
     window.scrollTo(0, 0);
     const raw = (location.hash || '#/').replace(/^#\/?/, '');
