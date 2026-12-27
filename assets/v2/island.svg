@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 450 190" fill="none">
+  <!-- A quiet harbour, drawn for Study Island. -->
+  <circle cx="275" cy="88" r="62" fill="#f8bc66"/>
+  <path d="M2 138h447M23 148h380M138 161h294M203 175h109" stroke="#67b5b5" opacity=".6" stroke-width="1.5" stroke-linecap="round"/>
+  <path d="M55 138q55-43 99-29l41 12q72 6 120-15t111 32" fill="#58a7ac"/>
+  <path d="M93 139q23-19 78-28l33-21h45l39 19q59 5 92 30" fill="#255c69"/>
+  <path d="M111 139l69-23 49 4 46-14 77 33" fill="#327b82"/>
+  <path d="M155 139l57-27 35 11 39-4 38 20" fill="#163e51"/>
+  <path d="M219 53h21l8 58h-37z" fill="#f7f6df"/>
+  <path d="M217 69h25l2 14h-29z" fill="#dc714c"/>
+  <path d="M232 56h8l8 55h-12z" fill="#183c52" opacity=".18"/>
+  <path d="M215 54h29M220 51V37h19v14M229.5 28v-6" stroke="#123546" stroke-width="4"/>
+  <path d="M223 38h13v13h-13" fill="#ffcf72"/>
+  <path d="M214 37l15-12 16 12M225 110V99a5 5 0 0 1 10 0v11" fill="#173b4c"/>
+  <path d="M216 43L12 15v55l204-24" fill="#efc87d" opacity=".18"/>
+  <path d="M118 73q8-2 13 4 2-8 12-9m14-22q6-1 10 3 2-6 8-7m159 22q9-2 14 4 3-8 13-9" stroke="#529a9c" stroke-width="2.8" stroke-linecap="round"/>
+  <path d="M157 123l11-26 11 21m-1-4 14-37 12 33m82 11 14-35 13 35m-1 2 10-27 11 33" fill="#143e4c"/>
+  <path d="M79 140h310m-227 9h40m-9 6h66m-45 9h24m66-16h21" stroke="#7ccfc4" stroke-width="3.2" stroke-linecap="round"/>
+</svg>

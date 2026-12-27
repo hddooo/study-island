@@ -11,14 +11,18 @@
   <link rel="manifest" href="./manifest.json">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nanum+Gothic+Coding:wght@400;700&display=swap">
-  <link rel="stylesheet" href="./assets/v2/app.css?v=4.0.0">
+  <link rel="stylesheet" href="./assets/v2/app.css?v=4.1.0">
 </head>
 <body>
   <a class="skip" href="#app">본문으로 건너뛰기</a>
   <nav class="topbar" aria-label="주 메뉴">
     <div class="topbar-in">
       <a href="#/" class="brand" aria-label="Study Island 홈">
-        <span class="brand-dot">SI</span>
+        <svg class="brand-dot" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+          <circle cx="18" cy="10" r="6" fill="#f4b35e"/>
+          <path fill="currentColor" d="M2 12q9 0 15 6v15Q10 28 2 28zm32 0q-9 0-15 6v15q7-5 15-5z"/>
+          <path d="M6 18l7 3m17-3-7 3M6 23l7 3m17-3-7 3" stroke="var(--bar-bg)" stroke-width="1.8"/>
+        </svg>
         <span>Study Island</span>
       </a>
       <div class="nav-tabs" role="group" aria-label="학습 메뉴">
@@ -28,7 +32,12 @@
       <div class="top-actions">
         <button type="button" class="icon-btn" id="btn-font-m" aria-label="글자 작게" title="글자 작게">A-</button>
         <button type="button" class="icon-btn" id="btn-font-p" aria-label="글자 크게" title="글자 크게">A+</button>
-        <button type="button" class="icon-btn" id="btn-theme" aria-label="화면 테마 전환" title="테마 전환">라이트</button>
+        <button type="button" class="icon-btn" id="btn-theme" aria-label="화면 테마 전환" title="테마 전환">
+          <svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+            <g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></g>
+            <path class="moon" d="M21 14A9 9 0 0 1 10 3a9 9 0 1 0 11 11Z"/>
+          </svg>
+        </button>
       </div>
     </div>
   </nav>
@@ -39,6 +48,6 @@
 
   <div id="si-tooltip" role="tooltip" hidden></div>
 
-  <script src="./assets/v2/app.js?v=4.0.0"></script>
+  <script src="./assets/v2/app.js?v=4.1.0"></script>
 </body>
 </html>

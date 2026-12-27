@@ -1,5 +1,5 @@
 /* ==========================================================================
- * Study Island v4.0 — Clean Stateless Textbook & Mock Exam Engine
+ * Study Island v4.1 — Clean Stateless Textbook & Mock Exam Engine
  * - Top Nav: 이론 학습 | 모의고사 (Zero DB / Progress / Wrong-note Bloat)
  * - Hierarchy: 전체(7 PART 긴 카드 + 직행 목록) → 단원(개념 학습 · 연습 문제)
  * - Mock Exam: Unified 모의고사 1회 ~ 5회 (Zero artificial splits)
@@ -150,13 +150,12 @@
   let fontSize = Number(localStorage.getItem(FS_KEY)) || 17;
   function applyPrefs() {
     const savedTheme = localStorage.getItem(THEME_KEY) || 'dark';
-    if (savedTheme === 'light') {
-      document.documentElement.setAttribute('data-theme', 'light');
-      $('#btn-theme').textContent = '다크';
-    } else {
-      document.documentElement.removeAttribute('data-theme');
-      $('#btn-theme').textContent = '라이트';
-    }
+    const light = savedTheme === 'light';
+    if (light) document.documentElement.setAttribute('data-theme', 'light');
+    else document.documentElement.removeAttribute('data-theme');
+    const label = light ? '다크 테마로 전환' : '라이트 테마로 전환';
+    $('#btn-theme').title = label;
+    $('#btn-theme').setAttribute('aria-label', label);
     document.documentElement.style.setProperty('--fs', `${fontSize}px`);
   }
 
@@ -346,6 +345,7 @@
       w.className = 'table-wrap';
       tbl.parentNode.insertBefore(w, tbl);
       w.appendChild(tbl);
+      if (tbl.rows[0]?.cells.length === 2) tbl.classList.add('two-columns');
       // 긴 글이 든 칸은 좁은 화면에서도 읽을 수 있는 최소 폭을 준다 (CSS .td-long)
       $$('td', tbl).forEach((td) => {
         if (td.textContent.trim().length > 14) td.classList.add('td-long');
@@ -413,6 +413,38 @@
   }
 
   // =========================================================================
+  // Keep the part and chapter navigation in sync with the visible heading.
+  // Cache positions until the reading area resizes (font, viewport, details).
+  let stopTracking;
+  function trackHeadings(nav, article, targets) {
+    const links = $$('a', nav);
+    let positions = [];
+    let active = -1;
+    function update() {
+      const cursor = window.scrollY + Math.min(210, window.innerHeight * .35);
+      let next = 0;
+      positions.forEach((top, i) => { if (top <= cursor) next = i; });
+      if (window.scrollY + innerHeight >= document.documentElement.scrollHeight - 2) next = links.length - 1;
+      if (next === active) return;
+      links[active]?.removeAttribute('aria-current');
+      links[next]?.setAttribute('aria-current', 'location');
+      active = next;
+    }
+    function measure() {
+      positions = targets.map(el => el.getBoundingClientRect().top + window.scrollY);
+      update();
+    }
+    const observer = new ResizeObserver(measure);
+    observer.observe(article);
+    window.addEventListener('scroll', update, { passive: true });
+    measure();
+    stopTracking = () => {
+      observer.disconnect();
+      window.removeEventListener('scroll', update);
+      stopTracking = null;
+    };
+  }
+
   // VIEW 1: HOME — 7 PART 긴 카드 + 직행 항목 리스트 (하위 세부목차 제거)
   // =========================================================================
   function renderHome(scrollToPartId = null) {
@@ -425,9 +457,14 @@
       <section class="hero-strip library-head">
         <div>
           <h1 class="hero-title">정보보안 통합 학습</h1>
-          <p class="hero-sub">7개 파트 · 43개 단원 · 140개 소주제</p>
+          <p class="hero-sub">${DB.curriculum.parts.length}개 파트 · ${DB.curriculum.sections.length}개 단원 · ${DB.curriculum.sections.reduce((n, sec) => n + sec.chapters.length, 0)}개 소주제</p>
         </div>
-        <input type="search" class="search-input" id="toc-search" aria-label="단원, 용어, 본문 검색" placeholder="단원 · 용어 검색 (예: CIA, AES, Snort)" value="${esc(homeQuery)}">
+        <div class="library-search">
+          <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/>
+          </svg>
+          <input type="search" class="search-input" id="toc-search" aria-label="단원, 용어, 본문 검색" placeholder="단원·용어 검색 (CIA, AES)" value="${esc(homeQuery)}">
+        </div>
       </section>
       <div id="home-body"></div>
     `;
@@ -442,7 +479,10 @@
 
     if (scrollToPartId) {
       const target = document.getElementById(`part-${scrollToPartId}`);
-      if (target) target.scrollIntoView({ block: 'start' });
+      if (target) {
+        target.querySelector('a').focus({ preventScroll: true });
+        target.scrollIntoView({ block: 'start' });
+      }
     }
   }
 
@@ -475,7 +515,7 @@
         <a class="part-card-head" href="#/sec/${firstSec ? firstSec.id : 's01'}">
           <div class="part-card-top">
             <span class="part-code">${esc(part.code)}</span>
-            <span class="part-cnt">${items.length}개 항목</span>
+            <span class="part-cnt">${items.length}개 ${secs.length === 1 ? '소주제' : '단원'}</span>
           </div>
           <h2 class="part-name">${esc(part.title)}</h2>
         </a>
@@ -483,7 +523,7 @@
           ${items.map((it) => `
             <li>
               <a class="part-bullet-link" href="${it.href}">
-                <span class="part-dash" aria-hidden="true">${String(it.number).padStart(2, '0')}</span>
+                <span class="part-dash" aria-hidden="true">${secs.length === 1 ? '1.' : ''}${String(it.number).padStart(secs.length === 1 ? 1 : 2, '0')}</span>
                 <span class="part-bullet-text">${esc(it.label)}</span>
                 <span class="part-bullet-arrow" aria-hidden="true">›</span>
               </a>
@@ -495,6 +535,7 @@
   }
 
   function renderHomeBody() {
+    stopTracking?.();
     const body = $('#home-body');
     if (!body) return;
     if (homeQuery) {
@@ -502,22 +543,17 @@
       return;
     }
 
-    const leftParts = DB.curriculum.parts.filter((p) => p.id <= 4);
-    const rightParts = DB.curriculum.parts.filter((p) => p.id >= 5);
-
+    const parts = DB.curriculum.parts;
     body.innerHTML = `
-      <nav class="part-index" aria-label="파트 바로 가기">
-        ${DB.curriculum.parts.map(p => `<a href="#/part/${p.id}">${esc(p.title)}</a>`).join('')}
-      </nav>
-      <div class="part-columns">
-        <div class="part-col">
-          ${leftParts.map(renderPartCardHtml).join('')}
-        </div>
-        <div class="part-col">
-          ${rightParts.map(renderPartCardHtml).join('')}
-        </div>
+      <div class="catalog">
+        <nav class="part-index" aria-label="파트 바로 가기">
+          <h2>전체 목차</h2>
+          ${parts.map(p => `<a href="#/part/${p.id}"><span>${String(p.id).padStart(2, '0')}</span>${esc(p.title)}</a>`).join('')}
+        </nav>
+        <div class="part-columns">${parts.map(renderPartCardHtml).join('')}</div>
       </div>
     `;
+    trackHeadings($('.part-index'), $('.part-columns'), $$('.part-card'));
   }
 
   // =========================================================================
@@ -541,6 +577,7 @@
     const app = $('#app');
     app.className = 'app-main';
 
+    app.classList.add('section-view', `view-${tab}`);
     const tabCnt = 2 + (videos.length ? 1 : 0);
 
     app.innerHTML = `
@@ -548,13 +585,18 @@
         <div class="gps-in">
           <button type="button" class="gps-back" id="gps-home">← 전체 단원</button>
           <div class="gps-crumb">
-            <a href="#/">전체</a> ›
+
             <a href="#/part/${part.id}">${esc(part.code)} ${esc(part.title)}</a> ›
             <strong>${esc(sec.title)}</strong>
           </div>
+          <div class="adjacent">
+            ${prevSec ? `<a href="#/sec/${prevSec.id}" title="이전 단원 · ${esc(prevSec.title)}" aria-label="이전 단원 · ${esc(prevSec.title)}">‹</a>` : ''}
+            <span>${sec.secNum} / ${DB.curriculum.sections.length}</span>
+            ${nextSec ? `<a href="#/sec/${nextSec.id}" title="다음 단원 · ${esc(nextSec.title)}" aria-label="다음 단원 · ${esc(nextSec.title)}">›</a>` : ''}
+          </div>
           ${tab === 'concept' ? `
             <select id="chapter-index" aria-label="이 단원의 목차">
-              <option value="">단원 목차</option>
+              <option value="">목차</option>
               <option value="start">핵심 정의</option>
               ${sec.chapters.map((ch, i) => `<option value="${i + 1}">${i + 1}. ${esc(ch.label)}</option>`).join('')}
               <option value="memo">핵심 정리표</option>
@@ -564,7 +606,7 @@
       </div>
 
       <div class="sec-hero">
-        <div class="sec-eyebrow">${esc(part.code)} · ${esc(part.title)}</div>
+        <div class="sec-eyebrow">${esc(part.code)} · ${esc(part.title)} <span>${sec.secNum}단원</span></div>
         <h1 class="sec-h1">${esc(sec.title)}</h1>
       </div>
 
@@ -577,8 +619,8 @@
       <div id="stage-body"></div>
 
       <div class="sec-footer-nav">
-        ${prevSec ? `<a class="btn" href="#/sec/${prevSec.id}">← ${esc(prevSec.title)}</a>` : '<span></span>'}
-        ${nextSec ? `<a class="btn btn-primary" href="#/sec/${nextSec.id}">${esc(nextSec.title)} →</a>` : '<a class="btn btn-primary" href="#/cbt">모의고사 풀기 →</a>'}
+        ${prevSec ? `<a class="btn" href="#/sec/${prevSec.id}"><small>← 이전 단원</small>${esc(prevSec.title)}</a>` : '<span></span>'}
+        ${nextSec ? `<a class="btn btn-primary" href="#/sec/${nextSec.id}"><small>다음 단원 →</small>${esc(nextSec.title)}</a>` : '<a class="btn btn-primary" href="#/cbt">모의고사 풀기 →</a>'}
       </div>
     `;
 
@@ -595,6 +637,7 @@
       renderVideoStage(sec, videos, body);
     } else if (tab === 'concept') {
       renderConceptStage(sec, body);
+      trackHeadings($('.side-index'), $('.tb-main'), $$('.tb-chapter, #ch-memo'));
       const jump = id => {
         const target = document.getElementById(`ch-${id}`);
         if (!target) return;
@@ -637,13 +680,13 @@
       const posterUrl = `./assets/videos/posters/${srcSlug}.jpg`;
 
       body.innerHTML = `
-        <div class="video-card">
+        <div class="video-layout"><div class="video-card">
           <div class="video-head">
             <div>
               <div class="video-eyebrow">핵심 요약 영상 ${videos.length > 1 ? `${curIdx + 1} / ${videos.length}` : ''}</div>
               <h2 class="video-title">${esc(v.title)}</h2>
             </div>
-            <span class="part-cnt">${esc(v.duration)}</span>
+            <span class="duration">${esc(v.duration)}</span>
           </div>
 
           <div class="video-frame ${usePortrait ? 'portrait' : ''}">
@@ -667,7 +710,7 @@
                   <img class="video-thumb" src="./assets/videos/posters/${esc(item.slug)}.jpg" alt="${esc(item.title)}" loading="lazy">
                   <div class="video-item-meta">
                     <div class="video-item-title">${esc(item.title)}</div>
-                    <div class="video-item-dur">${esc(item.duration)}${i === curIdx ? ' · 재생 중' : ''}</div>
+                    <div class="video-item-dur">${esc(item.duration)}${i === curIdx ? ' · 선택됨' : ''}</div>
                   </div>
                 </button>
               `).join('')}
@@ -675,6 +718,7 @@
           </div>
         ` : ''}
 
+        </div>
         <div style="display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap;margin-top:18px">
           <a class="btn btn-primary" href="#/sec/${sec.id}?tab=concept">개념 학습 읽기 →</a>
         </div>
@@ -695,6 +739,9 @@
         b.addEventListener('click', () => {
           curIdx = Number(b.dataset.vi);
           draw();
+          const video = $('#si-video');
+          video.focus({ preventScroll: true });
+          if (video.getBoundingClientRect().top < 0) video.scrollIntoView({ block: 'center' });
         });
       });
     }
@@ -705,6 +752,10 @@
   const overflowObserver = new ResizeObserver(entries => {
     for (const {target} of entries) {
       const scrolls = target.scrollWidth > target.clientWidth + 3;
+      if (target.classList.contains('table-wrap')) {
+        const first = target.querySelector('tbody tr > :first-child');
+        target.classList.toggle('pin-column', scrolls && first && first.offsetWidth <= target.clientWidth * .42);
+      }
       target.classList.toggle('is-scroll', scrolls);
       target.tabIndex = scrolls ? 0 : -1;
     }
@@ -758,7 +809,7 @@
                   </thead>
                   <tbody>
                     ${(t.rows || []).map((row) => `
-                      <tr>${row.map((cell, ci) => `<td>${ci === 0 ? `<strong>${esc(cell)}</strong>` : esc(cell)}</td>`).join('')}</tr>
+                      <tr>${row.map((cell, ci) => ci === 0 ? `<th scope="row">${esc(cell)}</th>` : `<td>${esc(cell)}</td>`).join('')}</tr>
                     `).join('')}
                   </tbody>
                 </table>
@@ -849,7 +900,7 @@
 
     body.innerHTML = `
       <div class="q-bar">
-        <div id="sq-stat" role="status" style="font-weight:700;color:var(--ink-strong)">총 ${quizzes.length}문제 · 선택 즉시 정답과 해설이 표시됩니다.</div>
+        <div id="sq-stat" role="status">총 ${quizzes.length}문제 <span>선택하면 정답과 해설이 열립니다.</span></div>
         <button type="button" class="btn" id="sq-reset">다시 풀기</button>
       </div>
       <div>
@@ -859,8 +910,8 @@
               <span>문제 ${qi + 1} / ${quizzes.length}</span>
               <span id="qs-${qi}"></span>
             </div>
-            <p class="q-stem">${esc(q.stem)}</p>
-            <div class="choices">
+            <p class="q-stem" id="stem-${qi}">${esc(q.stem)}</p>
+            <div class="choices" role="group" aria-labelledby="stem-${qi}">
               ${q.choices.map((c, ci) => `
                 <button type="button" class="choice-btn" data-qi="${qi}" data-ci="${ci}">
                   <span class="c-num">${ci + 1}</span>
@@ -889,6 +940,8 @@
         const card = $(`[data-qi="${qi}"]`, body);
         $$('.choice-btn', card).forEach((cb) => {
           const idx = Number(cb.dataset.ci);
+          cb.setAttribute('aria-disabled', 'true');
+          cb.setAttribute('aria-pressed', String(idx === ci));
           if (idx === q.answer) cb.classList.add('ok');
           else if (idx === ci && !isOk) cb.classList.add('ng');
         });
@@ -903,7 +956,10 @@
       });
     });
 
-    $('#sq-reset').addEventListener('click', () => renderQuizStage(sec, quizzes, body));
+    $('#sq-reset').addEventListener('click', () => {
+      renderQuizStage(sec, quizzes, body);
+      $('#sq-reset').focus({ preventScroll: true });
+    });
   }
 
   // =========================================================================
@@ -911,6 +967,58 @@
   // =========================================================================
   function stopCbtTimer() {
     if (CBT_TIMER) { clearInterval(CBT_TIMER); CBT_TIMER = null; }
+    window.removeEventListener('beforeunload', warnOnUnload);
+    document.removeEventListener('visibilitychange', syncExamTime);
+    window.removeEventListener('pageshow', syncExamTime);
+  }
+
+  function warnOnUnload(event) {
+    event.preventDefault();
+    event.returnValue = true;
+  }
+
+  // Derive the display from the deadline even when a native dialog or an
+  // inactive browser tab delays a tick. An expired attempt is graded once.
+  function syncExamTime() {
+    const exam = ACTIVE_CBT;
+    if (!exam || exam.submitted) return;
+    exam.remainingSec = Math.max(0, Math.ceil((exam.deadline - Date.now()) / 1000));
+    const clock = $('#cbt-timer');
+    if (clock) clock.textContent = formatTime(exam.remainingSec);
+    if (!exam.remainingSec) submitCbt();
+  }
+
+  function leaveExam() {
+    if (!ACTIVE_CBT || ACTIVE_CBT.submitted) return true;
+    const focus = document.activeElement;
+    const leave = confirm('모의고사를 종료할까요? 나가면 답안과 검토 표시가 사라집니다.');
+    syncExamTime();
+    if (!leave || ACTIVE_CBT.submitted) {
+      if (focus.isConnected) focus.focus({ preventScroll: true });
+      return false;
+    }
+    stopCbtTimer();
+    ACTIVE_CBT = null;
+    return true;
+  }
+
+  // Ask before internal navigation so cancellation leaves the history intact.
+  document.addEventListener('click', event => {
+    if (!ACTIVE_CBT || ACTIVE_CBT.submitted) return;
+    const link = event.target.closest('.brand, [data-route="home"]');
+    if (link?.matches('a') && (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)) return;
+    syncExamTime();
+    if (ACTIVE_CBT.submitted || (link && !leaveExam())) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+  }, true);
+
+  function installExamTimer() {
+    window.addEventListener('beforeunload', warnOnUnload);
+    document.addEventListener('visibilitychange', syncExamTime);
+    window.addEventListener('pageshow', syncExamTime);
+    CBT_TIMER = setInterval(syncExamTime, 1000);
   }
 
   function renderCbtHub() {
@@ -920,25 +1028,25 @@
     const app = $('#app');
     app.className = 'app-main';
 
+    app.classList.add('exam-list');
+    window.scrollTo(0, 0);
     const totalQ = DB.cbtSets.reduce((acc, s) => acc + s.questions.length, 0);
 
     app.innerHTML = `
-      <section class="hero-strip">
+      <section class="exam-header">
         <div>
           <h1 class="hero-title">모의고사</h1>
-          <p class="hero-sub">총 ${DB.cbtSets.length}회 · ${totalQ}문제 · 타이머 · OMR 답안판 · 즉시 채점 및 관련 단원 복습</p>
+          <p class="hero-sub">총 ${DB.cbtSets.length}회 · ${totalQ}문제</p>
         </div>
+        <p>5과목 × 20문제 · OMR 답안판 · 제출 후 채점 및 해설</p>
       </section>
-
       <div class="cbt-grid">
         ${DB.cbtSets.map((s, idx) => `
           <article class="cbt-card">
-            <div style="font-size:12px;font-weight:700;color:var(--accent)">${s.questions.length}문제 · ${s.timeMinutes}분</div>
-            <h3>모의고사 ${idx + 1}회</h3>
-            <p>5과목 × 20문제 균등 · 전 문제 해설 포함</p>
-            <div style="margin-top:auto;padding-top:6px">
-              <button type="button" class="btn btn-primary" style="width:100%" data-start-idx="${idx}">응시 시작</button>
-            </div>
+            <span class="exam-number" aria-hidden="true">${String(idx + 1).padStart(2, '0')}</span>
+            <h2>모의고사 ${idx + 1}회</h2>
+            <span class="exam-info">${s.questions.length}문제 · ${s.timeMinutes}분</span>
+            <button type="button" class="btn btn-primary" aria-label="모의고사 ${idx + 1}회 응시 시작" data-start-idx="${idx}">응시 시작 <span aria-hidden="true">→</span></button>
           </article>
         `).join('')}
       </div>
@@ -962,16 +1070,11 @@
       bookmarks: {},
       cur: 0,
       remainingSec: minutes * 60,
+      deadline: Date.now() + minutes * 60000,
       submitted: false,
       result: null,
     };
-    CBT_TIMER = setInterval(() => {
-      if (!ACTIVE_CBT || ACTIVE_CBT.submitted) return;
-      ACTIVE_CBT.remainingSec -= 1;
-      const tEl = $('#cbt-timer');
-      if (tEl) tEl.textContent = formatTime(ACTIVE_CBT.remainingSec);
-      if (ACTIVE_CBT.remainingSec <= 0) submitCbt();
-    }, 1000);
+    installExamTimer();
     renderCbtRunner();
   }
 
@@ -985,32 +1088,34 @@
     if (ACTIVE_CBT.submitted) { renderCbtResult(); return; }
 
     const app = $('#app');
-    app.className = 'app-main';
     const c = ACTIVE_CBT;
     const q = c.questions[c.cur];
     const sel = c.answers[c.cur];
     const answeredCnt = Object.keys(c.answers).length;
+    app.className = 'app-main exam-run';
+
+    const oldScroll = $('.omr-grid', app)?.scrollTop || 0;
 
     app.innerHTML = `
-      <div class="hero-strip" style="padding:14px 18px">
+      <div class="exam-bar">
         <div>
-          <div style="font-size:13px;color:var(--accent);font-weight:800">${esc(c.title)}</div>
-          <div style="font-size:13.5px;color:var(--ink-muted)">진행 ${answeredCnt} / ${c.questions.length}문제</div>
+          <h1>${esc(c.title)}</h1>
+          <button type="button" class="exam-status" aria-controls="omr-grid">답안판 <span>${answeredCnt} / ${c.questions.length}</span> ↓</button>
         </div>
+        <div class="time-box"><span>남은 시간</span><strong class="omr-timer" id="cbt-timer">${formatTime(c.remainingSec)}</strong></div>
         <button type="button" class="btn" id="cbt-exit">목록으로</button>
       </div>
-
-      <div class="cbt-runner">
+      <div class="cbt-runner" data-question="${c.cur}">
         <div>
           <article class="q-card">
             <div class="q-meta">
               <span><strong>${c.cur + 1}번</strong> / ${c.questions.length}</span>
-              <button type="button" class="flag-btn ${c.bookmarks[c.cur] ? 'mark-on' : ''}" id="cbt-bm">검토 표시 ★</button>
+              <button type="button" class="flag-btn ${c.bookmarks[c.cur] ? 'mark-on' : ''}" id="cbt-bm" aria-pressed="${Boolean(c.bookmarks[c.cur])}">${c.bookmarks[c.cur] ? '★ 검토 표시됨' : '☆ 검토 표시'}</button>
             </div>
-            <p class="q-stem">${esc(q.stem)}</p>
-            <div class="choices">
+            <p class="q-stem" id="exam-stem" tabindex="-1">${esc(q.stem)}</p>
+            <div class="choices" role="group" aria-labelledby="exam-stem">
               ${q.choices.map((ch, ci) => `
-                <button type="button" class="choice-btn ${sel === ci ? 'sel' : ''}" data-ci="${ci}">
+                <button type="button" class="choice-btn ${sel === ci ? 'sel' : ''}" aria-pressed="${sel === ci}" data-ci="${ci}">
                   <span class="c-num">${ci + 1}</span>
                   <span>${esc(ch)}</span>
                 </button>
@@ -1027,14 +1132,12 @@
         </div>
 
         <aside class="omr-panel">
-          <div class="omr-timer" id="cbt-timer">${formatTime(c.remainingSec)}</div>
-          <div style="font-size:12.5px;color:var(--ink-muted);margin-bottom:8px;display:flex;justify-content:space-between">
-            <span>OMR 답안판</span>
-            <span>${answeredCnt}/${c.questions.length}</span>
-          </div>
-          <div class="omr-grid">
+          <div class="omr-head"><strong>OMR 답안판</strong><span>${answeredCnt} / ${c.questions.length}</span></div>
+          <div class="omr-key"><span>● 답변</span><span>★ 검토</span></div>
+          <div class="omr-grid" id="omr-grid">
             ${c.questions.map((_, i) => `
-              <button type="button" class="omr-cell ${i === c.cur ? 'cur' : ''} ${c.answers[i] !== undefined ? 'ans' : ''} ${c.bookmarks[i] ? 'mark' : ''}" data-go="${i}">${i + 1}</button>
+              <button type="button" class="omr-cell ${i === c.cur ? 'cur' : ''} ${c.answers[i] !== undefined ? 'ans' : ''} ${c.bookmarks[i] ? 'mark' : ''}" data-go="${i}" aria-current="${i === c.cur ? 'step' : 'false'}"
+                aria-label="${i + 1}번, ${c.answers[i] !== undefined ? '답변 완료' : '미답'}${c.bookmarks[i] ? ', 검토 표시' : ''}">${i + 1}</button>
             `).join('')}
           </div>
           <button type="button" class="btn btn-primary" style="width:100%" id="cbt-submit">채점 및 제출</button>
@@ -1042,12 +1145,25 @@
       </div>
     `;
 
-    $('#cbt-exit').addEventListener('click', () => {
-      if (confirm('진행 중인 모의고사를 종료하고 목록으로 돌아갈까요?')) renderCbtHub();
+    const grid = $('#omr-grid');
+    grid.scrollTop = oldScroll;
+    const current = $('.omr-cell.cur', grid);
+    const delta = current.getBoundingClientRect().top - grid.getBoundingClientRect().top;
+    if (delta < 0 || delta + current.offsetHeight > grid.clientHeight) {
+      grid.scrollTop += delta - grid.clientHeight / 2 + current.offsetHeight / 2;
+    }
+    window.scrollTo(0, 0);
+    $('#exam-stem').focus({ preventScroll: true });
+    $('.exam-status').addEventListener('click', () => {
+      current.focus({ preventScroll: true });
+      current.scrollIntoView({ block: 'center' });
     });
-    $('#cbt-bm').addEventListener('click', () => { c.bookmarks[c.cur] = !c.bookmarks[c.cur]; renderCbtRunner(); });
+    $('#cbt-exit').addEventListener('click', () => {
+      if (leaveExam()) renderCbtHub();
+    });
+    $('#cbt-bm').addEventListener('click', () => { c.bookmarks[c.cur] = !c.bookmarks[c.cur]; updateResponse(c); });
     $$('.choice-btn', app).forEach((b) => {
-      b.addEventListener('click', () => { c.answers[c.cur] = Number(b.dataset.ci); renderCbtRunner(); });
+      b.addEventListener('click', () => { c.answers[c.cur] = Number(b.dataset.ci); updateResponse(c); });
     });
     $('#cbt-prev')?.addEventListener('click', () => { if (c.cur > 0) { c.cur -= 1; renderCbtRunner(); } });
     $('#cbt-next')?.addEventListener('click', () => { if (c.cur < c.questions.length - 1) { c.cur += 1; renderCbtRunner(); } });
@@ -1060,6 +1176,29 @@
       submitCbt();
     });
     $('#cbt-submit-inline')?.addEventListener('click', () => $('#cbt-submit').click());
+  }
+
+  // Keep the focused button, question and OMR scroll positions mounted.
+  function updateResponse(c) {
+    const selected = c.answers[c.cur];
+    const marked = Boolean(c.bookmarks[c.cur]);
+    const count = Object.keys(c.answers).length;
+    const flag = $('#cbt-bm');
+    flag.classList.toggle('mark-on', marked);
+    flag.setAttribute('aria-pressed', String(marked));
+    flag.textContent = marked ? '★ 검토 표시됨' : '☆ 검토 표시';
+    $$('.cbt-runner .choice-btn').forEach(btn => {
+      const chosen = Number(btn.dataset.ci) === selected;
+      btn.classList.toggle('sel', chosen);
+      btn.setAttribute('aria-pressed', String(chosen));
+    });
+    const cell = $('.omr-cell.cur');
+    cell.classList.toggle('mark', marked);
+    cell.classList.toggle('ans', selected !== undefined);
+    cell.setAttribute('aria-label', `${c.cur + 1}번, ${selected !== undefined ? '답변 완료' : '미답'}${marked ? ', 검토 표시' : ''}`);
+    $$('.exam-status span, .omr-head span').forEach(el => {
+      el.textContent = `${count} / ${c.questions.length}`;
+    });
   }
 
   function submitCbt() {
@@ -1092,6 +1231,8 @@
     const passed = score >= 60 && !hasLow;
     c.result = { score, correct, total: c.questions.length, passed, hasLow, subjList };
     renderCbtResult();
+    window.scrollTo(0, 0);
+    $('#score-title').focus({ preventScroll: true });
   }
 
   let cbtOnlyWrong = true;
@@ -1101,13 +1242,14 @@
     const c = ACTIVE_CBT;
     const r = c.result;
 
+    app.className = 'app-main exam-results';
     const reviewItems = c.questions
       .map((q, i) => ({ q, i, picked: c.answers[i], ok: c.answers[i] === q.answer }))
       .filter((x) => (!cbtOnlyWrong || !x.ok));
 
     app.innerHTML = `
       <div class="card-box" style="border-left:4px solid ${r.passed ? 'var(--ok-ink)' : 'var(--ng-ink)'}">
-        <div style="font-size:12.5px;color:var(--ink-muted);font-weight:700">${esc(c.title)} · 채점 완료</div>
+        <h1 id="score-title" tabindex="-1">${esc(c.title)} · 채점 완료</h1>
         <div style="display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin:6px 0 12px">
           <span style="font-size:34px;font-weight:900;color:${r.passed ? 'var(--ok-ink)' : 'var(--ng-ink)'}">${r.score}점</span>
           <span style="font-size:15px;font-weight:700;color:var(--ink-strong)">${r.correct} / ${r.total} 정답</span>
@@ -1119,7 +1261,7 @@
         <div style="display:flex;flex-direction:column;gap:10px;margin-top:12px">
           ${r.subjList.map((s) => `
             <div>
-              <div style="display:flex;justify-content:space-between;font-size:13.5px">
+              <div class="score-row">
                 <span><strong>${esc(s.name)}</strong> (${s.correct}/${s.total})</span>
                 <span style="font-weight:800;color:${s.score < 40 ? 'var(--ng-ink)' : 'var(--ok-ink)'}">${s.score}점</span>
               </div>
@@ -1131,7 +1273,7 @@
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:18px">
           <button type="button" class="btn btn-primary" id="res-hub">모의고사 목록으로</button>
           <button type="button" class="pill-btn ${cbtOnlyWrong ? 'on' : ''}" id="res-toggle-wrong" style="margin-left:auto">
-            ${cbtOnlyWrong ? `오답만 보기 (${r.total - r.correct})` : `전체 보기 (${r.total})`}
+            ${cbtOnlyWrong ? `전체 보기 (${r.total})` : `오답만 보기 (${r.total - r.correct})`}
           </button>
         </div>
       </div>
@@ -1143,7 +1285,7 @@
             <article class="q-card">
               <div class="q-meta">
                 <span><strong>${i + 1}번</strong> · <strong style="color:${ok ? 'var(--ok-ink)' : 'var(--ng-ink)'}">${ok ? '정답' : (picked === undefined ? '미답' : '오답')}</strong></span>
-                <a class="btn" style="height:26px;font-size:12px;padding:0 10px" href="#/sec/${sec.id}">${esc(sec.title)} 복습 →</a>
+                <a class="btn" href="#/sec/${sec.id}">${esc(sec.title)} 복습 →</a>
               </div>
               <p class="q-stem">${esc(q.stem)}</p>
               <div class="choices">
@@ -1162,16 +1304,19 @@
     `;
 
     $('#res-hub').addEventListener('click', () => renderCbtHub());
-    $('#res-toggle-wrong').addEventListener('click', () => { cbtOnlyWrong = !cbtOnlyWrong; renderCbtResult(); });
+    $('#res-toggle-wrong').addEventListener('click', () => { cbtOnlyWrong = !cbtOnlyWrong; renderCbtResult(); $('#res-toggle-wrong').focus({ preventScroll: true }); });
   }
 
   // Keyboard shortcuts during Mock Exam Runner (1-4 answer, ArrowLeft/ArrowRight nav)
   document.addEventListener('keydown', (e) => {
     if (!ACTIVE_CBT || ACTIVE_CBT.submitted || !$('#cbt-timer')) return;
     if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    syncExamTime();
+    if (ACTIVE_CBT.submitted) return;
     if (['1', '2', '3', '4'].includes(e.key)) {
       ACTIVE_CBT.answers[ACTIVE_CBT.cur] = Number(e.key) - 1;
-      renderCbtRunner();
+      updateResponse(ACTIVE_CBT);
     } else if (e.key === 'ArrowRight' && ACTIVE_CBT.cur < ACTIVE_CBT.questions.length - 1) {
       ACTIVE_CBT.cur += 1;
       renderCbtRunner();
@@ -1200,6 +1345,13 @@
   // ROUTER & BOOTSTRAP
   // =========================================================================
   function route() {
+    // Back/Forward has already changed the URL. Keep the mounted runner and
+    // restore its entry on cancel, including answers, focus and question.
+    if (ACTIVE_CBT && !ACTIVE_CBT.submitted && !leaveExam()) {
+      history.pushState(null, '', '#/cbt');
+      return;
+    }
+    stopTracking?.();
     overflowObserver.disconnect();
     hideTooltip();
     window.scrollTo(0, 0);
