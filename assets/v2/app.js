@@ -601,23 +601,24 @@
   }
 
 
-  // The scroll hint changes the region's height. Apply it after the observer
-  // has finished measuring this frame, and skip regions removed by a route.
-  const overflowObserver = new ResizeObserver(entries => {
-    requestAnimationFrame(() => {
-      const regions = entries.filter(({ target }) => target.isConnected).map(({ target }) => {
-        const scrolls = target.scrollWidth > target.clientWidth + 3;
-        const first = target.querySelector('tbody tr > :first-child');
-        const pinned = scrolls && first && first.offsetWidth <= target.clientWidth * .42;
-        return { target, scrolls, inset: pinned ? first.offsetWidth : 0 };
-      });
-      for (const { target, scrolls, inset } of regions) {
-        target.classList.toggle('pin-column', inset > 0);
-        target.classList.toggle('is-scroll', scrolls);
-        target.style.scrollPaddingInlineStart = (inset + 6) + 'px';
-        target.tabIndex = scrolls ? 0 : -1;
-      }
+  const bookRegions = '.table-wrap, .tb-diagram, .tb-code';
+  // Batch the reads before adding scroll hints, which change the book's height.
+  function updateOverflow(targets) {
+    const regions = targets.filter(target => target.isConnected).map(target => {
+      const scrolls = target.scrollWidth > target.clientWidth + 3;
+      const first = target.querySelector('tbody tr > :first-child');
+      const pinned = scrolls && first && first.offsetWidth <= target.clientWidth * .42;
+      return { target, scrolls, inset: pinned ? first.offsetWidth : 0 };
     });
+    for (const { target, scrolls, inset } of regions) {
+      target.classList.toggle('pin-column', inset > 0);
+      target.classList.toggle('is-scroll', scrolls);
+      target.style.scrollPaddingInlineStart = (inset + 6) + 'px';
+      target.tabIndex = scrolls ? 0 : -1;
+    }
+  }
+  const overflowObserver = new ResizeObserver(entries => {
+    requestAnimationFrame(() => updateOverflow(entries.map(entry => entry.target)));
   });
 
   // A sticky row header can conceal a focused term after native Tab scrolling.
@@ -722,7 +723,7 @@
     wireContent(body);
     let tableNumber = 0;
     let exampleNumber = 0;
-    for (const el of $$('.table-wrap, .tb-diagram, .tb-code', body)) {
+    for (const el of $$(bookRegions, body)) {
       el.setAttribute('role', 'region');
       const chapter = el.closest('.tb-chapter')?.querySelector('h3')?.textContent ||
         el.closest('.book-section').querySelector('h2').textContent;
@@ -1277,10 +1278,28 @@
     if (!target) { app.focus({ preventScroll: true }); return; }
     if (!target.matches('a')) target.tabIndex = -1;
     target.focus({ preventScroll: true });
-    // Table overflow hints can change the height of earlier paragraphs.
-    requestAnimationFrame(() => requestAnimationFrame(() => {
-      if (target.isConnected) target.scrollIntoView({ block: 'start' });
-    }));
+    // WebKit may deliver the first ResizeObserver batch after the scroll.
+    // Include all hints before alignment and allow one correction for late fonts.
+    const pending = new AbortController();
+    const { signal } = pending;
+    const stop = () => pending.abort();
+    for (const event of ['wheel', 'touchstart', 'pointerdown', 'keydown', 'hashchange']) {
+      window.addEventListener(event, stop, { capture: true, passive: true, signal });
+    }
+    target.addEventListener('blur', stop, { signal });
+    function align() {
+      if (signal.aborted || !target.isConnected) return;
+      if (app.classList.contains('view-concept')) updateOverflow($$(bookRegions, app));
+      target.scrollIntoView({ block: 'start', behavior: 'instant' });
+    }
+    requestAnimationFrame(() => {
+      align();
+      if (signal.aborted || document.fonts.status !== 'loading') return stop();
+      document.fonts.ready.then(() => requestAnimationFrame(() => {
+        align();
+        stop();
+      }));
+    });
   }
 
   function route() {
