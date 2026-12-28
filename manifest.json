@@ -1,7 +1,7 @@
 {
   "name": "Study Island — 정보보안 통합 학습",
   "short_name": "Study Island",
-  "description": "정보보안 중단원 7개 · 4지선다 447문제 · 요약 영상 · 경찰 경력채용 기출 18회와 해설",
+  "description": "정보보안 이론을 단원별로 공부하고 연습문제와 연도별 모의고사로 이해도를 확인하세요.",
   "lang": "ko",
   "id": "/",
   "start_url": "/",

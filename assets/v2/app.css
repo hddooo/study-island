@@ -1,5 +1,5 @@
 /* ==========================================================================
- * Study Island 4.3.0 — Reading, practice and exams
+ * Study Island 4.3.1 — Reading, practice and exams
  * Stateless Textbook Reader + Practice Quiz + Mock Exam (Zero DB Bloat)
  * ========================================================================== */
 
@@ -921,7 +921,6 @@ mark { color:var(--mark-ink); background:none; padding:0; font-weight:700; }
 .choice-btn[aria-disabled]:not(.ng,.ok):hover { background:var(--surface); border-color:var(--line-hi); }
 .q-exp { line-height:1.8; padding:16px 18px; }
 .exam-header { justify-content:space-between; gap:10px; flex-wrap:wrap; margin:4px 0 18px; }
-.exam-header > p { color:var(--ink-muted); margin:0; font-size:max(14px,.94em); }
 .exam-subjects { display:grid; grid-template-columns:1fr 1fr; margin:0 0 14px; }
 .exam-subjects button {
   color:var(--ink-muted); background:transparent; font-size:max(16px,1em); font-weight:600;
@@ -1014,9 +1013,8 @@ mark { color:var(--mark-ink); background:none; padding:0; font-weight:700; }
 }
 .review-topic:hover { text-decoration:underline; text-underline-offset:4px; }
 .score-summary, .result-actions { display:flex; flex-wrap:wrap; align-items:baseline; gap:6px 16px; }
-.score-summary { font-weight:600; }
+.score-summary { font-weight:600; margin-bottom:14px; }
 .score-summary strong { font-size:1.85em; color:var(--accent-strong); }
-.exam-score p { font-size:max(14px,.9em); margin:2px 0 14px; color:var(--ink-muted); }
 .result-actions { justify-content:space-between; gap:8px; }
 .result-title { font-size:1.1em; color:var(--ink-strong); margin:26px 0 12px; }
 .result-title span { color:var(--ink-muted); font-size:.85em; font-weight:500; }

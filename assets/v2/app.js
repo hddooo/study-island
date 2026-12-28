@@ -1,4 +1,4 @@
-/* Study Island v4.3.0 — Part-based textbook, practice and police recruitment exams. */
+/* Study Island v4.3.1 — Information security lessons and practice. */
 (() => {
   'use strict';
 
@@ -402,7 +402,7 @@
       });
       const tables = sec.memoTables.map(t => [t.caption, ...t.headers, ...t.rows.flat()].join(' '));
       rows.push({ id: 'memo', label: '핵심 정리표', title: searchField(''), text: searchField(tables.join(' ')) });
-      rows.push({ id: 'notes', label: '시험 포인트와 용어 비교', title: searchField(''),
+      rows.push({ id: 'notes', label: '핵심 포인트와 용어 비교', title: searchField(''),
         text: searchField([sec.mentor, ...sec.checks, ...sec.similarTerms.flat()].join(' ')) });
       return { sec, rows, text: searchField([sec.title, ...sec.subtopics, sec.scope, sec.definition, ...sec.cautions].join(' ')) };
     });
@@ -691,7 +691,7 @@
             <div class="study-block mentor">
               <h3 class="box-hd">학습 안내</h3>${fmtLines(sec.mentor)}
             </div>` : ''}
-          ${pointsHtml('시험 포인트', 'checks', sec.checks)}
+          ${pointsHtml('핵심 포인트', 'checks', sec.checks)}
           ${pointsHtml('주의 포인트', 'cautions', sec.cautions)}
           ${sec.similarTerms.length ? `
             <div class="study-block terms">
@@ -827,7 +827,7 @@
 
 
   // =========================================================================
-  // 경찰 경력채용 기출. 단과별 제한 시간은 문제지에 명시되어 있지 않다.
+  // 과목별 모의고사
   // =========================================================================
   function warnOnUnload(event) {
     event.preventDefault();
@@ -870,9 +870,8 @@
     app.innerHTML = `
       <header class="exam-header">
         <h1 class="hero-title" tabindex="-1">모의고사</h1>
-        <p>경찰 경력채용 하반기 기출 · 제출 후 채점과 해설</p>
       </header>
-      <div class="exam-subjects" role="group" aria-label="기출 과목">
+      <div class="exam-subjects" role="group" aria-label="과목 선택">
         ${subjects.map(subject => `
           <button type="button" data-subject="${esc(subject)}" aria-pressed="${selectedSubject === subject}"
             aria-controls="exam-years">${esc(subject)}</button>`).join('')}
@@ -882,10 +881,10 @@
     function showYears() {
       $('#exam-years').innerHTML = DB.cbtSets.map((set, i) => set.subject !== selectedSubject ? '' : `
         <button type="button" class="cbt-card" data-start-idx="${i}"
-          aria-label="${esc(set.title)} ${set.questions.length}문항${set.provisional ? ' 가답안 기준' : ''} 응시 시작">
+          aria-label="${esc(set.title)} ${set.questions.length}문항${set.provisional ? ' 가답안 기준' : ''} 문제 풀기">
           <strong>${set.year}년</strong>
           <span class="exam-info">${set.questions.length}문항${set.provisional ? ' · 가답안 기준' : ''}</span>
-          <span class="start-label">응시 시작 <span aria-hidden="true">→</span></span>
+          <span class="start-label">문제 풀기 <span aria-hidden="true">→</span></span>
         </button>`).join('');
     }
     showYears();
@@ -1028,7 +1027,7 @@
             <button type="button" class="btn" id="cbt-prev" ${c.cur === 0 ? 'disabled' : ''}>← 이전</button>
             ${c.cur < c.questions.length - 1
               ? `<button type="button" class="btn btn-primary" id="cbt-next">다음 문제 →</button>`
-              : `<button type="button" class="btn btn-primary" id="cbt-submit-inline">채점 및 제출</button>`}
+              : `<button type="button" class="btn btn-primary" id="cbt-submit-inline">채점하기</button>`}
           </div>
         </div>
 
@@ -1041,7 +1040,7 @@
                 aria-label="${i + 1}번, ${c.answers[i] !== undefined ? '답변 완료' : '미답'}${c.bookmarks[i] ? ', 검토 표시' : ''}">${i + 1}</button>
             `).join('')}
           </div>
-          <button type="button" class="btn btn-primary" style="width:100%" id="cbt-submit">채점 및 제출</button>
+          <button type="button" class="btn btn-primary" style="width:100%" id="cbt-submit">채점하기</button>
         </aside>
       </div>
     `;
@@ -1140,8 +1139,8 @@
           <strong>${r.score}점</strong>
           <span>${r.correct} / ${r.total} 정답</span>
           <span>오답 ${r.total - r.correct - r.blank} · 미답 ${r.blank}</span>
+          ${c.set.provisional ? '<span>가답안 기준</span>' : ''}
         </div>
-        <p>100점 환산 · ${esc(c.set.sourceTitle)} 기준</p>
         <div class="result-actions">
           <button type="button" class="btn" id="res-hub">모의고사 목록으로</button>
           ${r.correct > 0 && r.correct < r.total ? `<button type="button" class="btn btn-primary" id="res-toggle-wrong">
@@ -1157,7 +1156,6 @@
             <article class="q-card" data-exam-question="${q.id}">
               <div class="q-meta">
                 <span><strong>${q.qnum}번</strong> · <strong class="${ok ? 'correct' : 'incorrect'}">${ok ? '정답' : (picked === undefined ? '미답' : '오답')}</strong></span>
-                <span>문제지 ${q.page}쪽</span>
               </div>
               ${examQuestion(q, picked, true)}
               ${examExplanation(q, picked)}
