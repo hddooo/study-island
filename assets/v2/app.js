@@ -1,9 +1,4 @@
-/* ==========================================================================
- * Study Island v4.1.1 — Clean Stateless Textbook & Mock Exam Engine
- * - Top Nav: 이론 학습 | 모의고사 (Zero DB / Progress / Wrong-note Bloat)
- * - Hierarchy: 전체(7 PART 긴 카드 + 직행 목록) → 단원(개념 학습 · 연습 문제)
- * - Mock Exam: Unified 모의고사 1회 ~ 5회 (Zero artificial splits)
- * ========================================================================== */
+/* Study Island v4.2.0 — One textbook and one practice set per part. */
 (() => {
   'use strict';
 
@@ -20,7 +15,7 @@
 
   let DB = { curriculum: null, glossary: [], quizzes: {}, cbtSets: [] };
   let GLOSSARY_MAP = new Map();
-  let GLOSSARY_REGEX = null;
+  const glossaryPatterns = new Map();
   let GLOSSARY_STRICT = new Map(); // 짧은 대문자 약어(SET·ST·CA …)는 대소문자까지 일치할 때만 연결
   let ACTIVE_CBT = null;
   let resultSequence = 0;
@@ -211,10 +206,10 @@
   }
 
   function getPart(partId) {
-    return DB.curriculum.parts.find((p) => p.id === Number(partId)) || DB.curriculum.parts[0];
+    return DB.curriculum.parts.find((p) => p.id === Number(partId));
   }
   function getSection(secId) {
-    return DB.curriculum.sections.find((s) => s.id === secId) || DB.curriculum.sections[0];
+    return DB.curriculum.sections.find((s) => s.id === secId);
   }
 
   // 앞글자는 맞지만 뜻이 다른 단어 ('로그'인, '비트'코인)
@@ -230,7 +225,7 @@
   function buildGlossaryMatcher(glossary) {
     GLOSSARY_MAP = new Map();
     GLOSSARY_STRICT = new Map();
-    const patterns = [];
+    glossaryPatterns.clear();
     const seenPat = new Set();
     const escRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -251,6 +246,11 @@
       seenPat.add(low);
       if (/^[A-Z]{2,4}$/.test(clean)) GLOSSARY_STRICT.set(low, clean);
 
+      // A full part contains thousands of text nodes. Match only terms with
+      // the same two-letter prefix, keeping longest-first and word boundaries.
+      const prefix = low.slice(0, 2);
+      if (!glossaryPatterns.has(prefix)) glossaryPatterns.set(prefix, []);
+      const patterns = glossaryPatterns.get(prefix);
       const escaped = escRe(clean);
       // ASCII-only terms need strict alphanumeric boundary so "CA" doesn't match inside "SCADA" or "IP" inside "RIP"
       if (/^[A-Za-z0-9_./\-+ ]+$/.test(clean)) {
@@ -262,13 +262,15 @@
         patterns.push(`${head}${escaped}${tail}`);
       }
     }
-    GLOSSARY_REGEX = patterns.length ? new RegExp(patterns.join('|'), 'gi') : null;
+    for (const [prefix, patterns] of glossaryPatterns) {
+      glossaryPatterns.set(prefix, new RegExp(patterns.join('|'), 'iy'));
+    }
   }
 
   const TIP_SKIP_TAGS = new Set(['PRE', 'CODE', 'SVG', 'A', 'BUTTON', 'H1', 'H2', 'H3', 'H4', 'H5', 'SCRIPT', 'STYLE']);
 
   function linkTextNodesInScope(scopeEl, seenKeys) {
-    if (!GLOSSARY_REGEX) return;
+    if (!glossaryPatterns.size) return;
     const walker = document.createTreeWalker(scopeEl, NodeFilter.SHOW_TEXT, {
       acceptNode(node) {
         if (!node.nodeValue || !node.nodeValue.trim()) return NodeFilter.FILTER_REJECT;
@@ -276,8 +278,8 @@
         while (p && p !== scopeEl) {
           // SVG 요소의 tagName은 소문자이므로 대문자로 맞춰 비교 (SVG 안에 span을 넣으면 글자가 사라짐)
           if (TIP_SKIP_TAGS.has(p.tagName.toUpperCase())) return NodeFilter.FILTER_REJECT;
-          if (p !== scopeEl && p.classList.contains('tb-story')) return NodeFilter.FILTER_REJECT;
-          if (p.classList.contains('tip-anchor') || p.classList.contains('box-hd') || p.classList.contains('aside-hd') || p.classList.contains('tb-story-hd') || p.classList.contains('tb-ex-hd') || p.classList.contains('memo-tbl-cap')) {
+          if (p.classList.contains('tb-story') || p.classList.contains('chapter-subject')) return NodeFilter.FILTER_REJECT;
+          if (p.classList.contains('tip-anchor') || p.classList.contains('box-hd') || p.classList.contains('tb-story-hd') || p.classList.contains('tb-ex-hd') || p.classList.contains('memo-tbl-cap')) {
             return NodeFilter.FILTER_REJECT;
           }
           p = p.parentElement;
@@ -292,12 +294,17 @@
 
     for (const node of nodes) {
       const text = node.nodeValue;
-      GLOSSARY_REGEX.lastIndex = 0;
-      let match;
+      const lower = text.toLowerCase();
       let lastIdx = 0;
       let frag = null;
 
-      while ((match = GLOSSARY_REGEX.exec(text)) !== null) {
+      for (let i = 0; i + 1 < text.length; i++) {
+        const pattern = glossaryPatterns.get(lower.slice(i, i + 2));
+        if (!pattern) continue;
+        pattern.lastIndex = i;
+        const match = pattern.exec(text);
+        if (!match) continue;
+        i = pattern.lastIndex - 1;
         const hit = lookupTerm(match[0]);
         if (!hit || seenKeys.has(hit.key)) continue;
         seenKeys.add(hit.key);
@@ -313,7 +320,7 @@
         span.dataset.ttBody = hit.short;
         span.textContent = match[0];
         frag.appendChild(span);
-        lastIdx = match.index + match[0].length;
+        lastIdx = pattern.lastIndex;
       }
 
       if (frag) {
@@ -326,7 +333,7 @@
   function wireContent(container) {
     separateProse(container);
     // 1. Exact <mark>/<strong> matches first, tracking per-scope seen keys
-    const scopes = $$('.tb-chapter, .card-box, .aside-card, .tb-story', container);
+    const scopes = $$('.tb-chapter, .study-block, .tb-story', container);
     const targets = scopes.length ? scopes : [container];
 
     for (const scope of targets) {
@@ -409,78 +416,43 @@
     return index;
   }
 
+  // One search result per part. The outline is text, even for a precise match.
   function searchResults(q) {
     const terms = DB.glossary.filter(t => [t.key, ...t.aliases].some(a => normalize(a) === q));
     const keys = [...new Set([q, ...terms.map(t => normalize(t.key))])];
-    const hits = [];
+    const hits = new Map();
+    for (const part of DB.curriculum.parts) {
+      if (matchesField(searchField(part.title), q)) hits.set(part.id, { part, score: 3 });
+    }
     for (const {sec, rows, text} of searchIndex()) {
       const matches = rows.filter(row => keys.some(k => matchesField(row.title, k) || matchesField(row.text, k)));
       if (!matches.length && !keys.some(k => matchesField(text, k))) continue;
       const titleMatch = matchesField(searchField(sec.title), q);
       const best = matches.find(row => matchesField(row.title, q)) || (titleMatch ? null : matches[0]);
       const score = titleMatch ? 2 : best && matchesField(best.title, q) ? 1 : 0;
-      hits.push({ sec, best, score });
+      if (!hits.has(sec.part) || score > hits.get(sec.part).score) {
+        hits.set(sec.part, { part: getPart(sec.part), sec, best, score });
+      }
     }
-    hits.sort((a, b) => b.score - a.score);
     return `
       ${terms.map(t => `<div class="card-box def-box"><strong>${esc(t.key)}</strong>${fmtLines(t.short)}</div>`).join('')}
-      <div class="search-summary" role="status">${hits.length ? `관련 단원 ${hits.length}개` : '일치하는 단원이 없습니다. 다른 용어나 약어를 입력해 보세요.'}</div>
-      <div class="sec-grid">
-        ${hits.map(({sec, best}) => `
-          <a class="sec-card" href="#/sec/${sec.id}${best ? `?ch=${best.id}` : ''}">
-            <div class="sec-card-num">${esc(getPart(sec.part).code)} · ${esc(sec.title)}</div>
-            <h2 class="sec-card-title">${esc(best?.label || sec.title)} →</h2>
-            <p class="sec-card-def">${esc(best?.intro || sec.definition)}</p>
-          </a>`).join('')}
+      <p class="search-summary" role="status">${hits.size ? `관련 중단원 ${hits.size}개` : '일치하는 중단원이 없습니다. 다른 용어나 약어를 입력해 보세요.'}</p>
+      <div class="catalog">
+        ${[...hits.values()].sort((a, b) => b.score - a.score).map(({part, sec, best}) =>
+          renderPartCardHtml(part, sec, best)).join('')}
       </div>`;
   }
 
-  // =========================================================================
-  // Keep the part and chapter navigation in sync with the visible heading.
-  // Cache positions until the reading area resizes (font, viewport, details).
-  let stopTracking;
-  function trackHeadings(nav, article, targets) {
-    const links = $$('a', nav);
-    let positions = [];
-    let active = -1;
-    function update() {
-      const cursor = window.scrollY + Math.min(210, window.innerHeight * .35);
-      let next = 0;
-      positions.forEach((top, i) => { if (top <= cursor) next = i; });
-      if (window.scrollY + innerHeight >= document.documentElement.scrollHeight - 2) next = links.length - 1;
-      if (next === active) return;
-      links[active]?.removeAttribute('aria-current');
-      links[next]?.setAttribute('aria-current', 'location');
-      active = next;
-    }
-    function measure() {
-      positions = targets.map(el => el.getBoundingClientRect().top + window.scrollY);
-      update();
-    }
-    const observer = new ResizeObserver(measure);
-    observer.observe(article);
-    window.addEventListener('scroll', update, { passive: true });
-    measure();
-    stopTracking = () => {
-      observer.disconnect();
-      window.removeEventListener('scroll', update);
-      stopTracking = null;
-    };
-  }
-
-  // VIEW 1: HOME — 7 PART 긴 카드 + 직행 항목 리스트 (하위 세부목차 제거)
-  // =========================================================================
-  function renderHome(scrollToPartId = null) {
+  function renderHome() {
     stopCbtTimer();
     setActiveNav('home');
     const app = $('#app');
     app.className = 'app-main';
-
     app.innerHTML = `
-      <section class="hero-strip library-head">
+      <section class="library-head">
         <div>
           <h1 class="hero-title">정보보안 통합 학습</h1>
-          <p class="hero-sub">${DB.curriculum.parts.length}개 파트 · ${DB.curriculum.sections.length}개 단원 · ${DB.curriculum.sections.reduce((n, sec) => n + sec.chapters.length, 0)}개 소주제</p>
+          <p class="hero-sub">중단원 ${DB.curriculum.parts.length}개 · 4지선다 ${partQuestions(DB.curriculum.sections).length}문제</p>
         </div>
         <div class="library-search">
           <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2">
@@ -491,286 +463,143 @@
       </section>
       <div id="home-body"></div>
     `;
-
-    const searchEl = $('#toc-search');
-    searchEl.addEventListener('input', () => {
-      homeQuery = searchEl.value.trim();
+    $('#toc-search').addEventListener('input', e => {
+      homeQuery = e.target.value.trim();
       renderHomeBody();
     });
-    if (scrollToPartId) homeQuery = searchEl.value = '';
     renderHomeBody();
-
-    if (scrollToPartId) {
-      const target = document.getElementById(`part-${scrollToPartId}`);
-      if (target) {
-        target.querySelector('a').focus({ preventScroll: true });
-        target.scrollIntoView({ block: 'start' });
-      }
-    }
   }
 
-  function getPartBullets(part, secs) {
-    // 단일 섹션 PART(PART 1 정보보호 개요)는 핵심 장(CIA 등)을 직접 직행 목록으로 표시
-    if (secs.length === 1) {
-      const sec = secs[0];
-      const chs = sec.chapters || [];
-      if (chs.length > 1) {
-        return chs.map((ch, idx) => ({
-          number: idx + 1,
-          label: idx === 0 && sec.id === 's01' ? 'CIA · 정보보호 3대 목표' : ch.label,
-          href: `#/sec/${sec.id}?ch=${idx + 1}`,
-        }));
-      }
-    }
-    return secs.map((s) => ({
-      number: s.secNum,
-      label: s.title,
-      href: `#/sec/${s.id}`,
-    }));
+  function partSections(part) {
+    return DB.curriculum.sections.filter(s => s.part === part.id);
   }
 
-  function renderPartCardHtml(part) {
-    const secs = DB.curriculum.sections.filter((s) => s.part === part.id);
-    const firstSec = secs[0];
-    const items = getPartBullets(part, secs);
+  function partQuestions(sections) {
+    // Retain the source order and the original question objects, including IDs.
+    return sections.flatMap(s => DB.quizzes[s.id] || []);
+  }
+
+  function bookLink(sec, chapter) {
+    return `#/part/${sec.part}?at=${sec.id}${chapter ? '-' + chapter : ''}`;
+  }
+
+  function renderPartCardHtml(part, match, topic) {
+    const sections = partSections(part);
+    const items = sections.length === 1
+      ? sections[0].chapters.map(ch => ch.label)
+      : sections.map(s => s.title);
+    const href = match ? bookLink(match, topic?.id) : `#/part/${part.id}`;
     return `
       <article class="part-card" id="part-${part.id}">
-        <a class="part-card-head" href="#/sec/${firstSec ? firstSec.id : 's01'}">
-          <div class="part-card-top">
-            <span class="part-code">${esc(part.code)}</span>
-            <span class="part-cnt">${items.length}개 ${secs.length === 1 ? '소주제' : '단원'}</span>
-          </div>
-          <h2 class="part-name">${esc(part.title)}</h2>
-        </a>
-        <ul class="part-bullet-list">
-          ${items.map((it) => `
-            <li>
-              <a class="part-bullet-link" href="${it.href}">
-                <span class="part-dash" aria-hidden="true">${secs.length === 1 ? '1.' : ''}${String(it.number).padStart(secs.length === 1 ? 1 : 2, '0')}</span>
-                <span class="part-bullet-text">${esc(it.label)}</span>
-                <span class="part-bullet-arrow" aria-hidden="true">›</span>
-              </a>
-            </li>
-          `).join('')}
-        </ul>
-      </article>
-    `;
+        <h2>
+          <a class="part-card-head" id="part-link-${part.id}" href="${href}">
+            <span class="part-card-top">
+              <span class="part-code">${esc(part.code)}</span>
+              <span class="part-cnt">${partQuestions(sections).length}문제</span>
+            </span>
+            <span class="part-name">${esc(part.title)} <span aria-hidden="true">→</span></span>
+          </a>
+        </h2>
+        ${match ? `
+          <div class="search-excerpt">
+            <strong>${esc(match.title)}${topic ? ` · ${esc(topic.label)}` : ''}</strong>
+            <p>${esc(topic?.intro || match.definition)}</p>
+          </div>` : `
+          <div class="part-outline">
+            ${sections.length === 1 ? `<p>${esc(sections[0].title)}</p>` : ''}
+            <ul class="part-bullet-list">${items.map(title => `<li>${esc(title)}</li>`).join('')}</ul>
+          </div>`}
+      </article>`;
   }
 
   function renderHomeBody() {
-    stopTracking?.();
-    const body = $('#home-body');
-    if (!body) return;
-    if (homeQuery) {
-      body.innerHTML = searchResults(normalize(homeQuery));
-      return;
-    }
-
-    const parts = DB.curriculum.parts;
-    body.innerHTML = `
-      <div class="catalog">
-        <nav class="part-index" aria-label="파트 바로 가기">
-          <h2>전체 목차</h2>
-          ${parts.map(p => `<a href="#/part/${p.id}"><span>${String(p.id).padStart(2, '0')}</span>${esc(p.title)}</a>`).join('')}
-        </nav>
-        <div class="part-columns">${parts.map(renderPartCardHtml).join('')}</div>
-      </div>
-    `;
-    trackHeadings($('.part-index'), $('.part-columns'), $$('.part-card'));
+    $('#home-body').innerHTML = homeQuery ? searchResults(normalize(homeQuery)) : `
+      <div class="catalog">${DB.curriculum.parts.map(p => renderPartCardHtml(p)).join('')}</div>`;
   }
 
-  // =========================================================================
-  // VIEW 2: SECTION — 영상 학습 | 개념 학습 | 연습 문제 (1화면 1목적)
-  // =========================================================================
-  function renderSection(secId, activeTab = 'concept', jumpCh = null) {
+  // The only two study views are the complete part and its combined practice.
+  function renderPart(part, params) {
     stopCbtTimer();
     setActiveNav('home');
-    const sec = getSection(secId);
-    const part = getPart(sec.part);
-    const videos = sec.videos || [];
-    const tab = activeTab === 'quiz'
-      ? 'quiz'
-      : (activeTab === 'video' && videos.length ? 'video' : 'concept');
-
-    const idx = DB.curriculum.sections.findIndex((s) => s.id === sec.id);
-    const prevSec = idx > 0 ? DB.curriculum.sections[idx - 1] : null;
-    const nextSec = idx < DB.curriculum.sections.length - 1 ? DB.curriculum.sections[idx + 1] : null;
-    const secQuizzes = DB.quizzes[sec.id] || [];
-
+    const sections = partSections(part);
+    const quizzes = partQuestions(sections);
+    const practice = params.get('tab') === 'quiz';
+    const title = part.title + (practice ? ' 4지선다' : '');
     const app = $('#app');
-    app.className = 'app-main';
-
-    app.classList.add('section-view', `view-${tab}`);
-    const tabCnt = 2 + (videos.length ? 1 : 0);
-
+    document.title = `${title} — Study Island`;
+    app.className = `app-main section-view ${practice ? 'view-quiz' : 'view-concept'}`;
     app.innerHTML = `
       <div class="gps-bar">
         <div class="gps-in">
-          <button type="button" class="gps-back" id="gps-home">← 전체 단원</button>
-          <div class="gps-crumb">
-
-            <a href="#/part/${part.id}">${esc(part.code)} ${esc(part.title)}</a> ›
-            <strong>${esc(sec.title)}</strong>
-          </div>
-          <div class="adjacent">
-            ${prevSec ? `<a href="#/sec/${prevSec.id}" title="이전 단원 · ${esc(prevSec.title)}" aria-label="이전 단원 · ${esc(prevSec.title)}">‹</a>` : ''}
-            <span>${sec.secNum} / ${DB.curriculum.sections.length}</span>
-            ${nextSec ? `<a href="#/sec/${nextSec.id}" title="다음 단원 · ${esc(nextSec.title)}" aria-label="다음 단원 · ${esc(nextSec.title)}">›</a>` : ''}
-          </div>
-          ${tab === 'concept' ? `
-            <select id="chapter-index" aria-label="이 단원의 목차">
-              <option value="">목차</option>
-              <option value="start">핵심 정의</option>
-              ${sec.chapters.map((ch, i) => `<option value="${i + 1}">${i + 1}. ${esc(ch.label)}</option>`).join('')}
-              <option value="memo">핵심 정리표</option>
-              <option value="notes">시험 포인트와 용어 비교</option>
-            </select>` : ''}
+          ${practice ? `<a class="gps-back" href="#/part/${part.id}">← 본문</a>`
+            : '<a class="gps-back" id="gps-home" href="#/">← 전체 목차</a>'}
+          <h1 class="part-title"><span class="part-code">${esc(part.code)}</span> ${esc(title)}</h1>
         </div>
       </div>
-
-      <div class="sec-hero">
-        <div class="sec-eyebrow">${esc(part.code)} · ${esc(part.title)} <span>${sec.secNum}단원</span></div>
-        <h1 class="sec-h1">${esc(sec.title)}</h1>
-      </div>
-
-      <div class="stage-tabs cols-${tabCnt}" role="group" aria-label="단원 자료">
-        ${videos.length ? `<button type="button" class="stage-tab ${tab === 'video' ? 'on' : ''}" data-tab="video">영상 학습 (${videos.length})</button>` : ''}
-        <button type="button" class="stage-tab ${tab === 'concept' ? 'on' : ''}" data-tab="concept">개념 학습</button>
-        <button type="button" class="stage-tab ${tab === 'quiz' ? 'on' : ''}" data-tab="quiz">연습 문제 (${secQuizzes.length})</button>
-      </div>
-
       <div id="stage-body"></div>
-
-      <div class="sec-footer-nav">
-        ${prevSec ? `<a class="btn" href="#/sec/${prevSec.id}"><small>← 이전 단원</small>${esc(prevSec.title)}</a>` : '<span></span>'}
-        ${nextSec ? `<a class="btn btn-primary" href="#/sec/${nextSec.id}"><small>다음 단원 →</small>${esc(nextSec.title)}</a>` : '<a class="btn btn-primary" href="#/cbt">모의고사 풀기 →</a>'}
-      </div>
     `;
-
-    $('#gps-home').addEventListener('click', () => { homeQuery = ''; location.hash = '#/'; });
-    $$('.stage-tab', app).forEach((t) => {
-      t.setAttribute('aria-pressed', String(t.dataset.tab === tab));
-      t.addEventListener('click', () => {
-        location.hash = `#/sec/${sec.id}?tab=${t.dataset.tab}`;
-      });
-    });
-
+    $('.gps-in', app).append(topBtn);
     const body = $('#stage-body');
-    if (tab === 'video') {
-      renderVideoStage(sec, videos, body);
-    } else if (tab === 'concept') {
-      renderConceptStage(sec, body);
-      trackHeadings($('.side-index'), $('.tb-main'), $$('.tb-chapter, #ch-memo'));
-      const jump = id => {
-        const target = document.getElementById(`ch-${id}`);
-        if (!target) return;
-        target.tabIndex = -1;
-        target.focus({ preventScroll: true });
-        target.scrollIntoView({ block: 'start' });
-      };
-      $('#chapter-index').addEventListener('change', e => {
-        const id = e.target.value;
-        e.target.value = '';
-        if (id) jump(id);
-      });
-      $$('[data-jump]', body).forEach(a => {
-        a.addEventListener('click', e => {
-          if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-          e.preventDefault();
-          jump(a.dataset.jump);
-        });
-      });
-      if (jumpCh) requestAnimationFrame(() => { if (body.isConnected) jump(jumpCh); });
-    } else {
-      renderQuizStage(sec, secQuizzes, body);
-    }
-  }
-
-  function renderVideoStage(sec, videos, body) {
-    if (!videos.length) {
-      body.innerHTML = `<div class="empty-box">등록된 영상이 없습니다.</div>`;
+    if (practice) {
+      renderQuizStage(quizzes, body);
       return;
     }
-    let curIdx = 0;
-    let speed = 1;
-    const isMobile = window.innerWidth <= 640;
 
-    function draw() {
-      const v = videos[curIdx];
-      const usePortrait = isMobile && v.hasMobile;
-      const srcSlug = usePortrait ? `${v.slug}-m` : v.slug;
-      const srcUrl = `./assets/videos/${srcSlug}.mp4`;
-      const posterUrl = `./assets/videos/posters/${srcSlug}.jpg`;
-
-      body.innerHTML = `
-        <div class="video-layout"><div class="video-card">
-          <div class="video-head">
-            <div>
-              <div class="video-eyebrow">핵심 요약 영상 ${videos.length > 1 ? `${curIdx + 1} / ${videos.length}` : ''}</div>
-              <h2 class="video-title">${esc(v.title)}</h2>
-            </div>
-            <span class="duration">${esc(v.duration)}</span>
-          </div>
-
-          <div class="video-frame ${usePortrait ? 'portrait' : ''}">
-            <video id="si-video" controls playsinline preload="metadata" poster="${posterUrl}" src="${srcUrl}"></video>
-          </div>
-
-          <div class="video-controls">
-            <span class="video-speed-label">재생 속도</span>
-            ${[1, 1.25, 1.5].map((r) => `
-              <button type="button" class="pill-btn ${speed === r ? 'on' : ''}" data-rate="${r}">${r}x</button>
-            `).join('')}
-          </div>
-        </div>
-
-        ${videos.length > 1 ? `
-          <div class="video-list-box">
-            <div class="aside-hd" style="margin-bottom:10px">이 단원 영상 목록 (${videos.length}편)</div>
-            <div class="video-list">
-              ${videos.map((item, i) => `
-                <button type="button" class="video-item ${i === curIdx ? 'on' : ''}" data-vi="${i}">
-                  <img class="video-thumb" src="./assets/videos/posters/${esc(item.slug)}.jpg" alt="${esc(item.title)}" loading="lazy">
-                  <div class="video-item-meta">
-                    <div class="video-item-title">${esc(item.title)}</div>
-                    <div class="video-item-dur">${esc(item.duration)}${i === curIdx ? ' · 선택됨' : ''}</div>
-                  </div>
-                </button>
-              `).join('')}
-            </div>
-          </div>
-        ` : ''}
-
-        </div>
-        <div style="display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap;margin-top:18px">
-          <a class="btn btn-primary" href="#/sec/${sec.id}?tab=concept">개념 학습 읽기 →</a>
-        </div>
-      `;
-
-      const vidEl = $('#si-video', body);
-      if (vidEl) vidEl.playbackRate = speed;
-
-      $$('[data-rate]', body).forEach((b) => {
-        b.addEventListener('click', () => {
-          speed = Number(b.dataset.rate);
-          if (vidEl) vidEl.playbackRate = speed;
-          $$('[data-rate]', body).forEach((x) => x.classList.toggle('on', Number(x.dataset.rate) === speed));
-        });
-      });
-
-      $$('[data-vi]', body).forEach((b) => {
-        b.addEventListener('click', () => {
-          curIdx = Number(b.dataset.vi);
-          draw();
-          const video = $('#si-video');
-          video.focus({ preventScroll: true });
-          if (video.getBoundingClientRect().top < 0) video.scrollIntoView({ block: 'center' });
-        });
-      });
-    }
-
-    draw();
+    // Some videos appear in several sections. List each once in this part.
+    const videos = [...new Map(sections.flatMap(s => s.videos).map(v => [v.slug, v])).values()];
+    const initialVideo = sections.find(s => s.id === params.get('video'))?.videos[0];
+    body.innerHTML = `
+      ${videos.length ? `<details class="book-videos" ${initialVideo ? 'open' : ''}>
+        <summary>요약 영상 ${videos.length}편</summary><div class="video-content"></div>
+      </details>` : ''}
+      <article class="tb-main">${sections.map(sectionHtml).join('')}</article>
+      <footer class="book-end">
+        <a class="btn btn-primary" id="part-quiz" href="#/part/${part.id}?tab=quiz" aria-label="${esc(part.title)} 4지선다 ${quizzes.length}문제 풀기">4지선다 ${quizzes.length}문제 풀기 <span aria-hidden="true">→</span></a>
+      </footer>`;
+    if (videos.length) wireVideos($('.book-videos', body), videos, initialVideo);
+    wireBook($('.tb-main', body));
   }
+
+  // Supplemental media stays in the book. Do not fetch any videos while closed.
+  function wireVideos(panel, videos, initialVideo) {
+    const body = $('.video-content', panel);
+    function toggle() {
+      const mounted = $('video', body);
+      if (!panel.open) { mounted?.pause(); return; }
+      if (mounted) return;
+      body.innerHTML = `
+        <select aria-label="요약 영상 선택" id="video-select">
+          ${videos.map(v => `<option value="${esc(v.slug)}">${esc(v.title)} (${esc(v.duration)})</option>`).join('')}
+        </select>
+        <div class="video-frame"><video id="si-video" controls playsinline preload="metadata"></video></div>
+        <div class="video-controls">
+          <span class="video-speed-label">재생 속도</span>
+          ${[1, 1.25, 1.5].map(r => `<button type="button" class="pill-btn" aria-pressed="${r === 1}" data-rate="${r}">${r}x</button>`).join('')}
+        </div>`;
+      const select = $('#video-select', body);
+      const player = $('#si-video', body);
+      function loadVideo() {
+        const video = videos[select.selectedIndex];
+        const portrait = window.innerWidth <= 640 && video.hasMobile;
+        const slug = video.slug + (portrait ? '-m' : '');
+        player.parentElement.classList.toggle('portrait', portrait);
+        player.setAttribute('aria-label', video.title);
+        player.poster = `./assets/videos/posters/${slug}.jpg`;
+        player.src = `./assets/videos/${slug}.mp4`;
+      }
+      if (initialVideo) select.value = initialVideo.slug;
+      select.addEventListener('change', loadVideo);
+      loadVideo();
+      const speeds = $$('[data-rate]', body);
+      speeds.forEach(btn => btn.addEventListener('click', () => {
+        player.defaultPlaybackRate = player.playbackRate = Number(btn.dataset.rate);
+        speeds.forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
+      }));
+    }
+    panel.addEventListener('toggle', toggle);
+    if (panel.open) toggle();
+  }
+
 
   // The scroll hint changes the region's height. Apply it after the observer
   // has finished measuring this frame, and skip regions removed by a route.
@@ -822,132 +651,81 @@
     e.target.closest('.unpin-focus')?.classList.remove('unpin-focus');
   });
 
-  function renderConceptStage(sec, body) {
-    const chapters = sec.chapters || [];
-    const checks = sec.checks || [];
-    const simTerms = sec.similarTerms || [];
-
-    const chaptersHtml = chapters.map((ch, ci) => `
-      <section class="tb-chapter" id="ch-${ci + 1}">
-        <div class="tb-ch-hd">
-          <span class="tb-ch-num">${esc(ch.num || String(ci + 1))}</span>
-          <div>
-            <h2 class="tb-ch-title">${esc(ch.label)}</h2>
-            <div class="chapter-subject">${ch.heading === ch.label ? '' : esc(ch.heading)}</div>
-          </div>
-        </div>
-        <div class="chapter-intro">${fmtLines(ch.intro)}</div>
-        <div class="distinction"><strong>구분 포인트</strong>${fmtLines(ch.distinction)}</div>
-        ${ch.story && ch.story.body ? `
-          <details class="tb-story">
-            <summary class="tb-story-hd">예시로 이해하기 · ${esc(ch.story.title || '쉬운 비유')}</summary>
-            <div class="tb-story-body">${fmtLines(ch.story.body)}</div>
-          </details>
-        ` : ''}
-        <div class="tb-ch-body">${(ch.bodyHtml || '').replace(/<(\/?)h4>/g, '<$1h3>')}</div>
-        ${ch.diagramSvg ? `<div class="tb-diagram">${ch.diagramSvg}</div>` : ''}
-      </section>
-    `).join('');
-
-    body.innerHTML = `
-      <div class="tb-layout">
-        <div class="tb-main">
-          <div class="card-box def-box" id="ch-start">
-            <h2 class="box-hd">핵심 정의</h2>
-            <div style="line-height:1.82">${fmtLines(sec.definition)}</div>
-          </div>
-
-          ${chaptersHtml}
-
-          <div class="card-box memo-box" id="ch-memo">
-            <h2 class="box-hd">핵심 정리표</h2>
-            ${sec.memoTables && sec.memoTables.length ? sec.memoTables.map((t) => `
-              <div class="memo-tbl-block">
-                <table class="memo-tbl">
-                  ${t.caption ? `<caption class="memo-tbl-cap">${esc(t.caption)}</caption>` : ''}
-                  <thead>
-                    <tr>${(t.headers || []).map((h) => `<th>${esc(h)}</th>`).join('')}</tr>
-                  </thead>
-                  <tbody>
-                    ${(t.rows || []).map((row) => `
-                      <tr>${row.map((cell, ci) => ci === 0 ? `<th scope="row">${esc(cell)}</th>` : `<td>${esc(cell)}</td>`).join('')}</tr>
-                    `).join('')}
-                  </tbody>
-                </table>
-              </div>
-            `).join('') : `
-              <ul class="clean-list">
-                ${(sec.memo || []).map((m) => `<li>${esc(m)}</li>`).join('')}
-              </ul>
-            `}
-          </div>
-
-          ${sec.cautions && sec.cautions.length ? `
-            <div class="card-box">
-              <div class="box-hd" style="color:var(--ink-strong)">주의 포인트</div>
-              <ul class="clean-list">
-                ${sec.cautions.map((c) => `<li>${fmtLines(c)}</li>`).join('')}
-              </ul>
-            </div>
-          ` : ''}
-
-          <div style="display:flex;justify-content:flex-end;margin-top:16px">
-            <a class="btn btn-primary" href="#/sec/${sec.id}?tab=quiz">연습 문제 풀기 →</a>
-          </div>
+  function sectionHtml(sec) {
+    return `
+      <section class="book-section" id="${sec.id}" aria-labelledby="title-${sec.id}">
+        <h2 class="section-title" id="title-${sec.id}"><span>${esc(sec.secNum)}</span> ${esc(sec.title)}</h2>
+        <div class="study-block section-intro">
+          <div class="definition">${fmtLines(sec.definition)}</div>
+          <div class="scope">${fmtLines(sec.scope)}</div>
         </div>
 
-        <aside class="tb-aside" aria-label="단원 안내">
-          <nav class="aside-card side-index" aria-label="소주제 바로 가기">
-            <h2 class="aside-hd">이 단원의 목차</h2>
-            <ol class="aside-toc">
-              ${chapters.map((ch, i) => `<li><a href="#/sec/${sec.id}?ch=${i+1}" data-jump="${i+1}">${i+1}. ${esc(ch.label)}</a></li>`).join('')}
-              <li><a href="#/sec/${sec.id}?ch=memo" data-jump="memo">핵심 정리표 →</a></li>
-            </ol>
-          </nav>
-          <div id="ch-notes">
-          <details class="aside-card">
-            <summary>단원 범위</summary>
-            ${fmtLines(sec.scope)}
-          </details>
+        ${sec.chapters.map((ch, ci) => `
+          <section class="tb-chapter" id="${sec.id}-${ci + 1}">
+            <h3 class="tb-ch-title"><span>${esc(ch.num || ci + 1)}.</span> ${esc(ch.label)}</h3>
+            ${ch.heading !== ch.label ? `<div class="chapter-subject">${esc(ch.heading)}</div>` : ''}
+            <div class="chapter-intro">${fmtLines(ch.intro)}</div>
+            <div class="distinction"><strong>구분 포인트</strong>${fmtLines(ch.distinction)}</div>
+            ${ch.story?.body ? `
+              <div class="tb-story">
+                <div class="tb-story-hd">예시 · ${esc(ch.story.title || '쉬운 비유')}</div>
+                <div class="tb-story-body">${fmtLines(ch.story.body)}</div>
+              </div>` : ''}
+            <div class="tb-ch-body">${ch.bodyHtml || ''}</div>
+            ${ch.diagramSvg ? `<div class="tb-diagram">${ch.diagramSvg}</div>` : ''}
+          </section>`).join('')}
+
+        <div class="study-block memo-box" id="${sec.id}-memo">
+          <h3 class="box-hd">핵심 정리표</h3>
+          ${sec.memoTables.length ? sec.memoTables.map(t => `
+            <div class="memo-tbl-block">
+              <table class="memo-tbl">
+                ${t.caption ? `<caption class="memo-tbl-cap">${esc(t.caption)}</caption>` : ''}
+                <thead><tr>${t.headers.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead>
+                <tbody>
+                  ${t.rows.map(row => `
+                    <tr>${row.map((cell, i) => i === 0 ? `<th scope="row">${esc(cell)}</th>` : `<td>${esc(cell)}</td>`).join('')}</tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>`).join('') : `
+            <ul class="clean-list">${sec.memo.map(m => `<li>${esc(m)}</li>`).join('')}</ul>`}
+        </div>
+
+        <div class="section-notes" id="${sec.id}-notes">
           ${sec.mentor ? `
-            <div class="aside-card mentor">
-              <div class="aside-hd">학습 안내</div>
-              <div>${fmtLines(sec.mentor)}</div>
-            </div>
-          ` : ''}
-          ${checks.length ? `
-            <div class="aside-card checks">
-              <div class="aside-hd">시험 포인트</div>
-              <ul class="clean-list" style="gap:7px">
-                ${checks.map((c) => `<li>${fmtLines(c)}</li>`).join('')}
-              </ul>
-            </div>
-          ` : ''}
-          ${simTerms.length ? `
-            <div class="aside-card">
-              <div class="aside-hd" style="color:var(--def-hd)">헷갈리는 용어 비교</div>
-              <div class="aside-terms">
-                ${simTerms.map(([k, v]) => `
-                  <div>
-                    <div class="aside-term-k">${esc(k)}</div>
-                    <div class="aside-term-v">${fmtLines(v)}</div>
-                  </div>
-                `).join('')}
-              </div>
-            </div>
-          ` : ''}
-          </div>
-        </aside>
-      </div>
-    `;
+            <div class="study-block mentor">
+              <h3 class="box-hd">학습 안내</h3>${fmtLines(sec.mentor)}
+            </div>` : ''}
+          ${pointsHtml('시험 포인트', 'checks', sec.checks)}
+          ${pointsHtml('주의 포인트', 'cautions', sec.cautions)}
+          ${sec.similarTerms.length ? `
+            <div class="study-block terms">
+              <h3 class="box-hd">헷갈리는 용어 비교</h3>
+              <dl>${sec.similarTerms.map(([key, value]) => `
+                <dt>${esc(key)}</dt><dd>${fmtLines(value)}</dd>`).join('')}</dl>
+            </div>` : ''}
+        </div>
+      </section>`;
+  }
 
+  function pointsHtml(title, name, items) {
+    if (!items.length) return '';
+    return `
+      <div class="study-block ${name}">
+        <h3 class="box-hd">${title}</h3>
+        <ul class="clean-list">${items.map(item => `<li>${fmtLines(item)}</li>`).join('')}</ul>
+      </div>`;
+  }
+
+  function wireBook(body) {
     wireContent(body);
     let tableNumber = 0;
     let exampleNumber = 0;
     for (const el of $$('.table-wrap, .tb-diagram, .tb-code', body)) {
-      el.tabIndex = 0;
       el.setAttribute('role', 'region');
-      const chapter = el.closest('.tb-chapter')?.querySelector('h2')?.textContent || sec.title;
+      const chapter = el.closest('.tb-chapter')?.querySelector('h3')?.textContent ||
+        el.closest('.book-section').querySelector('h2').textContent;
       const table = el.querySelector('table');
       if (table) {
         const label = table.caption?.textContent || chapter + ' 비교표 ' + (++tableNumber);
@@ -960,26 +738,29 @@
     }
   }
 
+
   function questionContext(q) {
     return q.basis ? `<p class="question-basis" id="basis-${q.id}">${esc(q.basis)}</p>` : '';
   }
 
-  function renderQuizStage(sec, quizzes, body) {
+  // Same-tab practice only. Never use the merged list index as a stored key.
+  const practiceAnswers = new Map();
+
+  function renderQuizStage(quizzes, body) {
     if (!quizzes.length) {
-      body.innerHTML = `<div class="empty-box">등록된 연습 문제가 없습니다.</div>`;
+      body.innerHTML = '<div class="empty-box">등록된 연습 문제가 없습니다.</div>';
       return;
     }
-    const answers = {};
+    let solved = 0;
     let score = 0;
-
     body.innerHTML = `
       <div class="q-bar">
-        <div id="sq-stat" role="status">총 ${quizzes.length}문제 <span>선택하면 정답과 해설이 열립니다.</span></div>
+        <div id="sq-stat" role="status">총 ${quizzes.length}문제 <span>보기를 고르면 정답과 해설이 나옵니다.</span></div>
         <button type="button" class="btn" id="sq-reset">다시 풀기</button>
       </div>
-      <div>
+      <div class="question-list">
         ${quizzes.map((q, qi) => `
-          <article class="q-card" data-qi="${qi}">
+          <article class="q-card" id="practice-${q.id}" data-qid="${q.id}" data-qi="${qi}">
             <div class="q-meta">
               <span>문제 ${qi + 1} / ${quizzes.length}</span>
               <span id="qs-${qi}"></span>
@@ -988,57 +769,71 @@
             <p class="q-stem" id="stem-${qi}">${esc(q.stem)}</p>
             <div class="choices" role="group" aria-labelledby="${q.basis ? `basis-${q.id} ` : ''}stem-${qi}">
               ${q.choices.map((c, ci) => `
-                <button type="button" class="choice-btn" data-qi="${qi}" data-ci="${ci}">
+                <button type="button" class="choice-btn" data-qi="${qi}" data-ci="${ci}" aria-pressed="false">
                   <span class="c-num">${ci + 1}</span>
                   <span>${esc(c)}</span>
                 </button>
               `).join('')}
             </div>
             <div class="q-exp" id="qe-${qi}" hidden>
-              <strong>정답: ${CIRC[q.answer]}</strong><br>${fmtLines(q.exp || '개념 학습 탭에서 관련 내용을 확인해 보세요.')}
+              <strong>정답: ${CIRC[q.answer]}</strong><br>${fmtLines(q.exp || '본문에서 관련 내용을 확인해 보세요.')}
             </div>
           </article>
         `).join('')}
-      </div>
-    `;
+      </div>`;
 
-    $$('.choice-btn', body).forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const qi = Number(btn.dataset.qi);
-        const ci = Number(btn.dataset.ci);
-        if (answers[qi] !== undefined) return;
-        const q = quizzes[qi];
-        answers[qi] = ci;
-        const isOk = ci === q.answer;
-        if (isOk) score += 1;
-
-        const card = $(`[data-qi="${qi}"]`, body);
-        $$('.choice-btn', card).forEach((cb) => {
-          const idx = Number(cb.dataset.ci);
-          cb.setAttribute('aria-disabled', 'true');
-          cb.setAttribute('aria-pressed', String(idx === ci));
-          if (idx === q.answer) cb.classList.add('ok');
-          else if (idx === ci && !isOk) cb.classList.add('ng');
-        });
-        const st = $(`#qs-${qi}`, body);
-        st.textContent = isOk ? '정답 ✓' : '오답';
-        st.style.color = isOk ? 'var(--ok-ink)' : 'var(--ng-ink)';
-        st.style.fontWeight = '700';
-        $(`#qe-${qi}`, body).hidden = false;
-
-        const solved = Object.keys(answers).length;
-        $('#sq-stat').textContent = `풀이 ${solved} / ${quizzes.length} · 정답 ${score}개 (${Math.round((score / solved) * 100)}%)`;
+    const cards = $$('.q-card', body);
+    function showResult(qi, ci) {
+      const card = cards[qi];
+      const correct = quizzes[qi].answer;
+      const isOk = ci === correct;
+      solved += 1;
+      if (isOk) score += 1;
+      $$('.choice-btn', card).forEach((button, idx) => {
+        button.setAttribute('aria-disabled', 'true');
+        button.setAttribute('aria-pressed', String(idx === ci));
+        if (idx === correct) button.classList.add('ok');
+        else if (idx === ci) button.classList.add('ng');
       });
+      const status = $(`#qs-${qi}`, card);
+      status.textContent = isOk ? '정답 ✓' : '오답';
+      status.className = isOk ? 'correct' : 'incorrect';
+      $(`#qe-${qi}`, card).hidden = false;
+    }
+
+    function updateScore() {
+      if (solved) $('#sq-stat').textContent =
+        `풀이 ${solved} / ${quizzes.length} · 정답 ${score}개 (${Math.round(score / solved * 100)}%)`;
+    }
+
+    quizzes.forEach((q, qi) => {
+      if (practiceAnswers.has(q.id)) showResult(qi, practiceAnswers.get(q.id));
+    });
+    updateScore();
+
+    $('.question-list', body).addEventListener('click', e => {
+      const button = e.target.closest('.choice-btn');
+      if (!button) return;
+      const qi = Number(button.dataset.qi);
+      const ci = Number(button.dataset.ci);
+      const q = quizzes[qi];
+      if (practiceAnswers.has(q.id)) return;
+      practiceAnswers.set(q.id, ci);
+      showResult(qi, ci);
+      updateScore();
     });
 
     $('#sq-reset').addEventListener('click', () => {
-      renderQuizStage(sec, quizzes, body);
+      if (!solved || !confirm('이 중단원에서 고른 답을 모두 지우고 다시 풀까요?')) return;
+      quizzes.forEach(q => practiceAnswers.delete(q.id));
+      renderQuizStage(quizzes, body);
       $('#sq-reset').focus({ preventScroll: true });
     });
   }
 
+
   // =========================================================================
-  // VIEW 4: 모의고사 — 단일화된 모의고사 1회 ~ 5회 목록 + OMR 응시
+  // 모의고사 — 단일화된 모의고사 1회 ~ 5회 목록 + OMR 응시
   // =========================================================================
   function stopCbtTimer() {
     if (CBT_TIMER) { clearInterval(CBT_TIMER); CBT_TIMER = null; }
@@ -1364,7 +1159,8 @@
             <article class="q-card">
               <div class="q-meta">
                 <span><strong>${i + 1}번</strong> · <strong style="color:${ok ? 'var(--ok-ink)' : 'var(--ng-ink)'}">${ok ? '정답' : (picked === undefined ? '미답' : '오답')}</strong></span>
-                <a class="btn" data-review="${i}" href="#/sec/${sec.id}">${esc(sec.title)} 복습 →</a>
+                <span class="review-topic">${esc(sec.title)}</span>
+                <a class="btn" data-review="${i}" href="${bookLink(sec)}" aria-label="본문 보기 · ${esc(getPart(sec.part).title)} · ${esc(sec.title)}">본문 보기 <span aria-hidden="true">→</span></a>
               </div>
               ${questionContext(q)}
               <p class="q-stem">${esc(q.stem)}</p>
@@ -1430,7 +1226,7 @@
     }
   });
 
-  // Floating Scroll-to-Top Button
+  // Keep the existing jump-to-top control off the reading column.
   const topBtn = document.createElement('button');
   topBtn.type = 'button';
   topBtn.tabIndex = -1;
@@ -1439,7 +1235,10 @@
   topBtn.title = '맨 위로';
   topBtn.textContent = '↑';
   document.body.appendChild(topBtn);
-  topBtn.addEventListener('click', () => window.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' }));
+  topBtn.addEventListener('click', () => {
+    $('#app').focus({ preventScroll: true });
+    window.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+  });
   window.addEventListener('scroll', () => {
     topBtn.tabIndex = window.scrollY > 480 ? 0 : -1;
     topBtn.classList.toggle('show', window.scrollY > 480);
@@ -1448,6 +1247,42 @@
   // =========================================================================
   // ROUTER & BOOTSTRAP
   // =========================================================================
+  // Save only an element ID on an existing entry. Back from a long book or
+  // practice set should return to the part heading or the end-of-book link.
+  document.addEventListener('click', e => {
+    if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+    const link = e.target.closest('a');
+    if (!link) return;
+    if (link.id === 'gps-home') homeQuery = '';
+    if (link.matches('.part-card-head, #part-quiz')) {
+      history.replaceState({ ...history.state, siReturn: link.id }, '');
+    }
+  });
+
+  function restoreStudyPosition() {
+    const app = $('#app');
+    const params = new URLSearchParams(location.hash.split('?')[1]);
+    const targetId = history.state?.siReturn;
+    let target = targetId && document.getElementById(targetId);
+    if (!target && app.classList.contains('view-concept')) {
+      const at = document.getElementById(params.get('at') || '');
+      if (at?.matches('.book-section, .tb-chapter, .memo-box, .section-notes')) target = at;
+    }
+    if (app.classList.contains('view-quiz')) {
+      for (const id of [...practiceAnswers.keys()].reverse()) {
+        const question = document.getElementById(`practice-${id}`);
+        if (question) { target = question; break; }
+      }
+    }
+    if (!target) { app.focus({ preventScroll: true }); return; }
+    if (!target.matches('a')) target.tabIndex = -1;
+    target.focus({ preventScroll: true });
+    // Table overflow hints can change the height of earlier paragraphs.
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      if (target.isConnected) target.scrollIntoView({ block: 'start' });
+    }));
+  }
+
   function route() {
     // Back/Forward has already changed the URL. Keep the mounted runner and
     // restore its entry on cancel, including answers, focus and question.
@@ -1455,23 +1290,38 @@
       history.pushState(null, '', '#/cbt');
       return;
     }
-    stopTracking?.();
     overflowObserver.disconnect();
+    if (topBtn.parentNode !== document.body) document.body.append(topBtn);
     hideTooltip();
     window.scrollTo(0, 0);
+    document.title = 'Study Island — 정보보안 통합 학습';
     const raw = (location.hash || '#/').replace(/^#\/?/, '');
     const [path, qs] = raw.split('?');
     const params = new URLSearchParams(qs || '');
 
-    if (!path) { renderHome(); return; }
-    if (path.startsWith('part/')) { renderHome(path.slice(5)); return; }
-    if (path.startsWith('sec/')) { renderSection(path.slice(4), params.get('tab') || 'concept', params.get('ch')); return; }
     if (path === 'cbt') {
       if (ACTIVE_CBT?.submitted && history.state?.siResult === ACTIVE_CBT.entry) restoreCbtResult();
       else renderCbtHub();
       return;
     }
-    renderHome();
+    // Resolve old bookmarks into the complete parent without an extra Back step.
+    const legacy = path.startsWith('sec/') && getSection(path.slice(4));
+    if (legacy) {
+      const tab = params.get('tab');
+      const ch = params.get('ch');
+      const isChapter = /^[1-9]\d*$/.test(ch) && Number(ch) <= legacy.chapters.length;
+      const suffix = isChapter || ch === 'memo' || ch === 'notes' ? ch : null;
+      let href = bookLink(legacy, suffix);
+      if (tab === 'quiz') href = `#/part/${legacy.part}?tab=quiz`;
+      if (tab === 'video') href = `#/part/${legacy.part}?video=${legacy.id}`;
+      history.replaceState(history.state, '', href);
+      renderPart(getPart(legacy.part), new URLSearchParams(href.split('?')[1]));
+    } else {
+      const part = path.startsWith('part/') && getPart(path.slice(5));
+      if (part) renderPart(part, params);
+      else renderHome();
+    }
+    restoreStudyPosition();
   }
 
   async function boot() {
