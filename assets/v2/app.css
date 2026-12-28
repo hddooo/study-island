@@ -1,5 +1,5 @@
 /* ==========================================================================
- * Study Island 4.3.1 — Reading, practice and exams
+ * Study Island 4.3.2 — Reading, practice and exams
  * Stateless Textbook Reader + Practice Quiz + Mock Exam (Zero DB Bloat)
  * ========================================================================== */
 
@@ -551,7 +551,11 @@ mark {
 }
 
 /* Custom Inline SVG Diagrams */
-.si-svg { width: 100%; min-width: 520px; height: auto; display: block; color: var(--svg-line); }
+.si-svg {
+  width: calc(100% * var(--diagram-scale, 1));
+  min-width: calc(520px * var(--diagram-scale, 1));
+  height: auto; display: block; color: var(--svg-line);
+}
 .si-svg .svg-title { fill: var(--ink-strong); font-size: 13.5px; font-weight: 800; }
 .si-svg .svg-sub { fill: var(--ink-muted); font-size: 11.5px; font-weight: 700; }
 .si-svg .svg-sub-hi { fill: var(--accent-strong); font-size: 11.5px; font-weight: 800; }
@@ -879,6 +883,24 @@ mark { color:var(--mark-ink); background:none; padding:0; font-weight:700; }
   content:'↔ 옆으로 이동해 전체 보기'; display:block; position:sticky; left:0;
   color:var(--ink-muted); font:500 13px/1.6 var(--font-sans); padding-bottom:10px;
 }
+/* Keep structural headings. Only question-backed text earns emphasis in the book. */
+.tb-main :is(.definition, .chapter-intro, .li-hd, .sub-num, .terms dt, tbody th, .si-svg text:not(.svg-title)) {
+  font-weight:400;
+}
+.tb-main :is(b, mark, strong):not(.exam-term, .distinction > strong) { font-weight:inherit; }
+.tb-main mark { color:inherit; background:none; }
+.exam-key {
+  display:flex; flex-wrap:wrap; align-items:baseline; gap:2px 16px;
+  margin:4px 0 10px; font-size:max(14px,.88em); color:var(--ink-muted);
+}
+.exam-term { color:var(--ink-strong); font-weight:700; }
+.exam-frequent { color:#ff9999; font-weight:850; }
+:root[data-theme="light"] .exam-frequent { color:#a8152a; }
+.si-svg .exam-term { fill:currentColor; }
+@media (forced-colors:active), (prefers-contrast:more), print {
+  .exam-frequent { text-decoration:underline; text-underline-offset:.16em; }
+}
+
 /* Practice, past exams and feedback */
 .btn, .pill-btn, .flag-btn {
   min-height:44px; height:auto; color:var(--ink-strong); background:var(--surface);

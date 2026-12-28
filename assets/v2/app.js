@@ -1,4 +1,4 @@
-/* Study Island v4.3.1 — Information security lessons and practice. */
+/* Study Island v4.3.2 — Information security lessons and practice. */
 (() => {
   'use strict';
 
@@ -6,7 +6,7 @@
   const FS_KEY = 'si_fs';
   const CIRC = ['①', '②', '③', '④'];
 
-  let DB = { curriculum: null, glossary: [], quizzes: {}, cbtSets: [] };
+  let DB = { curriculum: null, glossary: [], quizzes: {}, cbtSets: [], emphasis: null };
   let GLOSSARY_MAP = new Map();
   const glossaryPatterns = new Map();
   let GLOSSARY_STRICT = new Map(); // 짧은 대문자 약어(SET·ST·CA …)는 대소문자까지 일치할 때만 연결
@@ -347,6 +347,15 @@
     }
 
     $$('.tip-anchor', container).forEach(a => {
+      // An explicit one-time pad reference overrides the usual password meaning.
+      if (a.textContent === 'OTP') {
+        const line = a.closest('.ln-p, .li-body, .sub-txt, li, p, th, td');
+        const pad = lookupTerm('일회용 패드');
+        if (pad && /(?:일회용|원타임)\s*패드|One-Time Pad|OTP\s*완전 비밀성/.test(line?.textContent || '')) {
+          a.dataset.ttTitle = pad.key;
+          a.dataset.ttBody = pad.short;
+        }
+      }
       a.setAttribute('role', 'button');
       a.setAttribute('aria-label', `${a.textContent} 뜻 보기`);
       a.setAttribute('aria-description', a.dataset.ttBody);
@@ -610,8 +619,40 @@
       target.tabIndex = scrolls ? 0 : -1;
     }
   }
+  // Wider glyphs (including custom text spacing) may extend past a diagram's viewBox.
+  // Grow its local scroll surface by the same ratio so glyphs keep their original size.
+  const originalViews = new WeakMap();
+  function fitDiagram(svg) {
+    if (!originalViews.has(svg)) {
+      const { x, y, width, height } = svg.viewBox.baseVal;
+      originalViews.set(svg, { x, y, width, height });
+    }
+    const base = originalViews.get(svg);
+    const box = svg.getBBox();
+    const left = box.x < base.x ? Math.floor(box.x) - 4 : base.x;
+    const end = base.x + base.width;
+    const right = box.x + box.width > end ? Math.ceil(box.x + box.width) + 4 : end;
+    const width = right - left;
+    const view = svg.viewBox.baseVal;
+    if (view.x === left && view.width === width) return;
+    svg.setAttribute('viewBox', [left, base.y, width, base.height].join(' '));
+    svg.style.setProperty('--diagram-scale', width / base.width);
+  }
+
   const overflowObserver = new ResizeObserver(entries => {
-    requestAnimationFrame(() => updateOverflow(entries.map(entry => entry.target)));
+    requestAnimationFrame(() => {
+      const regions = new Set(), diagrams = new Set();
+      for (const { target } of entries) {
+        if (!target.isConnected) continue;
+        if (target instanceof SVGElement) diagrams.add(target.ownerSVGElement);
+        else regions.add(target);
+      }
+      for (const svg of diagrams) {
+        fitDiagram(svg);
+        regions.add(svg.closest('.tb-diagram'));
+      }
+      updateOverflow([...regions]);
+    });
   });
 
   // A sticky row header can conceal a focused term after native Tab scrolling.
@@ -712,8 +753,110 @@
       </div>`;
   }
 
+  // Each concept is backed by distinct question IDs, never word hits or chapter totals.
+  function indexEmphasis(source, sets) {
+    if (!source?.evidence || !source.passages) return null;
+    const valid = new Set(sets.flatMap(set => set.questions.map(q => q.id)));
+    const counts = new Map();
+    for (const [key, ids] of Object.entries(source.evidence)) {
+      if (!Array.isArray(ids) || !ids.every(id => valid.has(id))) continue;
+      counts.set(key, new Set(ids).size);
+    }
+    return { counts, passages: source.passages };
+  }
+
+  // Ranges are relative to a single rendered topic, intro, summary or notes block.
+  // Verify the exact UTF-16 text before styling, and keep existing glossary controls intact.
+  function markPassages(scope, rows, counts) {
+    const text = scope.textContent;
+    const ranges = [];
+    let last = 0;
+    for (const row of rows) {
+      if (!Array.isArray(row)) continue;
+      const [start, literal, key] = row;
+      const count = counts.get(key);
+      if (!count || !Number.isInteger(start) || start < last ||
+          typeof literal !== 'string' || !literal || !text.startsWith(literal, start)) continue;
+      last = start + literal.length;
+      ranges.push({ start, end: last, key, count });
+    }
+
+    // A phrase can cross a <code> or a term boundary. Split only the text inside each node.
+    const walker = document.createTreeWalker(scope, NodeFilter.SHOW_TEXT);
+    const edits = [];
+    const descriptions = new Map();
+    let pos = 0, i = 0;
+    while (i < ranges.length && walker.nextNode()) {
+      const node = walker.currentNode;
+      const end = pos + node.length;
+      // A space between two term controls needs no separate emphasis element.
+      if (!node.data.trim()) { pos = end; continue; }
+      let at = 0, fragment;
+      while (i < ranges.length && ranges[i].start < end) {
+        const range = ranges[i];
+        const from = Math.max(0, range.start - pos);
+        const to = Math.min(node.length, range.end - pos);
+        if (!fragment) fragment = document.createDocumentFragment();
+        if (from > at) fragment.append(node.data.slice(at, from));
+        const svg = node.parentElement instanceof SVGElement;
+        const el = svg ? document.createElementNS(node.parentElement.namespaceURI, 'tspan')
+          : document.createElement('strong');
+        el.classList.add('exam-term');
+        if (range.count >= 3) el.classList.add('exam-frequent');
+        el.dataset.concept = range.key;
+        el.dataset.count = range.count;
+        const frequency = '기출 ' + range.count + '회';
+        el.setAttribute('aria-description', frequency);
+        el.textContent = node.data.slice(from, to);
+        // A button flattens its descendants. Keep distinct meanings (SSL/TLS)
+        // separate and describe aliases of one concept (솔트/Salt) just once.
+        const tip = node.parentElement.closest('.tip-anchor');
+        if (tip) {
+          if (!descriptions.has(tip)) descriptions.set(tip, new Map());
+          const terms = descriptions.get(tip);
+          const label = el.textContent === tip.textContent ? '' : el.textContent + ' ';
+          if (!terms.has(range.key)) terms.set(range.key, label + frequency);
+        }
+        fragment.append(el);
+        at = to;
+        if (range.end > end) break;
+        i++;
+      }
+      if (fragment) {
+        if (at < node.length) fragment.append(node.data.slice(at));
+        edits.push([node, fragment]);
+      }
+      pos = end;
+    }
+    for (const [node, fragment] of edits) node.replaceWith(fragment);
+    for (const [tip, terms] of descriptions) {
+      tip.setAttribute('aria-description', [...terms.values(), tip.dataset.ttBody].join('. '));
+    }
+    return ranges.length;
+  }
+
+  function emphasizeBook(body) {
+    if (!DB.emphasis) return;
+    const { counts, passages } = DB.emphasis;
+    let marked = 0;
+    for (const scope of $$('.section-intro, .tb-chapter, .memo-box, .section-notes', body)) {
+      const rows = passages[scope.id || scope.closest('.book-section').id];
+      if (Array.isArray(rows)) marked += markPassages(scope, rows, counts);
+    }
+    if (marked) {
+      body.insertAdjacentHTML('beforebegin', `
+        <p class="exam-key">
+          <span>2018–2026 기출</span>
+          <strong class="exam-term">1~2회</strong>
+          <strong class="exam-term exam-frequent">3회 이상</strong>
+        </p>`);
+    }
+  }
+
   function wireBook(body) {
     wireContent(body);
+    emphasizeBook(body);
+    for (const label of $$('.tb-diagram .si-svg text', body)) overflowObserver.observe(label);
     let tableNumber = 0;
     let exampleNumber = 0;
     for (const el of $$(bookRegions, body)) {
@@ -1335,13 +1478,14 @@
   async function boot() {
     applyPrefs();
     try {
-      const [curriculum, glossary, quizzes, cbtSets] = await Promise.all([
+      const [curriculum, glossary, quizzes, cbtSets, source] = await Promise.all([
         fetch('./data/curriculum.json').then((r) => r.json()),
         fetch('./data/glossary.json').then((r) => r.json()),
         fetch('./data/section_quizzes.json').then((r) => r.json()),
         fetch('./data/career_exams.json').then((r) => r.json()),
+        fetch('./data/emphasis.json?v=4.3.2').then(r => r.ok ? r.json() : null).catch(() => null),
       ]);
-      DB = { curriculum, glossary, quizzes, cbtSets };
+      DB = { curriculum, glossary, quizzes, cbtSets, emphasis: indexEmphasis(source, cbtSets) };
       buildGlossaryMatcher(glossary);
       window.addEventListener('hashchange', route);
       route();
