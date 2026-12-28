@@ -1,4 +1,4 @@
-/* Study Island v4.3.2 — Information security lessons and practice. */
+/* Study Island v4.3.3 — Information security lessons and practice. */
 (() => {
   'use strict';
 
@@ -1479,11 +1479,11 @@
     applyPrefs();
     try {
       const [curriculum, glossary, quizzes, cbtSets, source] = await Promise.all([
-        fetch('./data/curriculum.json').then((r) => r.json()),
+        fetch('./data/curriculum.json?v=4.3.3').then((r) => r.json()),
         fetch('./data/glossary.json').then((r) => r.json()),
         fetch('./data/section_quizzes.json').then((r) => r.json()),
         fetch('./data/career_exams.json').then((r) => r.json()),
-        fetch('./data/emphasis.json?v=4.3.2').then(r => r.ok ? r.json() : null).catch(() => null),
+        fetch('./data/emphasis.json?v=4.3.3').then(r => r.ok ? r.json() : null).catch(() => null),
       ]);
       DB = { curriculum, glossary, quizzes, cbtSets, emphasis: indexEmphasis(source, cbtSets) };
       buildGlossaryMatcher(glossary);
