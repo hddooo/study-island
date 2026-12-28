@@ -1,17 +1,10 @@
-/* Study Island v4.2.0 — One textbook and one practice set per part. */
+/* Study Island v4.3.0 — Part-based textbook, practice and police recruitment exams. */
 (() => {
   'use strict';
 
   const THEME_KEY = 'si_theme';
   const FS_KEY = 'si_fs';
   const CIRC = ['①', '②', '③', '④'];
-  const SUBJECT_NAMES = {
-    1: '시스템 보안',
-    2: '네트워크 보안',
-    3: '애플리케이션 보안',
-    4: '정보보안 일반',
-    5: '정보보안 관리 및 법규',
-  };
 
   let DB = { curriculum: null, glossary: [], quizzes: {}, cbtSets: [] };
   let GLOSSARY_MAP = new Map();
@@ -19,7 +12,7 @@
   let GLOSSARY_STRICT = new Map(); // 짧은 대문자 약어(SET·ST·CA …)는 대소문자까지 일치할 때만 연결
   let ACTIVE_CBT = null;
   let resultSequence = 0;
-  let CBT_TIMER = null;
+  let selectedSubject = '';
   let homeQuery = '';
 
   const $ = (sel, root = document) => root.querySelector(sel);
@@ -444,7 +437,7 @@
   }
 
   function renderHome() {
-    stopCbtTimer();
+    window.removeEventListener('beforeunload', warnOnUnload);
     setActiveNav('home');
     const app = $('#app');
     app.className = 'app-main';
@@ -519,7 +512,7 @@
 
   // The only two study views are the complete part and its combined practice.
   function renderPart(part, params) {
-    stopCbtTimer();
+    window.removeEventListener('beforeunload', warnOnUnload);
     setActiveNav('home');
     const sections = partSections(part);
     const quizzes = partQuestions(sections);
@@ -834,41 +827,22 @@
 
 
   // =========================================================================
-  // 모의고사 — 단일화된 모의고사 1회 ~ 5회 목록 + OMR 응시
+  // 경찰 경력채용 기출. 단과별 제한 시간은 문제지에 명시되어 있지 않다.
   // =========================================================================
-  function stopCbtTimer() {
-    if (CBT_TIMER) { clearInterval(CBT_TIMER); CBT_TIMER = null; }
-    window.removeEventListener('beforeunload', warnOnUnload);
-    document.removeEventListener('visibilitychange', syncExamTime);
-    window.removeEventListener('pageshow', syncExamTime);
-  }
-
   function warnOnUnload(event) {
     event.preventDefault();
     event.returnValue = true;
-  }
-
-  // Derive the display from the deadline even when a native dialog or an
-  // inactive browser tab delays a tick. An expired attempt is graded once.
-  function syncExamTime() {
-    const exam = ACTIVE_CBT;
-    if (!exam || exam.submitted) return;
-    exam.remainingSec = Math.max(0, Math.ceil((exam.deadline - Date.now()) / 1000));
-    const clock = $('#cbt-timer');
-    if (clock) clock.textContent = formatTime(exam.remainingSec);
-    if (!exam.remainingSec) submitCbt();
   }
 
   function leaveExam() {
     if (!ACTIVE_CBT || ACTIVE_CBT.submitted) return true;
     const focus = document.activeElement;
     const leave = confirm('모의고사를 종료할까요? 나가면 답안과 검토 표시가 사라집니다.');
-    syncExamTime();
-    if (!leave || ACTIVE_CBT.submitted) {
+    if (!leave) {
       if (focus.isConnected) focus.focus({ preventScroll: true });
       return false;
     }
-    stopCbtTimer();
+    window.removeEventListener('beforeunload', warnOnUnload);
     ACTIVE_CBT = null;
     return true;
   }
@@ -878,80 +852,145 @@
     if (!ACTIVE_CBT || ACTIVE_CBT.submitted) return;
     const link = event.target.closest('.brand, [data-route="home"]');
     if (link?.matches('a') && (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)) return;
-    syncExamTime();
-    if (ACTIVE_CBT.submitted || (link && !leaveExam())) {
+    if (link && !leaveExam()) {
       event.preventDefault();
       event.stopPropagation();
     }
   }, true);
 
-  function installExamTimer() {
-    window.addEventListener('beforeunload', warnOnUnload);
-    document.addEventListener('visibilitychange', syncExamTime);
-    window.addEventListener('pageshow', syncExamTime);
-    CBT_TIMER = setInterval(syncExamTime, 1000);
-  }
-
   function renderCbtHub() {
-    stopCbtTimer();
+    overflowObserver.disconnect();
     ACTIVE_CBT = null;
     setActiveNav('cbt');
     const app = $('#app');
-    app.className = 'app-main';
-
-    app.classList.add('exam-list');
+    const subjects = [...new Set(DB.cbtSets.map(set => set.subject))];
+    selectedSubject ||= subjects[0];
+    app.className = 'app-main exam-list';
     window.scrollTo(0, 0);
-    const totalQ = DB.cbtSets.reduce((acc, s) => acc + s.questions.length, 0);
-
     app.innerHTML = `
-      <section class="exam-header">
-        <div>
-          <h1 class="hero-title">모의고사</h1>
-          <p class="hero-sub">총 ${DB.cbtSets.length}회 · ${totalQ}문제</p>
-        </div>
-        <p>5과목 × 20문제 · OMR 답안판 · 제출 후 채점 및 해설</p>
-      </section>
-      <div class="cbt-grid">
-        ${DB.cbtSets.map((s, idx) => `
-          <article class="cbt-card">
-            <span class="exam-number" aria-hidden="true">${String(idx + 1).padStart(2, '0')}</span>
-            <h2>모의고사 ${idx + 1}회</h2>
-            <span class="exam-info">${s.questions.length}문제 · ${s.timeMinutes}분</span>
-            <button type="button" class="btn btn-primary" aria-label="모의고사 ${idx + 1}회 응시 시작" data-start-idx="${idx}">응시 시작 <span aria-hidden="true">→</span></button>
-          </article>
-        `).join('')}
+      <header class="exam-header">
+        <h1 class="hero-title" tabindex="-1">모의고사</h1>
+        <p>경찰 경력채용 하반기 기출 · 제출 후 채점과 해설</p>
+      </header>
+      <div class="exam-subjects" role="group" aria-label="기출 과목">
+        ${subjects.map(subject => `
+          <button type="button" data-subject="${esc(subject)}" aria-pressed="${selectedSubject === subject}"
+            aria-controls="exam-years">${esc(subject)}</button>`).join('')}
       </div>
-    `;
+      <div class="cbt-grid" id="exam-years"></div>`;
 
-    $$('[data-start-idx]', app).forEach((b) => {
-      b.addEventListener('click', () => {
-        const idx = Number(b.dataset.startIdx);
-        const setObj = DB.cbtSets[idx];
-        if (setObj) startCbtSession(`모의고사 ${idx + 1}회`, setObj.questions, setObj.timeMinutes);
-      });
+    function showYears() {
+      $('#exam-years').innerHTML = DB.cbtSets.map((set, i) => set.subject !== selectedSubject ? '' : `
+        <button type="button" class="cbt-card" data-start-idx="${i}"
+          aria-label="${esc(set.title)} ${set.questions.length}문항${set.provisional ? ' 가답안 기준' : ''} 응시 시작">
+          <strong>${set.year}년</strong>
+          <span class="exam-info">${set.questions.length}문항${set.provisional ? ' · 가답안 기준' : ''}</span>
+          <span class="start-label">응시 시작 <span aria-hidden="true">→</span></span>
+        </button>`).join('');
+    }
+    showYears();
+    $('.hero-title', app).focus({ preventScroll: true });
+    $$('.exam-subjects button', app).forEach(btn => btn.addEventListener('click', () => {
+      selectedSubject = btn.dataset.subject;
+      for (const option of $$('.exam-subjects button', app)) {
+        option.setAttribute('aria-pressed', String(option === btn));
+      }
+      showYears();
+    }));
+    $('#exam-years').addEventListener('click', e => {
+      const button = e.target.closest('[data-start-idx]');
+      if (button) startCbtSession(DB.cbtSets[button.dataset.startIdx]);
     });
   }
 
-  function startCbtSession(title, questions, minutes) {
-    stopCbtTimer();
+  function startCbtSession(set) {
     ACTIVE_CBT = {
-      title,
-      questions,
+      set,
+      questions: set.questions,
       answers: {},
       bookmarks: {},
       cur: 0,
-      remainingSec: minutes * 60,
-      deadline: Date.now() + minutes * 60000,
       submitted: false,
       result: null,
     };
-    installExamTimer();
+    window.addEventListener('beforeunload', warnOnUnload);
     renderCbtRunner();
   }
 
-  function formatTime(sec) {
-    const s = Math.max(0, sec);
-    return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+  // Use exactly the same stem, source material and four choices before and after grading.
+  // Text in the paper includes markup, entities and program fragments. Escape it once.
+  function examTable(rows, number) {
+    const [header, ...body] = rows;
+    return `<div class="table-wrap exam-table" role="region" aria-label="${number}번 문제 표">
+      <table>
+        <thead><tr>${header.map(cell => `<th scope="col"${cell ? '' : ' aria-label="구분"'}>${esc(cell)}</th>`).join('')}</tr></thead>
+        <tbody>${body.map(row => `<tr>${row.map(cell => `<td>${esc(cell)}</td>`).join('')}</tr>`).join('')}</tbody>
+      </table></div>`;
+  }
+
+  function examPassage(text) {
+    if (!text) return '';
+    return `<div class="exam-passage">${text.split('\n').map(line => {
+      if (/^<보기(?: \d+)?>$/.test(line)) return `<strong>${esc(line)}</strong>`;
+      return `<p>${esc(line)}</p>`;
+    }).join('')}</div>`;
+  }
+
+  function examChoice(q, choice) {
+    if (!q.labels) return `<span>${esc(choice)}</span>`;
+    // Keep each label with its value even if columns have to wrap on a phone.
+    const longest = Math.max(...q.choices.flatMap(s => s.split('\t')).map(v => v.length));
+    const compact = longest <= 3 && q.labels.every(label => label.length <= 3);
+    const style = compact ? ' short' : longest > 12 ? ' long' : '';
+    return `<span class="choice-pairs${style}">${choice.split('\t').map((value, i) =>
+      `<span class="choice-pair"><span>${esc(q.labels[i])}</span> <span>${esc(value)}</span></span>`
+    ).join('')}</span>`;
+  }
+
+  function examQuestion(q, picked, review = false) {
+    const f = q.figure;
+    const stem = esc(q.stem)
+      .replace(/&lt;보기 \d+&gt;/g, '<span class="view-label">$&</span>')
+      .replace(/(않은|틀린|아닌|잘못된|올바르지 않은)(?=\s*것)/g, '<u>$1</u>');
+    const heading = review ? '' : ' id="exam-stem" tabindex="-1"';
+    return `
+      <p class="q-stem"${heading}>${stem}</p>
+      ${examPassage(q.passage)}
+      ${q.code ? `<pre class="exam-code">${esc(q.code)}</pre>` : ''}
+      ${q.table ? examTable(q.table, q.qnum) : ''}
+      ${f ? `<div class="exam-figure" role="region" aria-label="${q.qnum}번 문제 그림">
+        <img src="${esc(f.src)}" width="${f.width}" height="${f.height}" alt="${esc(f.alt)}">
+      </div>` : ''}
+      ${examPassage(q.after)}
+      <div class="choices"${review ? '' : ' role="group" aria-labelledby="exam-stem"'}>
+        ${q.choices.map((choice, i) => {
+          const value = `<span class="c-num">${i + 1}</span>${examChoice(q, choice)}`;
+          if (review) {
+            const state = i === q.answer ? ' ok' : i === picked ? ' ng' : '';
+            return `<div class="choice-btn${state}">${value}</div>`;
+          }
+          return `<button type="button" class="choice-btn${picked === i ? ' sel' : ''}"
+            aria-pressed="${picked === i}" data-ci="${i}">${value}</button>`;
+        }).join('')}
+      </div>`;
+  }
+
+  // Reserve image space and scroll hints before restoring the reader's position.
+  function observeExamMedia(app) {
+    overflowObserver.disconnect();
+    const media = $$('.exam-table, .exam-figure', app);
+    updateOverflow(media);
+    media.forEach(el => overflowObserver.observe(el));
+  }
+
+  function examExplanation(q, picked) {
+    const paragraphs = q.exp.split('\n').map(line =>
+      `<p>${esc(line).replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')}</p>`
+    ).join('');
+    return `<section class="q-exp" aria-label="${q.qnum}번 해설">
+      <h3>해설 <span>정답 ${CIRC[q.answer]}</span><span>내 답 ${CIRC[picked] || '미답'}</span></h3>
+      ${paragraphs}
+    </section>`;
   }
 
   function renderCbtRunner() {
@@ -970,29 +1009,19 @@
     app.innerHTML = `
       <div class="exam-bar">
         <div>
-          <h1>${esc(c.title)}</h1>
+          <h1>${esc(c.set.title)}</h1>
           <button type="button" class="exam-status" aria-controls="omr-grid">답안판 <span>${answeredCnt} / ${c.questions.length}</span> ↓</button>
         </div>
-        <div class="time-box"><span>남은 시간</span><strong class="omr-timer" id="cbt-timer">${formatTime(c.remainingSec)}</strong></div>
         <button type="button" class="btn" id="cbt-exit">목록으로</button>
       </div>
       <div class="cbt-runner" data-question="${c.cur}">
         <div>
-          <article class="q-card">
+          <article class="q-card" data-exam-question="${q.id}">
             <div class="q-meta">
-              <span><strong>${c.cur + 1}번</strong> / ${c.questions.length}</span>
+              <span><strong>${c.cur + 1}번</strong> / ${c.questions.length}${c.set.provisional ? ' · 가답안 기준' : ''}</span>
               <button type="button" class="flag-btn ${c.bookmarks[c.cur] ? 'mark-on' : ''}" id="cbt-bm" aria-pressed="${Boolean(c.bookmarks[c.cur])}">${c.bookmarks[c.cur] ? '★ 검토 표시됨' : '☆ 검토 표시'}</button>
             </div>
-            ${questionContext(q)}
-            <p class="q-stem" id="exam-stem" tabindex="-1"${q.basis ? ` aria-describedby="basis-${q.id}"` : ''}>${esc(q.stem)}</p>
-            <div class="choices" role="group" aria-labelledby="${q.basis ? `basis-${q.id} ` : ''}exam-stem">
-              ${q.choices.map((ch, ci) => `
-                <button type="button" class="choice-btn ${sel === ci ? 'sel' : ''}" aria-pressed="${sel === ci}" data-ci="${ci}">
-                  <span class="c-num">${ci + 1}</span>
-                  <span>${esc(ch)}</span>
-                </button>
-              `).join('')}
-            </div>
+            ${examQuestion(q, sel)}
           </article>
 
           <div style="display:flex;justify-content:space-between;gap:8px;margin-top:12px">
@@ -1017,6 +1046,7 @@
       </div>
     `;
 
+    observeExamMedia(app);
     const grid = $('#omr-grid');
     grid.scrollTop = oldScroll;
     const current = $('.omr-cell.cur', grid);
@@ -1075,34 +1105,15 @@
 
   function submitCbt() {
     if (!ACTIVE_CBT || ACTIVE_CBT.submitted) return;
-    stopCbtTimer();
+    window.removeEventListener('beforeunload', warnOnUnload);
     const c = ACTIVE_CBT;
     c.submitted = true;
 
-    let correct = 0;
-    const bySubj = {};
-    c.questions.forEach((q, i) => {
-      const sid = q.subjectId;
-      if (!bySubj[sid]) bySubj[sid] = { name: SUBJECT_NAMES[sid], total: 0, correct: 0 };
-      bySubj[sid].total += 1;
-      if (c.answers[i] === q.answer) {
-        correct += 1;
-        bySubj[sid].correct += 1;
-      }
-    });
-
-    const score = Math.round((correct / c.questions.length) * 100);
-    const subjList = Object.entries(bySubj).map(([sid, v]) => ({
-      sid: Number(sid),
-      name: v.name,
-      total: v.total,
-      correct: v.correct,
-      score: Math.round((v.correct / v.total) * 100),
-    }));
-    const hasLow = subjList.some((s) => s.score < 40);
-    const passed = score >= 60 && !hasLow;
-    c.result = { score, correct, total: c.questions.length, passed, hasLow, subjList };
-    c.onlyWrong = true;
+    const total = c.questions.length;
+    const correct = c.questions.filter((q, i) => c.answers[i] === q.answer).length;
+    const blank = total - Object.keys(c.answers).length;
+    c.result = { total, correct, blank, score: Math.round(correct * 100 / total) };
+    c.onlyWrong = correct < total;
     c.entry = ++resultSequence;
     // History stores only an entry number. Answers and the score stay in memory.
     history.replaceState({ ...history.state, siResult: c.entry }, '');
@@ -1123,69 +1134,50 @@
       .filter((x) => (!c.onlyWrong || !x.ok));
 
     app.innerHTML = `
-      <div class="card-box" style="border-left:4px solid ${r.passed ? 'var(--ok-ink)' : 'var(--ng-ink)'}">
-        <h1 id="score-title" tabindex="-1">${esc(c.title)} · 채점 완료</h1>
-        <div style="display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin:6px 0 12px">
-          <span style="font-size:34px;font-weight:900;color:${r.passed ? 'var(--ok-ink)' : 'var(--ng-ink)'}">${r.score}점</span>
-          <span style="font-size:15px;font-weight:700;color:var(--ink-strong)">${r.correct} / ${r.total} 정답</span>
-          <span class="chip" style="color:${r.passed ? 'var(--ok-ink)' : 'var(--ng-ink)'};border-color:${r.passed ? 'var(--ok-bd)' : 'var(--ng-bd)'}">
-            ${r.passed ? '기준 충족 (평균 60↑ · 영역 40↑)' : (r.hasLow ? '기준 미달 (40점 미만 영역 존재)' : '기준 미달 (평균 60점 미만)')}
-          </span>
+      <header class="card-box exam-score">
+        <h1 id="score-title" tabindex="-1">${esc(c.set.title)} · 채점 완료</h1>
+        <div class="score-summary">
+          <strong>${r.score}점</strong>
+          <span>${r.correct} / ${r.total} 정답</span>
+          <span>오답 ${r.total - r.correct - r.blank} · 미답 ${r.blank}</span>
         </div>
-
-        <div style="display:flex;flex-direction:column;gap:10px;margin-top:12px">
-          ${r.subjList.map((s) => `
-            <div>
-              <div class="score-row">
-                <span><strong>${esc(s.name)}</strong> (${s.correct}/${s.total})</span>
-                <span style="font-weight:800;color:${s.score < 40 ? 'var(--ng-ink)' : 'var(--ok-ink)'}">${s.score}점</span>
-              </div>
-              <div class="prog-track"><div class="prog-fill ${s.score < 40 ? 'ng' : 'ok'}" style="width:${s.score}%"></div></div>
-            </div>
-          `).join('')}
+        <p>100점 환산 · ${esc(c.set.sourceTitle)} 기준</p>
+        <div class="result-actions">
+          <button type="button" class="btn" id="res-hub">모의고사 목록으로</button>
+          ${r.correct > 0 && r.correct < r.total ? `<button type="button" class="btn btn-primary" id="res-toggle-wrong">
+            ${c.onlyWrong ? `전체 보기 (${r.total})` : `오답·미답 보기 (${r.total - r.correct})`}
+          </button>` : ''}
         </div>
-
-        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:18px">
-          <button type="button" class="btn btn-primary" id="res-hub">모의고사 목록으로</button>
-          <button type="button" class="pill-btn ${c.onlyWrong ? 'on' : ''}" id="res-toggle-wrong" style="margin-left:auto">
-            ${c.onlyWrong ? `전체 보기 (${r.total})` : `오답만 보기 (${r.total - r.correct})`}
-          </button>
-        </div>
-      </div>
-
+      </header>
+      <h2 class="result-title">${c.onlyWrong ? '오답·미답 해설' : '전체 해설'} <span>${reviewItems.length}문항</span></h2>
       <div>
-        ${reviewItems.length ? reviewItems.map(({ q, i, picked, ok }) => {
+        ${reviewItems.map(({ q, i, picked, ok }) => {
           const sec = getSection(q.sectionId);
           return `
-            <article class="q-card">
+            <article class="q-card" data-exam-question="${q.id}">
               <div class="q-meta">
-                <span><strong>${i + 1}번</strong> · <strong style="color:${ok ? 'var(--ok-ink)' : 'var(--ng-ink)'}">${ok ? '정답' : (picked === undefined ? '미답' : '오답')}</strong></span>
-                <span class="review-topic">${esc(sec.title)}</span>
-                <a class="btn" data-review="${i}" href="${bookLink(sec)}" aria-label="본문 보기 · ${esc(getPart(sec.part).title)} · ${esc(sec.title)}">본문 보기 <span aria-hidden="true">→</span></a>
+                <span><strong>${q.qnum}번</strong> · <strong class="${ok ? 'correct' : 'incorrect'}">${ok ? '정답' : (picked === undefined ? '미답' : '오답')}</strong></span>
+                <span>문제지 ${q.page}쪽</span>
               </div>
-              ${questionContext(q)}
-              <p class="q-stem">${esc(q.stem)}</p>
-              <div class="choices">
-                ${q.choices.map((ch, ci) => `
-                  <div class="choice-btn ${ci === q.answer ? 'ok' : (ci === picked && !ok ? 'ng' : '')}" style="cursor:default">
-                    <span class="c-num">${ci + 1}</span>
-                    <span>${esc(ch)}</span>
-                  </div>
-                `).join('')}
-              </div>
-              ${q.exp ? `<div class="q-exp"><strong>해설:</strong> ${fmtLines(q.exp)}</div>` : ''}
+              ${examQuestion(q, picked, true)}
+              ${examExplanation(q, picked)}
+              <a class="review-topic" data-review="${i}" href="${bookLink(sec)}">
+                ${esc(sec.title)} 본문 보기 <span aria-hidden="true">→</span>
+              </a>
             </article>
           `;
-        }).join('') : `<div class="empty-box">모든 문제를 맞혔습니다!</div>`}
+        }).join('')}
       </div>
     `;
+    observeExamMedia(app);
 
     $('#res-hub').addEventListener('click', () => {
       history.replaceState(null, '');
       renderCbtHub();
     });
-    $('#res-toggle-wrong').addEventListener('click', () => {
+    $('#res-toggle-wrong')?.addEventListener('click', () => {
       c.onlyWrong = !c.onlyWrong;
+      c.review = null;
       renderCbtResult();
       $('#res-toggle-wrong').focus({ preventScroll: true });
     });
@@ -1209,11 +1201,10 @@
 
   // Keyboard shortcuts during Mock Exam Runner (1-4 answer, ArrowLeft/ArrowRight nav)
   document.addEventListener('keydown', (e) => {
-    if (!ACTIVE_CBT || ACTIVE_CBT.submitted || !$('#cbt-timer')) return;
+    if (!ACTIVE_CBT || ACTIVE_CBT.submitted || !$('#exam-stem')) return;
     if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
     if (e.altKey || e.ctrlKey || e.metaKey) return;
-    syncExamTime();
-    if (ACTIVE_CBT.submitted) return;
+    if (e.target.closest('.exam-table, .exam-figure')) return;
     if (['1', '2', '3', '4'].includes(e.key)) {
       if (!e.target.closest('#exam-stem, .cbt-runner .choice-btn') || e.isComposing) return;
       ACTIVE_CBT.answers[ACTIVE_CBT.cur] = Number(e.key) - 1;
@@ -1350,7 +1341,7 @@
         fetch('./data/curriculum.json').then((r) => r.json()),
         fetch('./data/glossary.json').then((r) => r.json()),
         fetch('./data/section_quizzes.json').then((r) => r.json()),
-        fetch('./data/cbt_sets.json').then((r) => r.json()),
+        fetch('./data/career_exams.json').then((r) => r.json()),
       ]);
       DB = { curriculum, glossary, quizzes, cbtSets };
       buildGlossaryMatcher(glossary);
