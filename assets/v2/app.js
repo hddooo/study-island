@@ -1,4 +1,4 @@
-/* Study Island v4.3.3 — Information security lessons and practice. */
+/* Study Island v4.3.4 — Information security lessons and practice. */
 (() => {
   'use strict';
 
@@ -57,6 +57,7 @@
   // Tooltip (530+ Glossary Terms — Click/Tap + Desktop Hover)
   const tipEl = $('#si-tooltip');
   let tipPinned = false;
+  let tipAnchor;
   let tipHoverTimer = null;
   let tipScrollY = 0;
   let tipCloseTimer;
@@ -70,6 +71,7 @@
     if (tipHoverTimer) { clearTimeout(tipHoverTimer); tipHoverTimer = null; }
     if (!force && tipPinned) return;
     tipPinned = false;
+    tipAnchor = null;
     if (tipEl) tipEl.hidden = true;
   }
 
@@ -77,8 +79,10 @@
     if (!tipEl) return;
     cancelTipClose();
     tipPinned = pinned;
+    tipAnchor = anchor;
     tipScrollY = window.scrollY;
-    tipEl.innerHTML = (title ? `<div class="tt-title">${esc(title)}</div>` : '') + `<div>${fmtLines(body)}</div>`;
+    const count = anchor.dataset.frequency;
+    tipEl.innerHTML = `<div class="tt-title">${esc(title)}${count ? ` · ${esc(count)}` : ''}</div><div>${fmtLines(body)}</div>`;
     tipEl.hidden = false;
     tipEl.scrollTop = 0;
     const rect = anchor.getBoundingClientRect();
@@ -132,6 +136,9 @@
       e.preventDefault();
       e.target.click();
     }
+  });
+  document.addEventListener('focusin', e => {
+    if (e.target !== tipAnchor && !tipEl.contains(e.target)) hideTooltip();
   });
   document.addEventListener('focusout', e => {
     if (!e.target.matches('.tip-anchor') || tipEl.contains(e.relatedTarget)) return;
@@ -384,14 +391,55 @@
   }
 
   // Search what the reader sees, without matching HTML tags or SVG attributes.
-  const normalize = value => value.toLowerCase().replace(/\s+/g, '');
+  // Keep acronym boundaries (CIA ≠ social), but accept MLKEM, X509 and SHA-256.
+  const separators = /\s+|(?<=[a-z0-9])[._‐‑–-](?=[a-z0-9])/g;
+  const normalize = value => value.normalize('NFC').toLowerCase().replace(separators, '');
+  const acronym = key => /^[a-z]{2,5}$/.test(key);
   function searchField(text) {
-    return { compact: normalize(text), words: new Set(text.toLowerCase().match(/[a-z0-9]+/g)) };
+    const raw = text.normalize('NFC').replace(/\s+/g, ' ').trim();
+    const lower = raw.toLowerCase();
+    const words = new Set(lower.match(/[a-z0-9]+/g));
+    for (const word of lower.match(/[a-z0-9]+(?:[._‐‑–-][a-z0-9]+)+/g) || []) words.add(normalize(word));
+    return { raw, compact: normalize(raw), words };
   }
 
   function matchesField(field, key) {
-    // CIA must not match "social". Keep the original word breaks in "as a Service".
-    return /^[a-z]{2,5}$/.test(key) ? field.words.has(key) : field.compact.includes(key);
+    return acronym(key) ? field.words.has(key) : field.compact.includes(key);
+  }
+
+  // Resolve offsets only for the winning excerpt. Never render a search string as HTML.
+  function excerpt(field, key, fallback) {
+    if (!key) return esc(fallback);
+    const { raw, compact } = field;
+    const offsets = [];
+    raw.toLowerCase().replace(separators, (v, at) => {
+      offsets.push([at, v.length]);
+      return '';
+    });
+    function sourceOffset(i) {
+      for (const [at, length] of offsets) {
+        if (at > i) break;
+        i += length;
+      }
+      return i;
+    }
+    for (let i = compact.indexOf(key); i !== -1; i = compact.indexOf(key, i + 1)) {
+      const start = sourceOffset(i);
+      const end = sourceOffset(i + key.length - 1) + 1;
+      if (acronym(key) && /[a-z0-9]/i.test((raw[start - 1] || '') + (raw[end] || ''))) continue;
+      // Prefer a whole sentence, then a word boundary for longer examples.
+      const boundary = raw.lastIndexOf('. ', start - 1);
+      const stop = raw.indexOf('. ', end);
+      const left = Math.max(boundary < 0 ? 0 : boundary + 2, raw.lastIndexOf(' ', start - 32) + 1, start - 55);
+      const cut = raw.indexOf(' ', end + 49);
+      const right = stop >= 0 && stop <= end + 75 ? stop + 1
+        : Math.min(cut < 0 ? raw.length : cut, end + 75);
+      const before = left && left !== boundary + 2 ? '…' : '';
+      const after = right < raw.length && right !== stop + 1 ? '…' : '';
+      return before + esc(raw.slice(left, start)) + `<mark>${esc(raw.slice(start, end))}</mark>` +
+        esc(raw.slice(end, right)) + after;
+    }
+    return esc(fallback);
   }
 
   let index;
@@ -404,7 +452,8 @@
           .replace(/<\/(?:td|th|li|div|p|h[1-6]|text)>/gi, '$& ');
         return {
           id: i + 1, label: ch.label, intro: ch.intro,
-          title: searchField([ch.label, ch.heading].join(' ')),
+          title: searchField([ch.label, ch.heading,
+            ...Array.from(fragment.content.querySelectorAll('h4'), el => el.textContent)].join(' ')),
           text: searchField([ch.intro, ch.distinction, ch.story?.title,
             ch.story?.body, fragment.content.textContent].join(' ')),
         };
@@ -412,8 +461,8 @@
       const tables = sec.memoTables.map(t => [t.caption, ...t.headers, ...t.rows.flat()].join(' '));
       rows.push({ id: 'memo', label: '핵심 정리표', title: searchField(''), text: searchField(tables.join(' ')) });
       rows.push({ id: 'notes', label: '핵심 포인트와 용어 비교', title: searchField(''),
-        text: searchField([sec.mentor, ...sec.checks, ...sec.similarTerms.flat()].join(' ')) });
-      return { sec, rows, text: searchField([sec.title, ...sec.subtopics, sec.scope, sec.definition, ...sec.cautions].join(' ')) };
+        text: searchField([sec.mentor, ...sec.checks, ...sec.cautions, ...sec.similarTerms.flat()].join(' ')) });
+      return { sec, rows, title: searchField(sec.title), text: searchField([sec.definition, sec.scope, ...sec.subtopics].join(' ')) };
     });
     return index;
   }
@@ -424,24 +473,29 @@
     const keys = [...new Set([q, ...terms.map(t => normalize(t.key))])];
     const hits = new Map();
     for (const part of DB.curriculum.parts) {
-      if (matchesField(searchField(part.title), q)) hits.set(part.id, { part, score: 3 });
+      if (matchesField(searchField(part.title), q)) hits.set(part.id, { part, score: 8 });
     }
-    for (const {sec, rows, text} of searchIndex()) {
-      const matches = rows.filter(row => keys.some(k => matchesField(row.title, k) || matchesField(row.text, k)));
-      if (!matches.length && !keys.some(k => matchesField(text, k))) continue;
-      const titleMatch = matchesField(searchField(sec.title), q);
-      const best = matches.find(row => matchesField(row.title, q)) || (titleMatch ? null : matches[0]);
-      const score = titleMatch ? 2 : best && matchesField(best.title, q) ? 1 : 0;
-      if (!hits.has(sec.part) || score > hits.get(sec.part).score) {
-        hits.set(sec.part, { part: getPart(sec.part), sec, best, score });
+    for (const {sec, rows, text, title} of searchIndex()) {
+      function consider(score, best, field, key) {
+        if (score <= (hits.get(sec.part)?.score ?? -1)) return;
+        hits.set(sec.part, { part: getPart(sec.part), sec, best, score, field, key });
+      }
+      for (const key of keys) {
+        const direct = key === q ? 4 : 0;
+        if (matchesField(title, key)) consider(direct + 2, null, text, key);
+        for (const row of rows) {
+          if (matchesField(row.title, key)) consider(direct + 3, row, row.text, key);
+          else if (matchesField(row.text, key)) consider(direct + 1, row, row.text, key);
+        }
+        if (matchesField(text, key)) consider(direct, null, text, key);
       }
     }
     return `
       ${terms.map(t => `<div class="card-box def-box"><strong>${esc(t.key)}</strong>${fmtLines(t.short)}</div>`).join('')}
       <p class="search-summary" role="status">${hits.size ? `관련 중단원 ${hits.size}개` : '일치하는 중단원이 없습니다. 다른 용어나 약어를 입력해 보세요.'}</p>
       <div class="catalog">
-        ${[...hits.values()].sort((a, b) => b.score - a.score).map(({part, sec, best}) =>
-          renderPartCardHtml(part, sec, best)).join('')}
+        ${[...hits.values()].sort((a, b) => b.score - a.score).map(({part, sec, best, field, key}) =>
+          renderPartCardHtml(part, sec, best, field, key)).join('')}
       </div>`;
   }
 
@@ -485,7 +539,7 @@
     return `#/part/${sec.part}?at=${sec.id}${chapter ? '-' + chapter : ''}`;
   }
 
-  function renderPartCardHtml(part, match, topic) {
+  function renderPartCardHtml(part, match, topic, field, key) {
     const sections = partSections(part);
     const items = sections.length === 1
       ? sections[0].chapters.map(ch => ch.label)
@@ -505,7 +559,7 @@
         ${match ? `
           <div class="search-excerpt">
             <strong>${esc(match.title)}${topic ? ` · ${esc(topic.label)}` : ''}</strong>
-            <p>${esc(topic?.intro || match.definition)}</p>
+            <p>${excerpt(field, key, topic?.intro || match.definition)}</p>
           </div>` : `
           <div class="part-outline">
             ${sections.length === 1 ? `<p>${esc(sections[0].title)}</p>` : ''}
@@ -830,6 +884,7 @@
     }
     for (const [node, fragment] of edits) node.replaceWith(fragment);
     for (const [tip, terms] of descriptions) {
+      tip.dataset.frequency = [...terms.values()].join(' · ');
       tip.setAttribute('aria-description', [...terms.values(), tip.dataset.ttBody].join('. '));
     }
     return ranges.length;
@@ -1006,6 +1061,7 @@
     ACTIVE_CBT = null;
     setActiveNav('cbt');
     const app = $('#app');
+    if (topBtn.parentNode !== document.body) document.body.append(topBtn);
     const subjects = [...new Set(DB.cbtSets.map(set => set.subject))];
     selectedSubject ||= subjects[0];
     app.className = 'app-main exam-list';
@@ -1013,6 +1069,7 @@
     app.innerHTML = `
       <header class="exam-header">
         <h1 class="hero-title" tabindex="-1">모의고사</h1>
+        <span class="exam-info" id="exam-size"></span>
       </header>
       <div class="exam-subjects" role="group" aria-label="과목 선택">
         ${subjects.map(subject => `
@@ -1022,11 +1079,13 @@
       <div class="cbt-grid" id="exam-years"></div>`;
 
     function showYears() {
+      const count = DB.cbtSets.find(s => s.subject === selectedSubject).questions.length;
+      $('#exam-size').textContent = `회차당 ${count}문항 · 100점`;
       $('#exam-years').innerHTML = DB.cbtSets.map((set, i) => set.subject !== selectedSubject ? '' : `
         <button type="button" class="cbt-card" data-start-idx="${i}"
           aria-label="${esc(set.title)} ${set.questions.length}문항${set.provisional ? ' 가답안 기준' : ''} 문제 풀기">
           <strong>${set.year}년</strong>
-          <span class="exam-info">${set.questions.length}문항${set.provisional ? ' · 가답안 기준' : ''}</span>
+          <span class="exam-info">${set.provisional ? '가답안 기준' : ''}</span>
           <span class="start-label">문제 풀기 <span aria-hidden="true">→</span></span>
         </button>`).join('');
     }
@@ -1135,6 +1194,12 @@
     </section>`;
   }
 
+  function answerLabel(c, i) {
+    const answer = c.answers[i];
+    const state = answer === undefined ? '미답' : `답변 완료, ${answer + 1}번 선택`;
+    return `${i + 1}번, ${state}${c.bookmarks[i] ? ', 검토 표시' : ''}`;
+  }
+
   function renderCbtRunner() {
     if (!ACTIVE_CBT) { renderCbtHub(); return; }
     if (ACTIVE_CBT.submitted) { renderCbtResult(); return; }
@@ -1143,7 +1208,6 @@
     const c = ACTIVE_CBT;
     const q = c.questions[c.cur];
     const sel = c.answers[c.cur];
-    const answeredCnt = Object.keys(c.answers).length;
     app.className = 'app-main exam-run';
 
     const oldScroll = $('.omr-grid', app)?.scrollTop || 0;
@@ -1152,7 +1216,9 @@
       <div class="exam-bar">
         <div>
           <h1>${esc(c.set.title)}</h1>
-          <button type="button" class="exam-status" aria-controls="omr-grid">답안판 <span>${answeredCnt} / ${c.questions.length}</span> ↓</button>
+          <button type="button" class="exam-status" aria-controls="omr-grid">
+            <span>현재 ${c.cur + 1}번</span> · 답안판 <span id="remaining"></span> <span class="omr-direction" aria-hidden="true">→</span>
+          </button>
         </div>
         <button type="button" class="btn" id="cbt-exit">목록으로</button>
       </div>
@@ -1161,12 +1227,14 @@
           <article class="q-card" data-exam-question="${q.id}">
             <div class="q-meta">
               <span><strong>${c.cur + 1}번</strong> / ${c.questions.length}${c.set.provisional ? ' · 가답안 기준' : ''}</span>
-              <button type="button" class="flag-btn ${c.bookmarks[c.cur] ? 'mark-on' : ''}" id="cbt-bm" aria-pressed="${Boolean(c.bookmarks[c.cur])}">${c.bookmarks[c.cur] ? '★ 검토 표시됨' : '☆ 검토 표시'}</button>
+              <button type="button" class="flag-btn ${c.bookmarks[c.cur] ? 'mark-on' : ''}" id="cbt-bm" aria-pressed="${Boolean(c.bookmarks[c.cur])}">
+                <span aria-hidden="true">${c.bookmarks[c.cur] ? '★' : '☆'}</span> 검토 표시
+              </button>
             </div>
             ${examQuestion(q, sel)}
           </article>
 
-          <div style="display:flex;justify-content:space-between;gap:8px;margin-top:12px">
+          <div class="exam-steps">
             <button type="button" class="btn" id="cbt-prev" ${c.cur === 0 ? 'disabled' : ''}>← 이전</button>
             ${c.cur < c.questions.length - 1
               ? `<button type="button" class="btn btn-primary" id="cbt-next">다음 문제 →</button>`
@@ -1174,13 +1242,14 @@
           </div>
         </div>
 
-        <aside class="omr-panel">
-          <div class="omr-head"><strong>OMR 답안판</strong><span>${answeredCnt} / ${c.questions.length}</span></div>
-          <div class="omr-key"><span>● 답변</span><span>★ 검토</span></div>
+        <aside class="omr-panel" aria-label="문항 이동">
+          <div class="omr-head"><strong>답안판</strong><span id="answer-tally" role="status"></span></div>
+          <progress id="answer-progress" max="${c.questions.length}" aria-label="답한 문항 수"></progress>
+          <div class="omr-key"><span>현재 ${c.cur + 1}번</span><span>✓ 답변</span><span id="flag-tally"></span></div>
           <div class="omr-grid" id="omr-grid">
             ${c.questions.map((_, i) => `
               <button type="button" class="omr-cell ${i === c.cur ? 'cur' : ''} ${c.answers[i] !== undefined ? 'ans' : ''} ${c.bookmarks[i] ? 'mark' : ''}" data-go="${i}" aria-current="${i === c.cur ? 'step' : 'false'}"
-                aria-label="${i + 1}번, ${c.answers[i] !== undefined ? '답변 완료' : '미답'}${c.bookmarks[i] ? ', 검토 표시' : ''}">${i + 1}</button>
+                aria-label="${answerLabel(c, i)}">${i + 1}</button>
             `).join('')}
           </div>
           <button type="button" class="btn btn-primary" style="width:100%" id="cbt-submit">채점하기</button>
@@ -1189,6 +1258,7 @@
     `;
 
     observeExamMedia(app);
+    updateTally(c);
     const grid = $('#omr-grid');
     grid.scrollTop = oldScroll;
     const current = $('.omr-cell.cur', grid);
@@ -1201,6 +1271,18 @@
     $('.exam-status').addEventListener('click', () => {
       current.focus({ preventScroll: true });
       current.scrollIntoView({ block: 'center' });
+    });
+    grid.addEventListener('keydown', e => {
+      if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      const i = Number(e.target.dataset.go);
+      const last = c.questions.length - 1;
+      const columns = getComputedStyle(grid).gridTemplateColumns.split(' ').length;
+      const next = { ArrowLeft: i - 1, ArrowRight: i + 1, ArrowUp: i - columns, ArrowDown: i + columns,
+        Home: 0, End: last }[e.key];
+      if (next === undefined) return;
+      e.preventDefault();
+      e.stopPropagation();
+      grid.children[Math.min(last, Math.max(0, next))].focus();
     });
     $('#cbt-exit').addEventListener('click', () => {
       if (leaveExam()) renderCbtHub();
@@ -1226,11 +1308,10 @@
   function updateResponse(c) {
     const selected = c.answers[c.cur];
     const marked = Boolean(c.bookmarks[c.cur]);
-    const count = Object.keys(c.answers).length;
     const flag = $('#cbt-bm');
     flag.classList.toggle('mark-on', marked);
     flag.setAttribute('aria-pressed', String(marked));
-    flag.textContent = marked ? '★ 검토 표시됨' : '☆ 검토 표시';
+    flag.querySelector('span').textContent = marked ? '★' : '☆';
     $$('.cbt-runner .choice-btn').forEach(btn => {
       const chosen = Number(btn.dataset.ci) === selected;
       btn.classList.toggle('sel', chosen);
@@ -1239,10 +1320,17 @@
     const cell = $('.omr-cell.cur');
     cell.classList.toggle('mark', marked);
     cell.classList.toggle('ans', selected !== undefined);
-    cell.setAttribute('aria-label', `${c.cur + 1}번, ${selected !== undefined ? '답변 완료' : '미답'}${marked ? ', 검토 표시' : ''}`);
-    $$('.exam-status span, .omr-head span').forEach(el => {
-      el.textContent = `${count} / ${c.questions.length}`;
-    });
+    cell.setAttribute('aria-label', answerLabel(c, c.cur));
+    updateTally(c);
+  }
+
+  function updateTally(c) {
+    const count = Object.keys(c.answers).length;
+    const remaining = c.questions.length - count;
+    $('#remaining').textContent = `(미답 ${remaining})`;
+    $('#answer-tally').textContent = `답변 ${count} · 미답 ${remaining}`;
+    $('#answer-progress').value = count;
+    $('#flag-tally').textContent = `★ 검토 ${Object.values(c.bookmarks).filter(Boolean).length}`;
   }
 
   function submitCbt() {
@@ -1264,6 +1352,20 @@
     $('#score-title').focus({ preventScroll: true });
   }
 
+  // Use an existing heading in the continuous book. Older paper data still
+  // resolves to its original section if the specific target is unavailable.
+  function reviewLink(q, i) {
+    const [id, chapter] = (q.reviewTarget || '').split('-');
+    const target = getSection(id);
+    const label = target && (chapter === 'notes'
+      ? target.title + ' 핵심 포인트'
+      : target.chapters[Number(chapter) - 1]?.label);
+    const sec = label ? target : getSection(q.sectionId);
+    return `<a class="review-topic" data-review="${i}" href="${bookLink(sec, label ? chapter : null)}">
+      ${esc(label || sec.title)} 본문 보기 <span aria-hidden="true">→</span>
+    </a>`;
+  }
+
   function renderCbtResult() {
     setActiveNav('cbt');
     const app = $('#app');
@@ -1272,7 +1374,8 @@
 
     app.className = 'app-main exam-results';
     const reviewItems = c.questions
-      .map((q, i) => ({ q, i, picked: c.answers[i], ok: c.answers[i] === q.answer }))
+      .map((q, i) => ({ q, i, picked: c.answers[i], ok: c.answers[i] === q.answer,
+        state: c.answers[i] === q.answer ? '정답' : c.answers[i] === undefined ? '미답' : '오답' }))
       .filter((x) => (!c.onlyWrong || !x.ok));
 
     app.innerHTML = `
@@ -1291,20 +1394,27 @@
           </button>` : ''}
         </div>
       </header>
-      <h2 class="result-title">${c.onlyWrong ? '오답·미답 해설' : '전체 해설'} <span>${reviewItems.length}문항</span></h2>
+      ${reviewItems.length > 1 ? `
+        <details class="review-jump">
+          <summary>문항별 결과로 이동</summary>
+          <div>${reviewItems.map(({ q, i, state }) => `
+            <button type="button" data-jump="${i}">${q.qnum}번 <span>${state}</span></button>`).join('')}
+          </div>
+        </details>` : ''}
+      <div class="result-title">
+        <h2>${c.onlyWrong ? '오답·미답 해설' : '전체 해설'} <span>${reviewItems.length}문항</span></h2>
+      </div>
       <div>
-        ${reviewItems.map(({ q, i, picked, ok }) => {
-          const sec = getSection(q.sectionId);
+        ${reviewItems.map(({ q, i, picked, ok, state }) => {
           return `
-            <article class="q-card" data-exam-question="${q.id}">
+            <article class="q-card" data-exam-question="${q.id}" tabindex="-1" aria-label="${q.qnum}번 ${state}">
               <div class="q-meta">
-                <span><strong>${q.qnum}번</strong> · <strong class="${ok ? 'correct' : 'incorrect'}">${ok ? '정답' : (picked === undefined ? '미답' : '오답')}</strong></span>
+                <span><strong>${q.qnum}번</strong> · <strong class="${ok ? 'correct' : picked === undefined ? '' : 'incorrect'}">${state}</strong></span>
+                ${c.bookmarks[i] ? '<strong class="review-flag">★ 검토 표시</strong>' : ''}
               </div>
               ${examQuestion(q, picked, true)}
               ${examExplanation(q, picked)}
-              <a class="review-topic" data-review="${i}" href="${bookLink(sec)}">
-                ${esc(sec.title)} 본문 보기 <span aria-hidden="true">→</span>
-              </a>
+              ${reviewLink(q, i)}
             </article>
           `;
         }).join('')}
@@ -1312,6 +1422,14 @@
     `;
     observeExamMedia(app);
 
+    $('.result-title').append(topBtn);
+    $('.review-jump')?.addEventListener('click', e => {
+      const jump = e.target.closest('[data-jump]');
+      if (!jump) return;
+      const card = $(`[data-review="${jump.dataset.jump}"]`).closest('article');
+      card.focus({ preventScroll: true });
+      card.scrollIntoView({ block: 'start' });
+    });
     $('#res-hub').addEventListener('click', () => {
       history.replaceState(null, '');
       renderCbtHub();
@@ -1324,7 +1442,7 @@
     });
     $$('[data-review]', app).forEach(link => link.addEventListener('click', e => {
       if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
-      c.review = { question: link.dataset.review, offset: link.getBoundingClientRect().top };
+      c.review = { question: link.dataset.review, expanded: $('.review-jump')?.open, offset: link.getBoundingClientRect().top };
     }));
   }
 
@@ -1332,6 +1450,7 @@
     const review = ACTIVE_CBT.review;
     renderCbtResult();
     if (!review) return;
+    if (review.expanded) $('.review-jump').open = true;
     const link = $(`[data-review="${review.question}"]`);
     if (!link) return;
     link.focus({ preventScroll: true });
@@ -1345,9 +1464,8 @@
     if (!ACTIVE_CBT || ACTIVE_CBT.submitted || !$('#exam-stem')) return;
     if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
     if (e.altKey || e.ctrlKey || e.metaKey) return;
-    if (e.target.closest('.exam-table, .exam-figure')) return;
+    if (!e.target.closest('#exam-stem, .cbt-runner .choice-btn') || e.isComposing) return;
     if (['1', '2', '3', '4'].includes(e.key)) {
-      if (!e.target.closest('#exam-stem, .cbt-runner .choice-btn') || e.isComposing) return;
       ACTIVE_CBT.answers[ACTIVE_CBT.cur] = Number(e.key) - 1;
       updateResponse(ACTIVE_CBT);
     } else if (e.key === 'ArrowRight' && ACTIVE_CBT.cur < ACTIVE_CBT.questions.length - 1) {
@@ -1479,11 +1597,11 @@
     applyPrefs();
     try {
       const [curriculum, glossary, quizzes, cbtSets, source] = await Promise.all([
-        fetch('./data/curriculum.json?v=4.3.3').then((r) => r.json()),
-        fetch('./data/glossary.json').then((r) => r.json()),
+        fetch('./data/curriculum.json?v=4.3.4').then((r) => r.json()),
+        fetch('./data/glossary.json?v=4.3.4').then((r) => r.json()),
         fetch('./data/section_quizzes.json').then((r) => r.json()),
-        fetch('./data/career_exams.json').then((r) => r.json()),
-        fetch('./data/emphasis.json?v=4.3.3').then(r => r.ok ? r.json() : null).catch(() => null),
+        fetch('./data/career_exams.json?v=4.3.4').then((r) => r.json()),
+        fetch('./data/emphasis.json?v=4.3.4').then(r => r.ok ? r.json() : null).catch(() => null),
       ]);
       DB = { curriculum, glossary, quizzes, cbtSets, emphasis: indexEmphasis(source, cbtSets) };
       buildGlossaryMatcher(glossary);
