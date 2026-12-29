@@ -979,6 +979,10 @@ mark { color:var(--mark-ink); background:none; padding:0; font-weight:700; }
 }
 .exam-bar h1, #score-title { font-size:max(17px,1.06em); margin:0; color:var(--ink-strong); }
 .exam-bar > div:first-child { display:flex; align-items:center; gap:18px; }
+.exam-actions { display:flex; align-items:center; gap:18px; flex:1; }
+.exam-response { font-size:14px; font-weight:600; line-height:1.3; color:var(--ink-strong); white-space:nowrap; }
+.response-context { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+.exam-example { font-size:max(14px,.88em); color:var(--ink-muted); margin:0 0 8px; }
 #cbt-exit { flex:none; margin-left:auto; }
 .exam-status {
   border:0; background:none; padding:0 8px; min-height:44px; color:var(--accent-strong);
@@ -1132,6 +1136,7 @@ html { scroll-padding-bottom:64px; }
   .exam-bar > div:first-child { display:block; line-height:1.55; }
   .exam-bar h1 { font-size:15px; }
   .exam-status { padding:0 4px; margin:-4px -4px; }
+  .exam-actions { flex:none; margin-left:auto; flex-direction:column; gap:2px; }
   .exam-bar #cbt-exit { padding-inline:10px; }
   .exam-status { font-size:14px; }
   .omr-direction { display:inline-block; transform:rotate(90deg); }

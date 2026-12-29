@@ -1148,14 +1148,34 @@
     ).join('')}</span>`;
   }
 
-  function examQuestion(q, picked, review = false) {
+  // Keep the original paper and key intact. Only the examples in these two
+  // questions use neutral names, identically during the exam and after grading.
+  function displayExample(q) {
+    if (q.id === 'police-system-2022-q04') {
+      const choices = q.choices.map(choice => choice
+        .replace(/“[^”]+ 시험”/g, '“정보보안 교육”')
+        .replace(/“[^”]+ 채용”/g, '“정보보안 강좌”')
+        .replaceAll('“채용”', '“강좌”')
+        .replaceAll('www.police.go.kr', 'www.example.org')
+        .replaceAll('공채', '특강'));
+      return { ...q, choices, note: '검색어와 주소는 학습용 예시로 바꿨습니다.' };
+    }
+    if (q.id === 'police-system-2023-q19') {
+      return { ...q, code: q.code.replace(/^police:/, 'reader:'), note: '계정명은 학습용 예시로 바꿨습니다.' };
+    }
+    return q;
+  }
+
+  function examQuestion(source, picked, review = false) {
+    const q = displayExample(source);
     const f = q.figure;
     const stem = esc(q.stem)
       .replace(/&lt;보기 \d+&gt;/g, '<span class="view-label">$&</span>')
       .replace(/(않은|틀린|아닌|잘못된|올바르지 않은)(?=\s*것)/g, '<u>$1</u>');
     const heading = review ? '' : ' id="exam-stem" tabindex="-1"';
     return `
-      <p class="q-stem"${heading}>${stem}</p>
+      ${q.note ? `<p class="exam-example" id="example-${q.qnum}">${esc(q.note)}</p>` : ''}
+      <p class="q-stem"${heading}${q.note ? ` aria-describedby="example-${q.qnum}"` : ''}>${stem}</p>
       ${examPassage(q.passage)}
       ${q.code ? `<pre class="exam-code">${esc(q.code)}</pre>` : ''}
       ${q.table ? examTable(q.table, q.qnum) : ''}
@@ -1220,7 +1240,12 @@
             <span>현재 ${c.cur + 1}번</span> · 답안판 <span id="remaining"></span> <span class="omr-direction" aria-hidden="true">→</span>
           </button>
         </div>
-        <button type="button" class="btn" id="cbt-exit">목록으로</button>
+        <div class="exam-actions">
+          <span role="status" aria-live="polite" aria-atomic="true" class="exam-response">
+            <span class="response-context">${q.qnum}번 문항, </span><span id="current-pick"></span>
+          </span>
+          <button type="button" class="btn" id="cbt-exit">목록으로</button>
+        </div>
       </div>
       <div class="cbt-runner" data-question="${c.cur}">
         <div>
@@ -1243,7 +1268,7 @@
         </div>
 
         <aside class="omr-panel" aria-label="문항 이동">
-          <div class="omr-head"><strong>답안판</strong><span id="answer-tally" role="status"></span></div>
+          <div class="omr-head"><strong>답안판</strong><span id="answer-tally"></span></div>
           <progress id="answer-progress" max="${c.questions.length}" aria-label="답한 문항 수"></progress>
           <div class="omr-key"><span>현재 ${c.cur + 1}번</span><span>✓ 답변</span><span id="flag-tally"></span></div>
           <div class="omr-grid" id="omr-grid">
@@ -1327,6 +1352,10 @@
   function updateTally(c) {
     const count = Object.keys(c.answers).length;
     const remaining = c.questions.length - count;
+    const picked = c.answers[c.cur];
+    const response = $('#current-pick');
+    const label = picked === undefined ? '미답' : `${picked + 1}번 선택`;
+    if (response.textContent !== label) response.textContent = label;
     $('#remaining').textContent = `(미답 ${remaining})`;
     $('#answer-tally').textContent = `답변 ${count} · 미답 ${remaining}`;
     $('#answer-progress').value = count;
