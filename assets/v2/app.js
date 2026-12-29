@@ -1,4 +1,4 @@
-/* Study Island v4.3.5 — Information security lessons and practice. */
+/* Study Island v4.3.6 — Information security lessons and practice. */
 (() => {
   'use strict';
 
@@ -474,7 +474,7 @@
     return index;
   }
 
-  // One search result per part. The outline is text, even for a precise match.
+  // One search result per part, linked to the most relevant passage.
   function searchResults(q) {
     const terms = DB.glossary.filter(t => [t.key, ...t.aliases].some(a => normalize(a) === q));
     const keys = [...new Set([q, ...terms.map(t => normalize(t.key))])];
@@ -515,7 +515,7 @@
       <section class="library-head">
         <div>
           <h1 class="hero-title">정보보안 통합 학습</h1>
-          <p class="hero-sub">중단원 ${DB.curriculum.parts.length}개 · 4지선다 ${partQuestions(DB.curriculum.sections).length}문제</p>
+          <p class="hero-sub">중단원 ${DB.curriculum.parts.length}개 · 하위 단원 ${DB.curriculum.sections.length}개 · 4지선다 ${partQuestions(DB.curriculum.sections).length}문제</p>
         </div>
         <div class="library-search">
           <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2">
@@ -546,11 +546,33 @@
     return `#/part/${sec.part}?at=${sec.id}${chapter ? '-' + chapter : ''}`;
   }
 
+  // The catalog and in-book picker share the same links and source order.
+  function sectionList(sections, prefix, current) {
+    return `<ol class="section-list">
+      ${sections.map(sec => {
+        const label = `<span class="section-no">${esc(sec.secNum)}</span><span>${esc(sec.title)}</span>`;
+        return `<li>${sec === current
+          ? `<span class="section-link" aria-current="page">${label}<span class="here">읽는 중</span></span>`
+          : `<a class="section-link" id="${prefix}-${sec.id}" href="${bookLink(sec)}">${label}<span aria-hidden="true">›</span></a>`
+        }</li>`;
+      }).join('')}
+    </ol>`;
+  }
+
+  // The introductory part has one section and already lists its four topics.
+  function partOutline(sections) {
+    const list = sectionList(sections, 'unit');
+    if (sections.length !== 1) return list;
+    const [sec] = sections;
+    return `<div>${list}
+      <ol class="intro-topics">${sec.chapters.map((ch, i) => `
+        <li><a id="topic-${sec.id}-${i + 1}" href="${bookLink(sec, i + 1)}">${esc(ch.label)}</a></li>`).join('')}
+      </ol>
+    </div>`;
+  }
+
   function renderPartCardHtml(part, match, topic, field, key) {
     const sections = partSections(part);
-    const items = sections.length === 1
-      ? sections[0].chapters.map(ch => ch.label)
-      : sections.map(s => s.title);
     const href = match ? bookLink(match, topic?.id) : `#/part/${part.id}`;
     return `
       <article class="part-card" id="part-${part.id}">
@@ -560,18 +582,16 @@
               <span class="part-code">${esc(part.code)}</span>
               <span class="part-cnt">${partQuestions(sections).length}문제</span>
             </span>
-            <span class="part-name">${esc(part.title)} <span aria-hidden="true">→</span></span>
+            <span class="part-name">${esc(part.title)}
+              <span class="part-action">${match ? '본문 보기' : '전체 읽기'} <span aria-hidden="true">→</span></span>
+            </span>
           </a>
         </h2>
         ${match ? `
           <div class="search-excerpt">
             <strong>${esc(match.title)}${topic ? ` · ${esc(topic.label)}` : ''}</strong>
             <p>${excerpt(field, key, topic?.intro || match.definition)}</p>
-          </div>` : `
-          <div class="part-outline">
-            ${sections.length === 1 ? `<p>${esc(sections[0].title)}</p>` : ''}
-            <ul class="part-bullet-list">${items.map(title => `<li>${esc(title)}</li>`).join('')}</ul>
-          </div>`}
+          </div>` : partOutline(sections)}
       </article>`;
   }
 
@@ -580,22 +600,44 @@
       <div class="catalog">${DB.curriculum.parts.map(p => renderPartCardHtml(p)).join('')}</div>`;
   }
 
-  // The only two study views are the complete part and its combined practice.
+  // Resolve existing chapter, summary and direct section URLs within their own part.
+  function readingSection(sections, at) {
+    const [id] = (at || '').split('-');
+    const sec = sections.find(s => s.id === id);
+    if (!sec) return null;
+    if (at === id || at === id + '-memo' || at === id + '-notes') return sec;
+    return sec.chapters.some((_, i) => at === `${id}-${i + 1}`) ? sec : null;
+  }
+
+  function neighbors(sections, current) {
+    const i = sections.indexOf(current);
+    if (i < 0 || sections.length < 2) return '';
+    const prev = sections[i - 1], next = sections[i + 1];
+    return `<nav class="neighbors" aria-label="앞뒤 단원">
+      ${prev ? `<a id="unit-prev" rel="prev" href="${bookLink(prev)}"><span>← 이전 단원</span>${esc(prev.secNum)}. ${esc(prev.title)}</a>` : ''}
+      ${next ? `<a id="unit-next" rel="next" href="${bookLink(next)}"><span>다음 단원 →</span>${esc(next.secNum)}. ${esc(next.title)}</a>` : ''}
+    </nav>`;
+  }
+
   function renderPart(part, params) {
     window.removeEventListener('beforeunload', warnOnUnload);
     setActiveNav('home');
     const sections = partSections(part);
+    const current = readingSection(sections, params.get('at'));
+    // A selection narrows the book and videos only. Practice stays part-wide.
+    const reading = current ? [current] : sections;
     const quizzes = partQuestions(sections);
     const practice = params.get('tab') === 'quiz';
     const title = part.title + (practice ? ' 4지선다' : '');
+    const partHref = `#/part/${part.id}`;
     const app = $('#app');
-    document.title = `${title} — Study Island`;
+    document.title = `${current && !practice ? current.title + ' · ' : ''}${title} — Study Island`;
     app.className = `app-main section-view ${practice ? 'view-quiz' : 'view-concept'}`;
     app.innerHTML = `
       <div class="gps-bar">
         <div class="gps-in">
-          ${practice ? `<a class="gps-back" href="#/part/${part.id}">← 본문</a>`
-            : '<a class="gps-back" id="gps-home" href="#/">← 전체 목차</a>'}
+          ${practice ? `<a class="gps-back" href="${current ? bookLink(current) : partHref}">← 본문</a>`
+            : `<a class="gps-back" id="gps-home" href="#/${current ? '?at=' + current.id : ''}">← 전체 목차</a>`}
           <h1 class="part-title"><span class="part-code">${esc(part.code)}</span> ${esc(title)}</h1>
         </div>
       </div>
@@ -608,16 +650,25 @@
       return;
     }
 
-    // Some videos appear in several sections. List each once in this part.
-    const videos = [...new Map(sections.flatMap(s => s.videos).map(v => [v.slug, v])).values()];
-    const initialVideo = sections.find(s => s.id === params.get('video'))?.videos[0];
+    const videos = [...new Map(reading.flatMap(s => s.videos).map(v => [v.slug, v])).values()];
+    const initialVideo = reading.find(s => s.id === params.get('video'))?.videos[0];
+    const single = current && sections.length > 1;
+    const quizLabel = `${single ? '중단원 전체 ' : ''}4지선다 ${quizzes.length}문제 풀기`;
     body.innerHTML = `
-      ${videos.length ? `<details class="book-videos" ${initialVideo ? 'open' : ''}>
-        <summary>요약 영상 ${videos.length}편</summary><div class="video-content"></div>
-      </details>` : ''}
-      <article class="tb-main">${sections.map(sectionHtml).join('')}</article>
+      <div class="book-tools">
+        ${sections.length > 1 ? `<details name="book-tools" class="book-picker">
+          <summary>단원 선택${current ? ` <span>${sections.indexOf(current) + 1}/${sections.length}</span>` : ''}</summary>
+          ${sectionList(sections, 'pick', current)}
+        </details>` : ''}
+        ${videos.length ? `<details name="book-tools" class="book-videos" ${initialVideo ? 'open' : ''}>
+          <summary>요약 영상 ${videos.length}편</summary><div class="video-content"></div>
+        </details>` : ''}
+        ${single ? `<a id="part-all" href="${partHref}" aria-label="${esc(part.title)} 전체 읽기">전체 읽기</a>` : ''}
+      </div>
+      <article class="tb-main">${reading.map(sectionHtml).join('')}</article>
+      ${neighbors(sections, current)}
       <footer class="book-end">
-        <a class="btn btn-primary" id="part-quiz" href="#/part/${part.id}?tab=quiz" aria-label="${esc(part.title)} 4지선다 ${quizzes.length}문제 풀기">4지선다 ${quizzes.length}문제 풀기 <span aria-hidden="true">→</span></a>
+        <a class="btn btn-primary" id="part-quiz" href="${partHref}?tab=quiz${current ? '&amp;at=' + current.id : ''}" aria-label="${esc(part.title)} ${quizLabel}">${quizLabel} <span aria-hidden="true">→</span></a>
       </footer>`;
     if (videos.length) wireVideos($('.book-videos', body), videos, initialVideo);
     wireBook($('.tb-main', body));
@@ -826,6 +877,13 @@
     return { counts, passages: source.passages };
   }
 
+  function styleExamTerm(el, key, count) {
+    el.classList.add('exam-term');
+    if (count >= 3) el.classList.add('exam-frequent');
+    el.dataset.concept = key;
+    el.dataset.count = count;
+  }
+
   // Ranges are relative to a single rendered topic, intro, summary or notes block.
   // Verify the exact UTF-16 text before styling, and keep existing glossary controls intact.
   function markPassages(scope, rows, counts) {
@@ -861,10 +919,7 @@
         const svg = node.parentElement instanceof SVGElement;
         const el = svg ? document.createElementNS(node.parentElement.namespaceURI, 'tspan')
           : document.createElement('strong');
-        el.classList.add('exam-term');
-        if (range.count >= 3) el.classList.add('exam-frequent');
-        el.dataset.concept = range.key;
-        el.dataset.count = range.count;
+        styleExamTerm(el, range.key, range.count);
         el.textContent = node.data.slice(from, to);
         fragment.append(el);
         at = to;
@@ -889,9 +944,57 @@
     }
   }
 
+  // Insert after annotation so these diagrams cannot shift the source text offsets.
+  // Keep labels as HTML so they can wrap and scale with the reader's text size.
+  function systemFigures(body) {
+    const topic = $('#s12-1 .tb-ch-body', body);
+    if (!topic) return;
+    const modes = $('.tb-ex', topic);
+    const threads = $('[data-concept="스레드공유"]', topic)?.closest('p')
+      || $$('.tb-sub > p', topic).find(p => p.textContent.startsWith('스레드는'));
+    modes?.insertAdjacentHTML('afterend', `<figure class="os-figure" id="os-call">
+        <figcaption>앱이 파일을 열 때</figcaption>
+        <div role="img" aria-label="사용자 모드의 앱이 시스템 호출로 파일 열기를 요청합니다. 커널 모드에서 접근 권한을 검사하고 성공 또는 오류를 앱에 돌려줍니다.">
+          <div class="os-node os-band"><span data-concept="이중모드">사용자 모드</span><span>앱에서 파일 열기 요청</span></div>
+          <div class="os-arrows"><span>↓ <span data-concept="시스템호출">시스템 호출</span></span><span>↑ 결과 반환</span></div>
+          <div class="os-node os-band os-highlight"><span data-concept="이중모드">커널 모드</span><span>권한 검사 후 처리 또는 거부</span></div>
+        </div>
+        <p>윈도우 드라이버는 종류에 따라 <span data-concept="이중모드">커널 모드</span>나 <span data-concept="이중모드">사용자 모드</span>로 실행됩니다.</p>
+      </figure>`);
+    threads?.insertAdjacentHTML('beforebegin', `<figure class="os-figure" id="os-states">
+        <figcaption>입출력을 기다리는 프로세스의 상태 변화</figcaption>
+        <div role="img" class="os-cycle" aria-label="준비 상태에서 CPU를 배정받으면 실행, 입출력을 기다리면 대기, 입출력이 끝나면 다시 준비 상태로 돌아갑니다.">
+          <span class="os-node" data-concept="준비상태">준비</span>
+          <span class="os-edge">CPU 배정</span>
+          <span class="os-node os-highlight">실행</span>
+          <span class="os-edge">I/O 요청</span>
+          <span class="os-node">대기</span>
+          <span class="os-return"><span>입출력 완료</span></span>
+        </div>
+        <p>다시 실행하려면 CPU를 배정받아야 합니다.</p>
+      </figure>`);
+    threads?.insertAdjacentHTML('afterend', `<figure class="os-figure" id="os-threads">
+        <figcaption>한 프로세스 안의 두 스레드</figcaption>
+        <div class="os-split" role="img" aria-label="스레드 A와 B는 코드, 전역 데이터, 힙을 공유합니다. 각 스레드에는 별도의 스택과 레지스터 값이 있습니다.">
+          <div class="os-node os-highlight">공유 영역 · <span data-concept="스레드공유">코드, 전역 데이터, 힙</span></div>
+          ${['A', 'B'].map(id => `<div class="os-node">
+            <span><span data-concept="스레드">스레드</span> ${id}</span>
+            <span data-concept="스레드공유">스택 ${id}</span>
+            <span data-concept="스레드공유">레지스터 값 ${id}</span>
+          </div>`).join('')}
+        </div>
+      </figure>`);
+    for (const el of $$('.os-figure [data-concept]', topic)) {
+      const key = el.dataset.concept;
+      const count = DB.emphasis?.counts.get(key);
+      if (count) styleExamTerm(el, key, count);
+    }
+  }
+
   function wireBook(body) {
     wireContent(body);
     emphasizeBook(body);
+    systemFigures(body);
     for (const label of $$('.tb-diagram .si-svg text', body)) overflowObserver.observe(label);
     let tableNumber = 0;
     let exampleNumber = 0;
@@ -1515,14 +1618,13 @@
   // =========================================================================
   // ROUTER & BOOTSTRAP
   // =========================================================================
-  // Save only an element ID on an existing entry. Back from a long book or
-  // practice set should return to the part heading or the end-of-book link.
+  // Remember the initiating link on the current entry, never in persistent storage.
   document.addEventListener('click', e => {
     if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
     const link = e.target.closest('a');
     if (!link) return;
     if (link.id === 'gps-home') homeQuery = '';
-    if (link.matches('.part-card-head, #part-quiz')) {
+    if (link.matches('.part-card-head, .section-link, .intro-topics a, .neighbors a, #part-all, #part-quiz')) {
       history.replaceState({ ...history.state, siReturn: link.id }, '');
     }
   });
@@ -1532,6 +1634,12 @@
     const params = new URLSearchParams(location.hash.split('?')[1]);
     const targetId = history.state?.siReturn;
     let target = targetId && document.getElementById(targetId);
+    // A link inside the reader's folded outline must be visible before refocusing it.
+    const picker = target?.closest('.book-picker');
+    if (picker) picker.open = true;
+    if (!target && $('#toc-search', app)) {
+      target = document.getElementById('unit-' + params.get('at'));
+    }
     if (!target && app.classList.contains('view-concept')) {
       const at = document.getElementById(params.get('at') || '');
       if (at?.matches('.book-section, .tb-chapter, .memo-box, .section-notes')) target = at;
@@ -1545,6 +1653,8 @@
     if (!target) { app.focus({ preventScroll: true }); return; }
     if (!target.matches('a')) target.tabIndex = -1;
     target.focus({ preventScroll: true });
+    // A section starts at the top, with its picker and videos immediately available.
+    if (target.matches('.book-section')) return;
     // WebKit may deliver the first ResizeObserver batch after the scroll.
     // Include all hints before alignment and allow one correction for late fonts.
     const pending = new AbortController();
@@ -1557,7 +1667,11 @@
     function align() {
       if (signal.aborted || !target.isConnected) return;
       if (app.classList.contains('view-concept')) updateOverflow($$(bookRegions, app));
-      target.scrollIntoView({ block: 'start', behavior: 'instant' });
+      // Keep the section's parent heading visible when it and the link fit together.
+      const group = target.closest('.book-picker, .part-card');
+      const room = innerHeight - parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) - 64;
+      const showGroup = group && target.getBoundingClientRect().bottom - group.getBoundingClientRect().top < room;
+      (showGroup ? group : target).scrollIntoView({ block: 'start', behavior: 'instant' });
     }
     requestAnimationFrame(() => {
       align();
@@ -1590,7 +1704,7 @@
       else renderCbtHub();
       return;
     }
-    // Resolve old bookmarks into the complete parent without an extra Back step.
+    // Resolve old bookmarks into the reader without an extra Back step.
     const legacy = path.startsWith('sec/') && getSection(path.slice(4));
     if (legacy) {
       const tab = params.get('tab');
@@ -1614,11 +1728,11 @@
     applyPrefs();
     try {
       const [curriculum, glossary, quizzes, cbtSets, source] = await Promise.all([
-        fetch('./data/curriculum.json?v=4.3.5').then((r) => r.json()),
-        fetch('./data/glossary.json?v=4.3.5').then((r) => r.json()),
-        fetch('./data/section_quizzes.json?v=4.3.5').then((r) => r.json()),
-        fetch('./data/career_exams.json?v=4.3.5').then((r) => r.json()),
-        fetch('./data/emphasis.json?v=4.3.5').then(r => r.ok ? r.json() : null).catch(() => null),
+        fetch('./data/curriculum.json?v=4.3.6').then((r) => r.json()),
+        fetch('./data/glossary.json?v=4.3.6').then((r) => r.json()),
+        fetch('./data/section_quizzes.json?v=4.3.6').then((r) => r.json()),
+        fetch('./data/career_exams.json?v=4.3.6').then((r) => r.json()),
+        fetch('./data/emphasis.json?v=4.3.6').then(r => r.ok ? r.json() : null).catch(() => null),
       ]);
       DB = { curriculum, glossary, quizzes, cbtSets, emphasis: indexEmphasis(source, cbtSets) };
       buildGlossaryMatcher(glossary);
