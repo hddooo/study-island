@@ -1,4 +1,4 @@
-/* Study Island v4.3.4 — Information security lessons and practice. */
+/* Study Island v4.3.5 — Information security lessons and practice. */
 (() => {
   'use strict';
 
@@ -81,8 +81,7 @@
     tipPinned = pinned;
     tipAnchor = anchor;
     tipScrollY = window.scrollY;
-    const count = anchor.dataset.frequency;
-    tipEl.innerHTML = `<div class="tt-title">${esc(title)}${count ? ` · ${esc(count)}` : ''}</div><div>${fmtLines(body)}</div>`;
+    tipEl.innerHTML = `<div class="tt-title">${esc(title)}</div><div>${fmtLines(body)}</div>`;
     tipEl.hidden = false;
     tipEl.scrollTop = 0;
     const rect = anchor.getBoundingClientRect();
@@ -212,14 +211,22 @@
     return DB.curriculum.sections.find((s) => s.id === secId);
   }
 
-  // 앞글자는 맞지만 뜻이 다른 단어 ('로그'인, '비트'코인)
-  const TIP_NOT_BEFORE = { '로그': '인|온|아웃', '비트': '코인' };
+  // 앞글자는 맞지만 뜻이 다른 단어 ('로그'인, '비트'코인, '합동'조사단)
+  const TIP_NOT_BEFORE = { '로그': '인|온|아웃', '비트': '코인', '합동': '조사|대응|점검|훈련' };
 
   function lookupTerm(text) {
     const low = text.trim().toLowerCase();
     const strict = GLOSSARY_STRICT.get(low);
     if (strict && strict !== text.trim()) return undefined;
     return GLOSSARY_MAP.get(low);
+  }
+
+  // 신호·패킷·이해 충돌에는 '해시 충돌' 뜻을 붙이지 않는다. 같은 줄에 해시 이야기가 있을 때만 연결한다.
+  function lookupTermIn(text, el) {
+    const hit = lookupTerm(text);
+    if (hit?.key !== '해시 충돌' || !/^(?:충돌|collision)$/i.test(text.trim())) return hit;
+    const line = el.closest('.ln-p, .li-body, .sub-txt, li, p, th, td, dd, dt') || el;
+    return /해시|역상|일방향|지문|MD5|SHA-/.test(line.textContent) ? hit : undefined;
   }
 
   function buildGlossaryMatcher(glossary) {
@@ -305,7 +312,7 @@
         const match = pattern.exec(text);
         if (!match) continue;
         i = pattern.lastIndex - 1;
-        const hit = lookupTerm(match[0]);
+        const hit = lookupTermIn(match[0], node.parentElement);
         if (!hit || seenKeys.has(hit.key)) continue;
         seenKeys.add(hit.key);
 
@@ -340,7 +347,7 @@
       const seenKeys = new Set();
       $$('mark, strong', scope).forEach((el) => {
         if (el.closest('.tip-anchor, pre, code, h1, h2, h3, h4, h5')) return;
-        const hit = lookupTerm(el.textContent);
+        const hit = lookupTermIn(el.textContent, el);
         if (hit && (!seenKeys.has(hit.key) || el.closest('table'))) {
           seenKeys.add(hit.key);
           el.classList.add('tip-anchor');
@@ -838,7 +845,6 @@
     // A phrase can cross a <code> or a term boundary. Split only the text inside each node.
     const walker = document.createTreeWalker(scope, NodeFilter.SHOW_TEXT);
     const edits = [];
-    const descriptions = new Map();
     let pos = 0, i = 0;
     while (i < ranges.length && walker.nextNode()) {
       const node = walker.currentNode;
@@ -859,18 +865,7 @@
         if (range.count >= 3) el.classList.add('exam-frequent');
         el.dataset.concept = range.key;
         el.dataset.count = range.count;
-        const frequency = '기출 ' + range.count + '회';
-        el.setAttribute('aria-description', frequency);
         el.textContent = node.data.slice(from, to);
-        // A button flattens its descendants. Keep distinct meanings (SSL/TLS)
-        // separate and describe aliases of one concept (솔트/Salt) just once.
-        const tip = node.parentElement.closest('.tip-anchor');
-        if (tip) {
-          if (!descriptions.has(tip)) descriptions.set(tip, new Map());
-          const terms = descriptions.get(tip);
-          const label = el.textContent === tip.textContent ? '' : el.textContent + ' ';
-          if (!terms.has(range.key)) terms.set(range.key, label + frequency);
-        }
         fragment.append(el);
         at = to;
         if (range.end > end) break;
@@ -883,28 +878,14 @@
       pos = end;
     }
     for (const [node, fragment] of edits) node.replaceWith(fragment);
-    for (const [tip, terms] of descriptions) {
-      tip.dataset.frequency = [...terms.values()].join(' · ');
-      tip.setAttribute('aria-description', [...terms.values(), tip.dataset.ttBody].join('. '));
-    }
-    return ranges.length;
   }
 
   function emphasizeBook(body) {
     if (!DB.emphasis) return;
     const { counts, passages } = DB.emphasis;
-    let marked = 0;
     for (const scope of $$('.section-intro, .tb-chapter, .memo-box, .section-notes', body)) {
       const rows = passages[scope.id || scope.closest('.book-section').id];
-      if (Array.isArray(rows)) marked += markPassages(scope, rows, counts);
-    }
-    if (marked) {
-      body.insertAdjacentHTML('beforebegin', `
-        <p class="exam-key">
-          <span>2018–2026 기출</span>
-          <strong class="exam-term">1~2회</strong>
-          <strong class="exam-term exam-frequent">3회 이상</strong>
-        </p>`);
+      if (Array.isArray(rows)) markPassages(scope, rows, counts);
     }
   }
 
@@ -959,11 +940,13 @@
             </div>
             ${questionContext(q)}
             <p class="q-stem" id="stem-${qi}">${esc(q.stem)}</p>
+            ${q.table ? examTable(q.table, qi + 1) : ''}
+            ${q.figure ? examFigure(q.figure, qi + 1) : ''}
             <div class="choices" role="group" aria-labelledby="${q.basis ? `basis-${q.id} ` : ''}stem-${qi}">
               ${q.choices.map((c, ci) => `
                 <button type="button" class="choice-btn" data-qi="${qi}" data-ci="${ci}" aria-pressed="false">
                   <span class="c-num">${ci + 1}</span>
-                  <span>${esc(c)}</span>
+                  ${examChoice(q, c)}
                 </button>
               `).join('')}
             </div>
@@ -974,6 +957,7 @@
         `).join('')}
       </div>`;
 
+    observeExamMedia(body);
     const cards = $$('.q-card', body);
     function showResult(qi, ci) {
       const card = cards[qi];
@@ -1129,6 +1113,12 @@
       </table></div>`;
   }
 
+  function examFigure(f, number) {
+    return `<div class="exam-figure" role="region" aria-label="${number}번 문제 그림">
+        <img src="${esc(f.src)}" width="${f.width}" height="${f.height}" alt="${esc(f.alt)}">
+      </div>`;
+  }
+
   function examPassage(text) {
     if (!text) return '';
     return `<div class="exam-passage">${text.split('\n').map(line => {
@@ -1179,9 +1169,7 @@
       ${examPassage(q.passage)}
       ${q.code ? `<pre class="exam-code">${esc(q.code)}</pre>` : ''}
       ${q.table ? examTable(q.table, q.qnum) : ''}
-      ${f ? `<div class="exam-figure" role="region" aria-label="${q.qnum}번 문제 그림">
-        <img src="${esc(f.src)}" width="${f.width}" height="${f.height}" alt="${esc(f.alt)}">
-      </div>` : ''}
+      ${f ? examFigure(f, q.qnum) : ''}
       ${examPassage(q.after)}
       <div class="choices"${review ? '' : ' role="group" aria-labelledby="exam-stem"'}>
         ${q.choices.map((choice, i) => {
@@ -1626,11 +1614,11 @@
     applyPrefs();
     try {
       const [curriculum, glossary, quizzes, cbtSets, source] = await Promise.all([
-        fetch('./data/curriculum.json?v=4.3.4').then((r) => r.json()),
-        fetch('./data/glossary.json?v=4.3.4').then((r) => r.json()),
-        fetch('./data/section_quizzes.json').then((r) => r.json()),
-        fetch('./data/career_exams.json?v=4.3.4').then((r) => r.json()),
-        fetch('./data/emphasis.json?v=4.3.4').then(r => r.ok ? r.json() : null).catch(() => null),
+        fetch('./data/curriculum.json?v=4.3.5').then((r) => r.json()),
+        fetch('./data/glossary.json?v=4.3.5').then((r) => r.json()),
+        fetch('./data/section_quizzes.json?v=4.3.5').then((r) => r.json()),
+        fetch('./data/career_exams.json?v=4.3.5').then((r) => r.json()),
+        fetch('./data/emphasis.json?v=4.3.5').then(r => r.ok ? r.json() : null).catch(() => null),
       ]);
       DB = { curriculum, glossary, quizzes, cbtSets, emphasis: indexEmphasis(source, cbtSets) };
       buildGlossaryMatcher(glossary);
