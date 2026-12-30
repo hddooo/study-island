@@ -28,3 +28,12 @@ preview/
 # E2E 스크린샷
 tests/screenshots/
 .vercel
+
+# Private exam files and generated static output
+*.sikey
+*.sibank
+*.pdf
+/dist/
+private/
+*.pdf.part*
+*.pem

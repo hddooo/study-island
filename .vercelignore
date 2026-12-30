@@ -1,3 +1,10 @@
 # 배포 제외
 README.md
 preview/
+*.sikey
+*.sibank
+*.pdf
+dist/
+private/
+*.pdf.part*
+*.pem

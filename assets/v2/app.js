@@ -1,4 +1,4 @@
-/* Study Island v4.3.6 — Information security lessons and practice. */
+/* Study Island v4.4.0 — Information security lessons and practice. */
 (() => {
   'use strict';
 
@@ -154,9 +154,19 @@
   });
 
   // Theme & Font Size (UI preference only)
-  let fontSize = Number(localStorage.getItem(FS_KEY)) || 17;
+  // Browsers can reject localStorage access in restrictive privacy modes.
+  const transientPrefs = new Map();
+  function pref(key) {
+    if (transientPrefs.has(key)) return transientPrefs.get(key);
+    try { return localStorage.getItem(key); } catch { return null; }
+  }
+  function setPref(key,value) {
+    transientPrefs.set(key,value);
+    try { localStorage.setItem(key,value); } catch { /* This page only. */ }
+  }
+  let fontSize = Number(pref(FS_KEY)) || 17;
   function applyPrefs() {
-    const savedTheme = localStorage.getItem(THEME_KEY) || 'dark';
+    const savedTheme = pref(THEME_KEY) || 'dark';
     const light = savedTheme === 'light';
     if (light) document.documentElement.setAttribute('data-theme', 'light');
     else document.documentElement.removeAttribute('data-theme');
@@ -168,17 +178,17 @@
 
   $('#btn-theme').addEventListener('click', () => {
     const isLight = document.documentElement.getAttribute('data-theme') === 'light';
-    localStorage.setItem(THEME_KEY, isLight ? 'dark' : 'light');
+    setPref(THEME_KEY, isLight ? 'dark' : 'light');
     applyPrefs();
   });
   $('#btn-font-m').addEventListener('click', () => {
     fontSize = Math.max(13, +(fontSize - 0.8).toFixed(1));
-    localStorage.setItem(FS_KEY, String(fontSize));
+    setPref(FS_KEY, String(fontSize));
     applyPrefs();
   });
   $('#btn-font-p').addEventListener('click', () => {
     fontSize = Math.min(20, +(fontSize + 0.8).toFixed(1));
-    localStorage.setItem(FS_KEY, String(fontSize));
+    setPref(FS_KEY, String(fontSize));
     applyPrefs();
   });
 
@@ -866,9 +876,9 @@
   }
 
   // Each concept is backed by distinct question IDs, never word hits or chapter totals.
-  function indexEmphasis(source, sets) {
+  function indexEmphasis(source, examIds) {
     if (!source?.evidence || !source.passages) return null;
-    const valid = new Set(sets.flatMap(set => set.questions.map(q => q.id)));
+    const valid = new Set(examIds);
     const counts = new Map();
     for (const [key, ids] of Object.entries(source.evidence)) {
       if (!Array.isArray(ids) || !ids.every(id => valid.has(id))) continue;
@@ -1143,13 +1153,69 @@
     }
   }, true);
 
+  // Only a sealed draft survives a same-tab lock. Never persist a question,
+  // result, file handle or unfinished answer in history or localStorage.
+  let paused, bankDraft;
+  function sealDraft(cipher) {
+    const c = ACTIVE_CBT;
+    if (!c || c.submitted) return;
+    const snapshot = { cur:c.cur, answers:c.answers, bookmarks:c.bookmarks, id:c.set.id,
+      bank:c.set.bank, key:c.set.key, title:c.set.title, ids:c.questions.map(q=>q.id) };
+    paused = examAccess.progress(snapshot,'si-exam-paused',false,cipher).catch(()=>null);
+  }
+  document.addEventListener('click', event => {
+    if (event.target.closest('[data-exam-lock]')) examAccess.lock();
+  });
+  function showExamGate() {
+    setActiveNav('cbt');
+    window.scrollTo(0, 0);
+    examAccess.gate($('#app'), async sets => {
+      let draft;
+      const sealed = await paused;
+      if (sealed) {
+        try { draft = await examAccess.progress(sealed,'si-exam-paused',true); }
+        catch { /* A replaced key cannot recover this tab's draft. */ }
+      }
+      if (!examAccess.check()) return;
+      DB.cbtSets = sets;
+      paused = null;
+      if (!/^#\/?cbt(?:\?|$)/.test(location.hash)) return;
+      if (draft?.bank) { selectedSubject = engineer.label; bankDraft = draft; }
+      else if (draft) {
+        const original = sets.find(s=>s.id === draft.id);
+        if (original && original.questions.every((q,i)=>q.id === draft.ids[i])) {
+          selectedSubject = original.subject;
+          startCbtSession(original,draft);
+          return;
+        }
+      }
+      renderCbtHub();
+    }, cipher => {
+      sealDraft(cipher);
+      bankDraft = null;
+      window.removeEventListener('beforeunload', warnOnUnload);
+      DB.cbtSets = [];
+      ACTIVE_CBT = null;
+      engineer.clear();
+      selectedSubject = '';
+      if (/^#\/?cbt(?:\?|$)/.test(location.hash)) {
+        overflowObserver.disconnect();
+        if (topBtn.parentNode !== document.body) document.body.append(topBtn);
+        history.replaceState(null, '');
+        showExamGate();
+      }
+    });
+  }
+
   function renderCbtHub() {
+    if (!DB.cbtSets.length) { showExamGate(); return; }
     overflowObserver.disconnect();
     ACTIVE_CBT = null;
     setActiveNav('cbt');
     const app = $('#app');
     if (topBtn.parentNode !== document.body) document.body.append(topBtn);
     const subjects = [...new Set(DB.cbtSets.map(set => set.subject))];
+    subjects.push(engineer.label);
     selectedSubject ||= subjects[0];
     app.className = 'app-main exam-list';
     window.scrollTo(0, 0);
@@ -1157,6 +1223,7 @@
       <header class="exam-header">
         <h1 class="hero-title" tabindex="-1">모의고사</h1>
         <span class="exam-info" id="exam-size"></span>
+        <button type="button" class="btn" id="exam-lock">잠그기</button>
       </header>
       <div class="exam-subjects" role="group" aria-label="과목 선택">
         ${subjects.map(subject => `
@@ -1165,7 +1232,16 @@
       </div>
       <div class="cbt-grid" id="exam-years"></div>`;
 
+    $('#exam-lock').addEventListener('click', examAccess.lock);
     function showYears() {
+      const bank = selectedSubject === engineer.label;
+      const years = $('#exam-years');
+      years.className = bank ? 'bank-hub' : 'cbt-grid';
+      if (bank) {
+        $('#exam-size').textContent = '5과목 · 종합 연습';
+        engineer.render(years, startCbtSession, esc, bankDraft);
+        return;
+      }
       const count = DB.cbtSets.find(s => s.subject === selectedSubject).questions.length;
       $('#exam-size').textContent = `회차당 ${count}문항 · 100점`;
       $('#exam-years').innerHTML = DB.cbtSets.map((set, i) => set.subject !== selectedSubject ? '' : `
@@ -1191,13 +1267,15 @@
     });
   }
 
-  function startCbtSession(set) {
+  function startCbtSession(set, draft) {
+    if (!DB.cbtSets.length || !set?.questions?.length || ACTIVE_CBT) return;
+    bankDraft = null;
     ACTIVE_CBT = {
       set,
       questions: set.questions,
-      answers: {},
-      bookmarks: {},
-      cur: 0,
+      answers: draft?.answers || {},
+      bookmarks: draft?.bookmarks || {},
+      cur: draft?.cur || 0,
       submitted: false,
       result: null,
     };
@@ -1260,23 +1338,25 @@
   }
 
   function examQuestion(source, picked, review = false) {
-    const q = displayExample(source);
+    const q = source.bank ? source : displayExample(source);
     const f = q.figure;
     const stem = esc(q.stem)
       .replace(/&lt;보기 \d+&gt;/g, '<span class="view-label">$&</span>')
       .replace(/(않은|틀린|아닌|잘못된|올바르지 않은)(?=\s*것)/g, '<u>$1</u>');
     const heading = review ? '' : ' id="exam-stem" tabindex="-1"';
     return `
+      ${q.bank ? `<p class="exam-example">${esc(q.sourceLabel)}</p>` : ''}
       ${q.note ? `<p class="exam-example" id="example-${q.qnum}">${esc(q.note)}</p>` : ''}
       <p class="q-stem"${heading}${q.note ? ` aria-describedby="example-${q.qnum}"` : ''}>${stem}</p>
+      ${q.scan ? engineer.media(q.scan, q.qnum, false, q.hasText) : ''}
       ${examPassage(q.passage)}
       ${q.code ? `<pre class="exam-code">${esc(q.code)}</pre>` : ''}
       ${q.table ? examTable(q.table, q.qnum) : ''}
       ${f ? examFigure(f, q.qnum) : ''}
       ${examPassage(q.after)}
-      <div class="choices"${review ? '' : ' role="group" aria-labelledby="exam-stem"'}>
+      <div class="choices${q.scan && !q.hasText ? ' scan-choices' : ''}"${review ? '' : ' role="group" aria-labelledby="exam-stem"'}>
         ${q.choices.map((choice, i) => {
-          const value = `<span class="c-num">${i + 1}</span>${examChoice(q, choice)}`;
+          const value = `<span class="c-num">${i + 1}</span>${q.scan && !q.hasText ? '<span>번</span>' : examChoice(q, choice)}`;
           if (review) {
             const state = i === q.answer ? ' ok' : i === picked ? ' ng' : '';
             return `<div class="choice-btn${state}">${value}</div>`;
@@ -1296,11 +1376,13 @@
   }
 
   function examExplanation(q, picked) {
-    const paragraphs = q.exp.split('\n').map(line =>
+    const paragraphs = q.exp.split('\n').filter(Boolean).map(line =>
       `<p>${esc(line).replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')}</p>`
     ).join('');
     return `<section class="q-exp" aria-label="${q.qnum}번 해설">
       <h3>해설 <span>정답 ${CIRC[q.answer]}</span><span>내 답 ${CIRC[picked] || '미답'}</span></h3>
+      ${q.bank ? `<p class="exam-example">${esc(q.type)} · 해설 PDF ${q.explanationPage}쪽</p>` : ''}
+      ${q.solution ? engineer.media(q.solution, q.qnum, true, Boolean(q.exp)) : ''}
       ${paragraphs}
     </section>`;
   }
@@ -1369,6 +1451,7 @@
             `).join('')}
           </div>
           <button type="button" class="btn btn-primary" style="width:100%" id="cbt-submit">채점하기</button>
+          <button type="button" class="btn exam-pause" data-exam-lock>잠시 잠그기</button>
         </aside>
       </div>
     `;
@@ -1464,6 +1547,7 @@
     const blank = total - Object.keys(c.answers).length;
     c.result = { total, correct, blank, score: Math.round(correct * 100 / total) };
     c.onlyWrong = correct < total;
+    if (c.set.bank) engineer.record(c);
     c.entry = ++resultSequence;
     // History stores only an entry number. Answers and the score stay in memory.
     history.replaceState({ ...history.state, siResult: c.entry }, '');
@@ -1481,6 +1565,7 @@
       ? target.title + ' 핵심 포인트'
       : target.chapters[Number(chapter) - 1]?.label);
     const sec = label ? target : getSection(q.sectionId);
+    if (!sec) return '';
     return `<a class="review-topic" data-review="${i}" href="${bookLink(sec, label ? chapter : null)}">
       ${esc(label || sec.title)} 본문 보기 <span aria-hidden="true">→</span>
     </a>`;
@@ -1507,8 +1592,10 @@
           <span>오답 ${r.total - r.correct - r.blank} · 미답 ${r.blank}</span>
           ${c.set.provisional ? '<span>가답안 기준</span>' : ''}
         </div>
+        ${c.set.bank ? engineer.summary(c, esc) : ''}
         <div class="result-actions">
           <button type="button" class="btn" id="res-hub">모의고사 목록으로</button>
+          <button type="button" class="btn" data-exam-lock>잠그기</button>
           ${r.correct > 0 && r.correct < r.total ? `<button type="button" class="btn btn-primary" id="res-toggle-wrong">
             ${c.onlyWrong ? `전체 보기 (${r.total})` : `오답·미답 보기 (${r.total - r.correct})`}
           </button>` : ''}
@@ -1527,7 +1614,7 @@
       <div>
         ${reviewItems.map(({ q, i, picked, ok, state }) => {
           return `
-            <article class="q-card" data-exam-question="${q.id}" tabindex="-1" aria-label="${q.qnum}번 ${state}">
+            <article class="q-card" data-review-item="${i}" data-exam-question="${q.id}" tabindex="-1" aria-label="${q.qnum}번 ${state}">
               <div class="q-meta">
                 <span><strong>${q.qnum}번</strong> · <strong class="${ok ? 'correct' : picked === undefined ? '' : 'incorrect'}">${state}</strong></span>
                 ${c.bookmarks[i] ? '<strong class="review-flag">★ 검토 표시</strong>' : ''}
@@ -1546,7 +1633,7 @@
     $('.review-jump')?.addEventListener('click', e => {
       const jump = e.target.closest('[data-jump]');
       if (!jump) return;
-      const card = $(`[data-review="${jump.dataset.jump}"]`).closest('article');
+      const card = $(`[data-review-item="${jump.dataset.jump}"]`);
       card.focus({ preventScroll: true });
       card.scrollIntoView({ block: 'start' });
     });
@@ -1700,6 +1787,7 @@
     const params = new URLSearchParams(qs || '');
 
     if (path === 'cbt') {
+      if (!DB.cbtSets.length) { showExamGate(); return; }
       if (ACTIVE_CBT?.submitted && history.state?.siResult === ACTIVE_CBT.entry) restoreCbtResult();
       else renderCbtHub();
       return;
@@ -1727,14 +1815,14 @@
   async function boot() {
     applyPrefs();
     try {
-      const [curriculum, glossary, quizzes, cbtSets, source] = await Promise.all([
-        fetch('./data/curriculum.json?v=4.3.6').then((r) => r.json()),
-        fetch('./data/glossary.json?v=4.3.6').then((r) => r.json()),
-        fetch('./data/section_quizzes.json?v=4.3.6').then((r) => r.json()),
-        fetch('./data/career_exams.json?v=4.3.6').then((r) => r.json()),
-        fetch('./data/emphasis.json?v=4.3.6').then(r => r.ok ? r.json() : null).catch(() => null),
+      const [curriculum, glossary, quizzes, examIds, source] = await Promise.all([
+        fetch('./data/curriculum.json?v=4.4.0').then((r) => r.json()),
+        fetch('./data/glossary.json?v=4.4.0').then((r) => r.json()),
+        fetch('./data/section_quizzes.json?v=4.4.0').then((r) => r.json()),
+        fetch('./data/exam-ids.json?v=4.4.0').then((r) => r.json()),
+        fetch('./data/emphasis.json?v=4.4.0').then(r => r.ok ? r.json() : null).catch(() => null),
       ]);
-      DB = { curriculum, glossary, quizzes, cbtSets, emphasis: indexEmphasis(source, cbtSets) };
+      DB = { curriculum, glossary, quizzes, cbtSets: [], emphasis: indexEmphasis(source, examIds) };
       buildGlossaryMatcher(glossary);
       window.addEventListener('hashchange', route);
       route();

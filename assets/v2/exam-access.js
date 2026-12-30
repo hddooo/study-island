@@ -1,0 +1,182 @@
+/* Personal exam access. The server validates a signature, never the PIN.
+ * The encrypted signing key is supplied out of band by its owner. */
+const examAccess = (() => {
+  'use strict';
+  const storageKey = 'si_exam_key_v1', retryKey = 'si_exam_retry_v1';
+  const base64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+  const encode = b => btoa(String.fromCharCode(...new Uint8Array(b)));
+  const bytes = s => new TextEncoder().encode(s);
+  const read = name => { try { return localStorage.getItem(name); } catch { return null; } };
+  function save(name, value) {
+    try {
+      if (value == null) localStorage.removeItem(name);
+      else localStorage.setItem(name, value);
+      return true;
+    } catch { return false; }
+  }
+
+  let expires = 0, timer, onLock, generation = 0, storageCipher, attemptsThisTab;
+  function lock() {
+    generation++;
+    expires = 0;
+    const cipher = storageCipher;
+    storageCipher = null;
+    clearTimeout(timer);
+    const callback = onLock;
+    onLock = null;
+    callback?.(cipher);
+  }
+  function check() {
+    if (expires && Date.now() >= expires) lock();
+    return Boolean(expires);
+  }
+  function touch() {
+    if (!check() || !/^#\/?cbt(?:\?|$)/.test(location.hash)) return;
+    expires = Date.now() + 15 * 60000;
+    clearTimeout(timer);
+    timer = setTimeout(check, 15 * 60000 + 20);
+  }
+  for (const event of ['pointerdown', 'keydown', 'wheel', 'touchmove']) {
+    window.addEventListener(event, e => {
+      if (e.isTrusted && expires && expires - Date.now() < 895000) touch();
+    }, { passive: true, capture: true });
+  }
+  document.addEventListener('visibilitychange', check);
+  window.addEventListener('pageshow', check);
+  window.addEventListener('pagehide', () => { if (expires) lock(); });
+
+  // Separate the key used for local progress from the key used for signing.
+  async function progress(data, id, decrypt = false, cipher = storageCipher) {
+    const iv = decrypt ? base64(data.iv) : crypto.getRandomValues(new Uint8Array(12));
+    const params = { name: 'AES-GCM', iv, additionalData: bytes(id) };
+    if (decrypt) {
+      const plain = await crypto.subtle.decrypt(params, cipher, base64(data.body));
+      return JSON.parse(new TextDecoder().decode(plain));
+    }
+    const encrypted = await crypto.subtle.encrypt(params, cipher, bytes(JSON.stringify(data)));
+    return { iv: encode(iv), body: encode(encrypted) };
+  }
+
+  async function unwrap(packet, pin) {
+    const material = await crypto.subtle.importKey('raw', bytes(pin), 'PBKDF2', false, ['deriveKey']);
+    const wrap = await crypto.subtle.deriveKey({
+      name: 'PBKDF2', salt: base64(packet.salt), iterations: 600000, hash: 'SHA-256'
+    }, material, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+    const secret = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: base64(packet.iv) }, wrap, base64(packet.wrapped));
+    try {
+      const key = await crypto.subtle.importKey('pkcs8', secret, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
+      const seed = await crypto.subtle.importKey('raw', secret, 'HKDF', false, ['deriveKey']);
+      const cipher = await crypto.subtle.deriveKey({
+        name: 'HKDF', hash: 'SHA-256', salt: base64(packet.salt), info: bytes('SI-local-progress-v1')
+      }, seed, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+      return { key, cipher };
+    } finally { new Uint8Array(secret).fill(0); }
+  }
+
+  async function getPapers(key) {
+    const endpoint = '/api/exam';
+    const opts = { cache: 'no-store', credentials: 'same-origin', redirect: 'error' };
+    const r = await fetch(endpoint + '?challenge=1', opts);
+    if (!r.ok) throw Error(String(r.status));
+    const { challenge } = await r.json();
+    if (!/^\d{13}\.[a-f0-9]{64}$/.test(challenge)) throw Error('service');
+    const signature = encode(await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, key,
+      bytes('SI-exam-v1|' + location.host + '|' + challenge)));
+    const result = await fetch(endpoint, { ...opts, method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ signature }) });
+    if (!result.ok) throw Error(String(result.status));
+    const sets = await result.json();
+    if (!Array.isArray(sets) || !sets.length || sets.some(s => s.questions?.length !== 20)) throw Error('service');
+    return sets;
+  }
+
+  function gate(app, show, close) {
+    const saved = read(storageKey);
+    const run = ++generation;
+    app.className = 'app-main exam-list';
+    app.innerHTML = `<form class="exam-gate" autocomplete="off">
+      <h1 class="hero-title">모의고사 잠금 해제</h1>
+      <p>${saved ? '이 기기에 등록한 열쇠를 사용합니다.' : '처음에는 개인 열쇠 파일과 비밀번호가 필요합니다.'}</p>
+      <div id="exam-file-row" ${saved ? 'hidden' : ''}>
+        <label>개인 열쇠 (.sikey)<input type="file" id="exam-file" accept=".sikey" ${saved ? '' : 'required'}></label>
+        <label class="exam-remember"><input type="checkbox" id="exam-remember"> 개인 기기에 암호화된 열쇠 기억하기</label>
+      </div>
+      <label>비밀번호<input type="password" id="exam-pin" inputmode="numeric" autocomplete="off"
+        pattern="[0-9]{4}" maxlength="4" required placeholder="숫자 4자리"></label>
+      <button class="btn btn-primary" type="submit">잠금 해제</button>
+      <p class="exam-info" role="status" aria-live="polite">15분 동안 모의고사를 사용하지 않으면 다시 잠깁니다.</p>
+      ${saved ? '<button type="button" id="exam-forget" class="btn">이 기기에서 열쇠 지우기</button>' : ''}
+    </form>`;
+    const form = app.querySelector('form'), status = form.querySelector('[role=status]');
+    const file = form.querySelector('#exam-file'), pin = form.querySelector('#exam-pin');
+    const submit = form.querySelector('[type=submit]');
+    (saved ? pin : file).focus({ preventScroll: true });
+    form.querySelector('#exam-forget')?.addEventListener('click', () => {
+      if (!confirm('저장된 열쇠를 지울까요? 다음에는 원본 열쇠 파일이 필요합니다. 문제와 풀이 기록은 그대로 남습니다.')) return;
+      if (save(storageKey, null)) gate(app, show, close);
+      else status.textContent = '브라우저 저장소 설정을 확인하세요.';
+    });
+    form.addEventListener('submit', async event => {
+      event.preventDefault();
+      if (submit.disabled) return;
+      if (!window.isSecureContext || !crypto.subtle) { pin.value = ''; status.textContent = 'HTTPS로 접속해 주세요.'; return; }
+      let attempts;
+      try { attempts = JSON.parse(read(retryKey)); } catch { /* Ignore damaged metadata. */ }
+      if (!attempts || attemptsThisTab?.until > attempts.until) attempts = attemptsThisTab;
+      const now = Date.now();
+      if (attempts?.until > now && attempts.failures >= 5) {
+        pin.value = '';
+        status.textContent = '잠시 잠겼습니다. ' + Math.ceil((attempts.until - now) / 1000) + '초 후 다시 시도하세요.';
+        return;
+      }
+      submit.disabled = true;
+      status.textContent = '열쇠를 확인하는 중입니다.';
+      let stage = 'file';
+      try {
+        if (!saved && (!file.files[0] || file.files[0].size > 2048)) throw Error('file');
+        const packet = JSON.parse(saved || await file.files[0].text());
+        if (!form.isConnected || run !== generation) return;
+        if (packet?.type !== 'SI-access-1' || Object.keys(packet).sort().join(',') !== 'iv,salt,type,wrapped' ||
+            ![packet.salt,packet.iv,packet.wrapped].every(x => typeof x === 'string' && /^[A-Za-z0-9+/]+=*$/.test(x)) ||
+            base64(packet.salt).length !== 16 ||
+            base64(packet.iv).length !== 12 || base64(packet.wrapped).length !== 154) throw Error('file');
+        stage = 'pin';
+        const unlocking = unwrap(packet, pin.value);
+        pin.value = '';
+        const { key, cipher } = await unlocking;
+        if (run !== generation || !form.isConnected) return;
+        stage = 'service';
+        const sets = await getPapers(key);
+        if (run !== generation || !form.isConnected) return;
+        if (!saved && form.querySelector('#exam-remember').checked && !save(storageKey, JSON.stringify(packet))) {
+          status.textContent = '저장 공간이 부족합니다. 기억하기를 끄고 다시 시도하세요.';
+          return;
+        }
+        attemptsThisTab = null;
+        save(retryKey, null);
+        storageCipher = cipher;
+        onLock = close;
+        expires = Date.now() + 60000;
+        touch();
+        await show(sets);
+      } catch (error) {
+        pin.value = '';
+        if (stage === 'file') status.textContent = '개인 열쇠(.sikey) 파일을 확인하세요.';
+        else if (stage === 'pin') {
+          const failures = (attempts?.until > now ? attempts.failures : 0) + 1;
+          attemptsThisTab = { failures, until: now + 300000 };
+          save(retryKey, JSON.stringify(attemptsThisTab));
+          status.textContent = failures >= 5 ? '5회 실패해 5분 동안 잠겼습니다.' : '열쇠와 비밀번호를 확인하세요. (' + failures + '/5)';
+        } else status.textContent = error.message === '429' ? '요청이 많습니다. 5분 후 다시 시도하세요.' :
+          error.message === '401' ? '등록된 열쇠인지 확인하고 다시 시도하세요.' : '인증 서버에 연결할 수 없습니다. 잠시 후 다시 시도하세요.';
+        pin.focus();
+      } finally { submit.disabled = false; }
+    });
+  }
+  // Only authenticated, in-flight writes can finish after locking.
+  function writer() {
+    const cipher = storageCipher;
+    return (data, id, decrypt) => progress(data,id,decrypt,cipher);
+  }
+  return { gate, lock, progress, writer, check };
+})();

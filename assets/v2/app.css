@@ -1,6 +1,6 @@
 /* ==========================================================================
- * Study Island 4.3.6 — Reading, practice and exams
- * Stateless Textbook Reader + Practice Quiz + Mock Exam (Zero DB Bloat)
+ * Study Island 4.4.0 — Reading, practice and exams
+ * Textbook Reader + Practice Quiz + Private Mock Exam
  * ========================================================================== */
 
 /* 코딩 글꼴의 위·아래 첨자(¹ ² ₁ ₂)가 너무 작아 공식이 안 읽히므로, 첨자만 기기 글꼴로 표시 */
@@ -1340,4 +1340,95 @@ html { scroll-padding-bottom:64px; }
 }
 @media (prefers-reduced-motion:reduce) {
   *, *::before, *::after { scroll-behavior:auto !important; transition:none !important; }
+}
+/* Personal exam area. The textbook and practice typography stay unchanged. */
+.exam-gate, .bank-controls {
+  max-width:560px; margin:clamp(12px,4vh,56px) auto; padding:clamp(18px,4vw,32px);
+  border:1px solid var(--line-hi); border-radius:16px; background:var(--surface); box-shadow:var(--shadow-sm);
+  display:grid; grid-template-columns:minmax(0,1fr); gap:16px; text-wrap:pretty;
+}
+.bank-controls { max-width:680px; margin:0 auto; }
+.exam-gate p, .bank-controls p, .bank-controls h2 { margin:0; }
+.exam-gate .hero-title, .bank-controls h2 { font-size:clamp(21px,1.3em,27px); line-height:1.35; color:var(--ink-strong); }
+.exam-gate label, .bank-controls label { display:grid; grid-template-columns:minmax(0,1fr); gap:6px; font-weight:600; font-size:max(.94em,15px); min-width:0; }
+.exam-gate :is(input[type=password],input[type=file]), .bank-controls :is(input[type=file],select) {
+  display:block; width:100%; min-width:0; max-width:100%; margin:0; padding:10px 12px;
+  font:inherit; font-weight:400; font-size:max(16px,1em); line-height:1.4; color:var(--ink);
+  background:var(--bg); border:1px solid var(--line-hi); border-radius:9px; min-height:48px;
+}
+:is(.exam-gate,.bank-controls) input[type=file] { font-size:14px; padding:6px; overflow:hidden; text-overflow:ellipsis; }
+:is(.exam-gate,.bank-controls) input::file-selector-button {
+  min-height:34px; margin-right:10px; border:1px solid var(--accent-bd); border-radius:6px; color:var(--accent-strong);
+  font-weight:700; padding:5px 10px; background:var(--accent-bg); cursor:pointer;
+}
+:is(.exam-gate,.bank-controls) label.exam-remember {
+  display:flex; align-items:center; gap:9px; font-size:max(.9em,14px); font-weight:400; margin-top:7px; min-height:44px; cursor:pointer;
+}
+.exam-remember input { margin:0; width:19px; height:19px; flex:none; accent-color:var(--accent); }
+.exam-gate .btn, .bank-controls .btn { min-height:48px; }
+.exam-gate [role=status] { min-height:1.6em; }
+.exam-header .hero-title { margin-right:auto; }
+.exam-subjects { grid-template-columns:1fr 1.54fr 1.16fr; }
+.exam-subjects button { min-width:0; overflow-wrap:anywhere; line-height:1.45; }
+#bank-options:empty, #bank-status:empty, #bank-save-status:empty { display:none; }
+#bank-options, #bank-batches { display:grid; grid-template-columns:minmax(0,1fr); gap:16px; }
+.bank-count, #bank-save-status { color:var(--ink-muted); font-size:max(.9em,14px); }
+.bank-row { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:end; gap:14px; }
+.bank-types { margin-top:14px; }
+.bank-types summary { min-height:44px; cursor:pointer; align-content:center; color:var(--accent-strong); font-weight:650; }
+.bank-types p { margin:0; display:flex; align-items:center; gap:6px; flex-wrap:wrap; justify-content:space-between; padding:8px 0; border-bottom:1px solid var(--line); overflow-wrap:anywhere; }
+.bank-types p span { white-space:nowrap; color:var(--ink-muted); font-size:max(.9em,14px); }
+.bank-crop { max-width:100%; background:white; overflow:auto; margin-block:12px; padding:7px; border-radius:7px; }
+.bank-crop img { display:block; width:100%; height:auto; max-width:none; }
+.scan-choices { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; }
+.scan-choices .choice-btn { min-height:48px; justify-content:center; padding:9px 3px; gap:4px; }
+@media(max-width:600px) {
+  .exam-list .exam-header { column-gap:10px; margin-bottom:12px; }
+  .exam-list #exam-size { font-size:14px; }
+  .exam-subjects { grid-template-columns:minmax(0,1fr) minmax(0,1.55fr) minmax(0,1.14fr); }
+  .exam-subjects button { font-size:clamp(14px,3.8vw,16px); padding-inline:2px; }
+  .exam-gate, .bank-controls { margin:4px auto; padding:18px 15px; gap:14px; }
+  .exam-gate p, .bank-controls p { line-height:1.6; }
+  .bank-row { gap:8px; }
+  .scan-choices { gap:5px; }
+  .scan-choices .choice-btn { font-size:15px; }
+  .scan-choices .choice-btn:is(.ok,.ng)::after { margin-left:0; }
+}
+@media(max-width:365px) {
+  .exam-header #exam-size { order:3; width:100%; }
+  .exam-subjects button { font-size:14px; line-height:1.32; }
+  .bank-row { grid-template-columns:minmax(0,1fr); }
+  .scan-choices .choice-btn > span:last-child { display:none; }
+}
+.bank-picker summary, .bank-original summary {
+  cursor:pointer; min-height:44px; align-content:center; color:var(--accent-strong); font-size:.95em; font-weight:600;
+}
+.bank-picker .bank-open { margin-top:12px; }
+.bank-count span { display:block; }
+.bank-media { position:relative; margin-block:10px; }
+.bank-media .bank-zoom { font-size:14px; padding:5px 14px; min-height:44px; }
+.bank-crop.magnified img { min-width:max(165%,640px); }
+.bank-crop.magnified { max-height:70vh; }
+.bank-row label[hidden] { display:none; }
+.bank-row:has(#bank-retry) { border-top:1px solid var(--line); padding-top:14px; }
+.bank-row:has(#retry-round-label:not([hidden])) { grid-template-columns:minmax(0,1fr) minmax(95px,.5fr) auto; }
+@media(max-width:570px) {
+  .bank-row:has(#bank-retry), .bank-row:has(#retry-round-label:not([hidden])) { grid-template-columns:minmax(0,1fr); }
+}
+
+.exam-pause { width:100%; margin-top:9px; }
+#bank-resume { overflow-wrap:anywhere; white-space:normal; }
+
+.bank-scopes { color:var(--ink-strong); line-height:1.7; }
+.bank-picker summary, .bank-original summary { list-style:none; }
+.bank-picker summary::-webkit-details-marker, .bank-original summary::-webkit-details-marker { display:none; }
+:is(.bank-picker,.bank-original) summary::before { content:'＋'; display:inline-block; width:1.5em; }
+:is(.bank-picker,.bank-original)[open] summary::before { content:'−'; }
+.bank-controls select {
+  appearance:none; padding-right:34px; text-overflow:ellipsis; cursor:pointer;
+  background-image:linear-gradient(45deg,transparent 50%,var(--ink-muted) 50%),linear-gradient(135deg,var(--ink-muted) 50%,transparent 50%);
+  background-position:calc(100% - 18px) 50%,calc(100% - 12px) 50%; background-size:6px 6px; background-repeat:no-repeat;
+}
+@media (forced-colors:active) {
+  .bank-controls select { appearance:auto; padding-right:10px; background-image:none; }
 }
