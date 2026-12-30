@@ -20,38 +20,21 @@ const examAccess = (() => {
     } catch { return false; }
   }
 
-  let expires = 0, timer, onLock, generation = 0, storageCipher, attemptsThisTab;
+  let unlocked = false, onLock, generation = 0, storageCipher, attemptsThisTab;
   let activeKey, privateCipher, inflight;
   function lock() {
     generation++;
-    expires = 0;
+    unlocked = false;
     const cipher = storageCipher;
     storageCipher = activeKey = privateCipher = null;
     inflight?.abort();
     inflight = null;
-    clearTimeout(timer);
     const callback = onLock;
     onLock = null;
     callback?.(cipher);
   }
-  function check() {
-    if (expires && Date.now() >= expires) lock();
-    return Boolean(expires);
-  }
-  function touch() {
-    if (!check() || !/^#\/?cbt(?:\?|$)/.test(location.hash)) return;
-    expires = Date.now() + 15 * 60000;
-    clearTimeout(timer);
-    timer = setTimeout(check, 15 * 60000 + 20);
-  }
-  for (const event of ['pointerdown', 'keydown', 'wheel', 'touchmove']) {
-    window.addEventListener(event, e => {
-      if (e.isTrusted && expires && expires - Date.now() < 895000) touch();
-    }, { passive: true, capture: true });
-  }
-  document.addEventListener('visibilitychange', check);
-  window.addEventListener('pageshow', check);
-  window.addEventListener('pagehide', () => { if (expires) lock(); });
+  function check() { return unlocked; }
+  window.addEventListener('pagehide', () => { if (unlocked) lock(); });
 
   // Separate the key used for local progress from the key used for signing.
   async function progress(data, id, decrypt = false, cipher = storageCipher) {
@@ -155,7 +138,7 @@ const examAccess = (() => {
       <label>비밀번호<input type="password" id="exam-pin" inputmode="numeric" autocomplete="off"
         pattern="[0-9]{4}" maxlength="4" required placeholder="숫자 4자리"></label>
       <button class="btn btn-primary" type="submit">잠금 해제</button>
-      <p class="exam-info" role="status" aria-live="polite">15분 동안 모의고사를 사용하지 않으면 다시 잠깁니다.</p>
+      <p class="exam-info" role="status" aria-live="polite"></p>
       ${saved ? '<button type="button" id="exam-forget" class="btn">이 기기에서 열쇠 지우기</button>' : ''}
     </form>`;
     const form = app.querySelector('form'), status = form.querySelector('[role=status]');
@@ -210,8 +193,7 @@ const examAccess = (() => {
         privateCipher = vault;
         inflight = new AbortController();
         onLock = close;
-        expires = Date.now() + 60000;
-        touch();
+        unlocked = true;
         await show(sets);
       } catch (error) {
         pin.value = '';

@@ -15,9 +15,20 @@ assert.equal(lessons.size,140);
 assert.equal(papers.length,18);
 assert(papers.every(p=>p.questions.length===20));
 assert.equal(Object.values(quizzes).flat().length,447);
-const { shortTopics, basicCounts } = runInNewContext(
-  fs.readFileSync('dist/assets/v2/study.js','utf8') + '\n({ shortTopics, basicCounts })', {}, {timeout:1500});
+const { shortTopics, basicCounts, lessonText } = runInNewContext(
+  fs.readFileSync('dist/assets/v2/study.js','utf8') + '\n({ shortTopics, basicCounts, lessonText })', {}, {timeout:1500});
 assert.deepEqual(new Set(Object.keys(shortTopics)),lessons);
+assert.deepEqual(new Set(Object.keys(lessonText)), lessons);
+for (const [id, [paragraphs, spans]] of Object.entries(lessonText)) {
+  assert(paragraphs.length >= 2 && paragraphs.length <= 4 && paragraphs.every(p => p.trim().length), id);
+  const text = paragraphs.join('');
+  let end = 0;
+  for (const [start, word, concept] of spans) {
+    assert(start >= end && text.slice(start, start + word.length) === word, id);
+    assert(refs.evidence[concept]?.length && refs.passages[id].some(v => v.at(-1) === concept), id);
+    end = start + word.length;
+  }
+}
 for (const [id,guide] of Object.entries(shortTopics)) {
   assert(['flow','compare'].includes(guide[0]));
   assert(guide.length>=5 && guide.length<=7 && guide.at(-1));
