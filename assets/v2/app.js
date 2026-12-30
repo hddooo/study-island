@@ -1,4 +1,4 @@
-/* Study Island v4.4.0 — Information security lessons and practice. */
+/* Study Island v4.5.0 — Information security lessons and practice. */
 (() => {
   'use strict';
 
@@ -13,7 +13,7 @@
   let ACTIVE_CBT = null;
   let resultSequence = 0;
   let selectedSubject = '';
-  let homeQuery = '';
+  let homeQuery = '', searchJump;
 
   const $ = (sel, root = document) => root.querySelector(sel);
   const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
@@ -472,7 +472,8 @@
           title: searchField([ch.label, ch.heading,
             ...Array.from(fragment.content.querySelectorAll('h4'), el => el.textContent)].join(' ')),
           text: searchField([ch.intro, ch.distinction, ch.story?.title,
-            ch.story?.body, fragment.content.textContent].join(' ')),
+            ch.story?.body, fragment.content.textContent, ...(shortTopics[sec.id+'-'+(i+1)]?.slice(1).map(
+              row=>Array.isArray(row) ? row.slice(0,2).join(' ') : row) || [])].join(' ')),
         };
       });
       const tables = sec.memoTables.map(t => [t.caption, ...t.headers, ...t.rows.flat()].join(' '));
@@ -510,7 +511,7 @@
     return `
       ${terms.map(t => `<div class="card-box def-box"><strong>${esc(t.key)}</strong>${fmtLines(t.short)}</div>`).join('')}
       <p class="search-summary" role="status">${hits.size ? `관련 중단원 ${hits.size}개` : '일치하는 중단원이 없습니다. 다른 용어나 약어를 입력해 보세요.'}</p>
-      <div class="catalog">
+      ${resumeReading()}<div class="catalog">
         ${[...hits.values()].sort((a, b) => b.score - a.score).map(({part, sec, best, field, key}) =>
           renderPartCardHtml(part, sec, best, field, key)).join('')}
       </div>`;
@@ -587,7 +588,7 @@
     return `
       <article class="part-card" id="part-${part.id}">
         <h2>
-          <a class="part-card-head" id="part-link-${part.id}" href="${href}">
+          <a class="part-card-head" id="part-link-${part.id}" ${key ? `data-find="${esc(key)}"` : ''} href="${href}">
             <span class="part-card-top">
               <span class="part-code">${esc(part.code)}</span>
               <span class="part-cnt">${partQuestions(sections).length}문제</span>
@@ -607,7 +608,7 @@
 
   function renderHomeBody() {
     $('#home-body').innerHTML = homeQuery ? searchResults(normalize(homeQuery)) : `
-      <div class="catalog">${DB.curriculum.parts.map(p => renderPartCardHtml(p)).join('')}</div>`;
+      ${resumeReading()}<div class="catalog">${DB.curriculum.parts.map(p => renderPartCardHtml(p)).join('')}</div>`;
   }
 
   // Resolve existing chapter, summary and direct section URLs within their own part.
@@ -629,12 +630,177 @@
     </nav>`;
   }
 
+  const readingKey = 'si_sections_v1';
+  let memoryProgress = { topics:{} }, inMemoryOnly = false;
+  function progress() {
+    if (inMemoryOnly) return memoryProgress;
+    try {
+      const saved = JSON.parse(localStorage.getItem(readingKey));
+      if (saved?.topics && typeof saved.topics === 'object') memoryProgress = saved;
+    } catch { /* Reading is still available in a private or restricted tab. */ }
+    return memoryProgress;
+  }
+  function keepProgress(fields) {
+    const state = Object.assign(progress(),fields);
+    try { localStorage.setItem(readingKey,JSON.stringify(state)); inMemoryOnly=false; return true; }
+    catch { inMemoryOnly=true; return false; }
+  }
+  function lessonKeys(sec) { return sec.chapters.map((_,i)=>sec.id+'-'+(i+1)); }
+  function resumeReading() {
+    const state = progress(), all = DB.curriculum.sections.flatMap(lessonKeys);
+    let id = state.last;
+    if (!id || !all.includes(id)) return '';
+    if (state.topics[id]) {
+      const i = all.indexOf(id);
+      id = all.slice(i+1).concat(all.slice(0,i)).find(k=>!state.topics[k]) || id;
+    }
+    const ref = lessonRef(id), done = all.filter(k=>state.topics[k]==='done').length;
+    const [sid,no] = id.split('-');
+    return `<div class="continue-line"><a id="continue-last" href="${bookLink(getSection(sid),no)}">${done === all.length ? '다시 보기' : '이어서 읽기'} · ${esc(ref.title)} →</a><span>${done}/${all.length} 완료</span></div>`;
+  }
+  function topicList(sec, active) {
+    const state = progress();
+    return `<ol class="topic-index">${sec.chapters.map((ch,i)=>{
+      const id = sec.id+'-'+(i+1), f = state.topics[id];
+      const label = f==='done' ? '완료' : f==='skip' ? '건너뜀' : id===state.last ? '읽는 중' : '';
+      return `<li><a class="topic-link" id="choose-${id}" href="${bookLink(sec,i+1)}" ${id===active?'aria-current="page"':''}>
+        <span class="topic-n">${i+1}</span><span>${esc(ch.label)}</span>
+        <span class="topic-state">${label} <span aria-hidden="true">›</span></span></a></li>`;
+    }).join('')}</ol>`;
+  }
+  function guideMap(id) {
+    const guide = shortTopics[id];
+    if (!guide) return '';
+    const rows = guide.slice(1,-1), flow = guide[0]==='flow';
+    return `<div class="brief-map ${flow?'brief-flow':'brief-compare'}">
+      <dl aria-label="${flow?'동작 순서':'개념 비교'}">${rows.map(([term,meaning,key],i)=>{
+        const count = key && DB.emphasis?.counts.get(key);
+        const name = count ? `<span class="exam-term${count>=3?' exam-frequent':''}" data-count="${count}" data-concept="${esc(key)}" aria-label="${esc(term)} · ${count}문항">${esc(term)}</span>` : esc(term);
+        return `<div><dt>${flow?`<span class="step-n">${i+1}</span>`:''}${name}</dt><dd>${esc(meaning)}</dd></div>`;
+      }).join('')}</dl>
+      <p class="brief-case"><span>${flow?'적용':'판단 예시'}</span> ${esc(guide.at(-1))}</p></div>`;
+  }
+  function quickLink(id) {
+    const n = basicCounts[id] || 0;
+    return `<div class="quick-actions">
+      ${n?`<a class="btn btn-primary" id="quick-start" href="#/cbt?basic=${id}">기초 확인 ${n}문제 →</a>`:
+        '<span class="no-quick">이 범위에 맞는 기초 문항이 없습니다.</span>'}
+      <span class="quick-private" data-for="${id}" hidden></span>
+    </div>`;
+  }
+  function clearPrivateHints() {
+    for (const el of $$('.quick-private')) { el.hidden = true; el.replaceChildren(); }
+  }
+  function privateHints(id,body) {
+    if (!DB.cbtSets.length || !examAccess.check()) return;
+    engineer.insights(id).then(stats=>{
+      if (!stats || !body.isConnected || !examAccess.check()) return;
+      const hint = $('.quick-private',body);
+      if (!hint) return;
+      const sec = getSection(id.split('-')[0]);
+      const focus = id.includes('-');
+      const related = focus ? [id] : lessonKeys(sec);
+      const marked = related.reduce((n,k)=>n+(stats.marked.get(k)||0),0);
+      const choose = related.filter(k=>stats.counts.has(k)).sort((a,b)=>
+        stats.counts.get(b)-stats.counts.get(a) || (stats.marked.get(b)||0)-(stats.marked.get(a)||0))[0];
+      const info = [];
+      if (stats.attempted) info.push(`최근 답 기준 ${stats.attempted}문항 중 오답·미답 ${stats.wrong}개`);
+      if (marked) info.push(`교재 빈출 표시 ${marked}개`);
+      if (!info.length) return;
+      hint.replaceChildren(document.createTextNode(info.join(' · ')));
+      if (!focus && choose) {
+        const link = document.createElement('a');
+        link.href = bookLink(sec,choose.split('-')[1]);
+        link.textContent = `먼저 보기 · ${lessonRef(choose).title} (오답·미답 ${stats.counts.get(choose)}개)`;
+        hint.append(link);
+      }
+      const lock = document.createElement('button');
+      lock.type='button';
+      lock.dataset.examLock='';
+      lock.textContent='잠그기';
+      hint.append(lock);
+      hint.hidden = false;
+    }).catch(()=>{ /* The public guide never depends on the protected set. */ });
+  }
+  function lessonNav(sec, index) {
+    const all = DB.curriculum.sections, si = all.indexOf(sec);
+    const prev = index>1 ? [sec,index-1] : si>0 && [all[si-1],all[si-1].chapters.length];
+    const next = index<sec.chapters.length ? [sec,index+1] : si+1<all.length && [all[si+1],1];
+    const link = (row,rel,text) => row ? `<a id="topic-${rel}" rel="${rel}" href="${bookLink(...row)}"><span>${text}</span>${esc(row[0].chapters[row[1]-1].label)}</a>` : '';
+    return `<nav class="neighbors topic-nav" aria-label="앞뒤 소주제">${link(prev,'prev','← 이전 소주제')}${link(next,'next','다음 소주제 →')}</nav>`;
+  }
+  function mountReader(body,sec,slot) {
+    const id=slot ? sec.id+'-'+slot : sec.id;
+    const title = $('.section-title',body);
+    const current = slot ? document.getElementById(id) : null;
+    if (slot) {
+      keepProgress({last:id});
+      for (const other of $$('.tb-chapter, .section-intro, .memo-box, .section-notes',body)) if (other!==current) other.remove();
+      title.innerHTML = `<a href="${bookLink(sec)}">${esc(sec.secNum)}. ${esc(sec.title)} <span aria-hidden="true">›</span></a> <small>${slot}/${sec.chapters.length}</small>`;
+      title.classList.add('topic-crumb');
+      const detail = document.createElement('details');
+      detail.className='read-more';
+      detail.innerHTML='<summary>자세한 설명과 예시</summary>';
+      const heading=$('h3',current);
+      while(heading.nextSibling) detail.append(heading.nextSibling);
+      current.insertAdjacentHTML('beforeend',guideMap(id));
+      const map = $('.brief-map',current);
+      if (map) {
+        wireContent(map);
+        for (const tag of $$('.exam-term',map)) {
+          const control=$('.tip-anchor',tag);
+          if (control) control.setAttribute('aria-description',control.dataset.ttBody+' · 기출 '+tag.dataset.count+'문항');
+        }
+      }
+      current.append(detail);
+      current.insertAdjacentHTML('beforeend', `<div class="lesson-controls">${quickLink(id)}
+        <div class="lesson-status"><button class="btn" type="button" id="complete-topic"></button>
+        <button class="btn" type="button" id="skip-topic"></button></div></div>
+        <span class="saved-note" role="status"></span>${lessonNav(sec,slot)}`);
+      const complete = $('#complete-topic'), skip = $('#skip-topic');
+      function setStatus(action) {
+        const topics = progress().topics;
+        if (action) {
+          if (topics[id] === action) delete topics[id]; else topics[id] = action;
+          const saved=keepProgress({last:id,topics});
+          $('.saved-note',current).textContent = saved ? (topics[id]==='done' ? '이 기기에 완료로 기록했습니다.' :
+            topics[id] ? '건너뛴 범위로 기록했습니다.' : '표시를 해제했습니다.') : '브라우저에 저장할 수 없어 이 탭에만 표시합니다.';
+        }
+        complete.textContent = topics[id]==='done' ? '✓ 완료됨' : '읽기 완료';
+        complete.setAttribute('aria-pressed',String(topics[id]==='done'));
+        skip.textContent = topics[id]==='skip' ? '건너뜀 취소' : '건너뛰기';
+        skip.setAttribute('aria-pressed',String(topics[id]==='skip'));
+        $('.topic-index',body).outerHTML=topicList(sec,id);
+      }
+      complete.onclick = () => setStatus('done');
+      skip.onclick = () => { const undo=skip.getAttribute('aria-pressed')==='true'; setStatus('skip');
+        if (!undo) location.hash=$('#topic-next')?.hash || bookLink(sec); };
+      setStatus();
+      detail.addEventListener('toggle',()=>{if(detail.open) updateOverflow($$(bookRegions,current));});
+    } else {
+      const note = document.createElement('details');
+      note.className = 'read-more';
+      note.innerHTML='<summary>단원 설명과 정리표</summary>';
+      for (const child of Array.from(title.parentElement.children)) if(child!==title) {
+        if (child.matches('.tb-chapter')) child.remove(); else note.append(child);
+      }
+      title.insertAdjacentHTML('afterend',topicList(sec)+quickLink(id));
+      title.parentElement.append(note);
+    }
+    privateHints(id,body);
+  }
+
+
   function renderPart(part, params) {
     window.removeEventListener('beforeunload', warnOnUnload);
     setActiveNav('home');
     const sections = partSections(part);
-    const current = readingSection(sections, params.get('at'));
-    // A selection narrows the book and videos only. Practice stays part-wide.
+    const routeId = params.get('at') || params.get('video') || '';
+    const current = readingSection(sections, routeId);
+    const slot = current && /^s\d\d-\d+$/.test(routeId) ? Number(routeId.split('-')[1]) : 0;
+    const focused = Boolean(current && (!routeId.includes('-') || slot));
+    const questionReturn = current ? bookLink(current,slot) : `#/part/${part.id}`;
+    // A selection narrows the reader only. Practice stays part-wide.
     const reading = current ? [current] : sections;
     const quizzes = partQuestions(sections);
     const practice = params.get('tab') === 'quiz';
@@ -646,7 +812,7 @@
     app.innerHTML = `
       <div class="gps-bar">
         <div class="gps-in">
-          ${practice ? `<a class="gps-back" href="${current ? bookLink(current) : partHref}">← 본문</a>`
+          ${practice ? `<a class="gps-back" href="${questionReturn}">← 본문</a>`
             : `<a class="gps-back" id="gps-home" href="#/${current ? '?at=' + current.id : ''}">← 전체 목차</a>`}
           <h1 class="part-title"><span class="part-code">${esc(part.code)}</span> ${esc(title)}</h1>
         </div>
@@ -660,70 +826,57 @@
       return;
     }
 
-    const videos = [...new Map(reading.flatMap(s => s.videos).map(v => [v.slug, v])).values()];
-    const initialVideo = reading.find(s => s.id === params.get('video'))?.videos[0];
     const single = current && sections.length > 1;
     const quizLabel = `${single ? '중단원 전체 ' : ''}4지선다 ${quizzes.length}문제 풀기`;
+    if (slot) {
+      app.classList.add('one-topic');
+      document.title = current.chapters[slot-1].label + ' · ' + title + ' — Study Island';
+    }
     body.innerHTML = `
       <div class="book-tools">
         ${sections.length > 1 ? `<details name="book-tools" class="book-picker">
-          <summary>단원 선택${current ? ` <span>${sections.indexOf(current) + 1}/${sections.length}</span>` : ''}</summary>
-          ${sectionList(sections, 'pick', current)}
+          <summary>단원 선택${current ? ` <span>${sections.indexOf(current)+1}/${sections.length}</span>` : ''}</summary>
+          ${sectionList(sections, 'pick', slot ? null : current)}
         </details>` : ''}
-        ${videos.length ? `<details name="book-tools" class="book-videos" ${initialVideo ? 'open' : ''}>
-          <summary>요약 영상 ${videos.length}편</summary><div class="video-content"></div>
-        </details>` : ''}
-        ${single ? `<a id="part-all" href="${partHref}" aria-label="${esc(part.title)} 전체 읽기">전체 읽기</a>` : ''}
+        ${slot ? `<details class="topic-menu" name="book-tools"><summary>소주제</summary>${topicList(current,routeId)}</details>`:''}
+        ${current ? `<a id="part-all" href="${partHref}" aria-label="${esc(part.title)} 전체 읽기">전체 읽기</a>` : ''}
       </div>
       <article class="tb-main">${reading.map(sectionHtml).join('')}</article>
-      ${neighbors(sections, current)}
+      ${slot ? '' : neighbors(sections,current)}
       <footer class="book-end">
-        <a class="btn btn-primary" id="part-quiz" href="${partHref}?tab=quiz${current ? '&amp;at=' + current.id : ''}" aria-label="${esc(part.title)} ${quizLabel}">${quizLabel} <span aria-hidden="true">→</span></a>
+        <a class="btn ${slot ? '' : 'btn-primary'}" id="part-quiz" href="${partHref}?tab=quiz${current?'&amp;at='+routeId:''}" aria-label="${esc(part.title)} ${quizLabel}">${quizLabel} <span aria-hidden="true">→</span></a>
       </footer>`;
-    if (videos.length) wireVideos($('.book-videos', body), videos, initialVideo);
-    wireBook($('.tb-main', body));
-  }
-
-  // Supplemental media stays in the book. Do not fetch any videos while closed.
-  function wireVideos(panel, videos, initialVideo) {
-    const body = $('.video-content', panel);
-    function toggle() {
-      const mounted = $('video', body);
-      if (!panel.open) { mounted?.pause(); return; }
-      if (mounted) return;
-      body.innerHTML = `
-        <select aria-label="요약 영상 선택" id="video-select">
-          ${videos.map(v => `<option value="${esc(v.slug)}">${esc(v.title)} (${esc(v.duration)})</option>`).join('')}
-        </select>
-        <div class="video-frame"><video id="si-video" controls playsinline preload="metadata"></video></div>
-        <div class="video-controls">
-          <span class="video-speed-label">재생 속도</span>
-          ${[1, 1.25, 1.5].map(r => `<button type="button" class="pill-btn" aria-pressed="${r === 1}" data-rate="${r}">${r}x</button>`).join('')}
-        </div>`;
-      const select = $('#video-select', body);
-      const player = $('#si-video', body);
-      function loadVideo() {
-        const video = videos[select.selectedIndex];
-        const portrait = window.innerWidth <= 640 && video.hasMobile;
-        const slug = video.slug + (portrait ? '-m' : '');
-        player.parentElement.classList.toggle('portrait', portrait);
-        player.setAttribute('aria-label', video.title);
-        player.poster = `./assets/videos/posters/${slug}.jpg`;
-        player.src = `./assets/videos/${slug}.mp4`;
-      }
-      if (initialVideo) select.value = initialVideo.slug;
-      select.addEventListener('change', loadVideo);
-      loadVideo();
-      const speeds = $$('[data-rate]', body);
-      speeds.forEach(btn => btn.addEventListener('click', () => {
-        player.defaultPlaybackRate = player.playbackRate = Number(btn.dataset.rate);
-        speeds.forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
-      }));
+    if (focused) {
+      for (const ch of $$('.tb-chapter',body)) if (ch.id !== routeId) ch.remove();
+      if (slot) for (const node of $$('.section-intro, .memo-box, .section-notes',body)) node.remove();
     }
-    panel.addEventListener('toggle', toggle);
-    if (panel.open) toggle();
+    wireBook($('.tb-main', body));
+    if (focused) mountReader(body,current,slot);
+    if ($('.exam-term',body)) {
+      const end = slot ? $('.lesson-controls',body) : $('.tb-main',body);
+      end.insertAdjacentHTML('beforebegin', `<div class="exam-key" aria-label="기출 표시 기준">
+        <span>기존 360문항 기준</span><b>1~2회</b><b class="key-high">3회 이상</b></div>`);
+    }
+    if (focused && searchJump?.route === location.hash) {
+      const key=searchJump.key;
+      const visible = $$('.brief-map, .tb-ch-title, .topic-index, .section-title',body);
+      if (!visible.some(el=>matchesField(searchField(el.textContent),key))) {
+        const detail=$('.read-more',body);
+        if (detail && matchesField(searchField(detail.textContent),key)) {
+          detail.open=true;
+          const hit=$$('.chapter-intro,.sub-txt,.li-body,p,li,th,td,pre,.definition,.scope',detail)
+            .find(el=>matchesField(searchField(el.textContent),key));
+          if (hit) requestAnimationFrame(()=>{
+            if (!hit.isConnected) return;
+            hit.tabIndex=-1;
+            hit.focus({preventScroll:true});
+            hit.scrollIntoView({block:'center',behavior:'instant'});
+          });
+        }
+      }
+    }
+    searchJump=null;
   }
-
 
   const bookRegions = '.table-wrap, .tb-diagram, .tb-code';
   // Batch the reads before adding scroll hints, which change the book's height.
@@ -1132,12 +1285,13 @@
   function leaveExam() {
     if (!ACTIVE_CBT || ACTIVE_CBT.submitted) return true;
     const focus = document.activeElement;
-    const leave = confirm('모의고사를 종료할까요? 나가면 답안과 검토 표시가 사라집니다.');
+    const leave = confirm(ACTIVE_CBT.set.basic ? '기초 확인을 마칠까요? 확인한 문항은 이미 채점했습니다.' : '모의고사를 종료할까요? 나가면 답안과 검토 표시가 사라집니다.');
     if (!leave) {
       if (focus.isConnected) focus.focus({ preventScroll: true });
       return false;
     }
     window.removeEventListener('beforeunload', warnOnUnload);
+    stopClock();
     ACTIVE_CBT = null;
     return true;
   }
@@ -1160,7 +1314,7 @@
     const c = ACTIVE_CBT;
     if (!c || c.submitted) return;
     const snapshot = { cur:c.cur, answers:c.answers, bookmarks:c.bookmarks, id:c.set.id,
-      bank:c.set.bank, key:c.set.key, title:c.set.title, ids:c.questions.map(q=>q.id) };
+      bank:c.set.bank, key:c.set.key, until:c.until, first:c.set.first, subject:c.set.subject, lesson:c.set.lesson, retry:c.set.retry, title:c.set.title, ids:c.questions.map(q=>q.id) };
     paused = examAccess.progress(snapshot,'si-exam-paused',false,cipher).catch(()=>null);
   }
   document.addEventListener('click', event => {
@@ -1196,7 +1350,9 @@
       window.removeEventListener('beforeunload', warnOnUnload);
       DB.cbtSets = [];
       ACTIVE_CBT = null;
+      stopClock();
       engineer.clear();
+      clearPrivateHints();
       selectedSubject = '';
       if (/^#\/?cbt(?:\?|$)/.test(location.hash)) {
         overflowObserver.disconnect();
@@ -1207,6 +1363,23 @@
     });
   }
 
+  function lessonRef(id) {
+    if (!/^s\d\d(-[1-9]\d?)?$/.test(id)) return null;
+    const [key,slot] = id.split('-'), sec = getSection(key);
+    if (!sec || (slot && !sec.chapters[Number(slot)-1])) return null;
+    return { id, title:slot ? sec.chapters[Number(slot)-1].label : sec.title };
+  }
+
+  function lessonActions(lesson) {
+    if (!lesson) return '';
+    const [key,slot] = lesson.id.split('-'), sec = getSection(key);
+    const list = DB.curriculum.sections, i = list.indexOf(sec);
+    const next = slot && sec.chapters[+slot] ? bookLink(sec,+slot+1) :
+      list[i+1] ? bookLink(list[i+1],slot ? 1 : null) : null;
+    return `<a class="btn" href="${bookLink(sec,slot)}">본문으로</a>
+      <a class="btn" id="lesson-mock" href="#/cbt?book=1">실전 모의 20문항</a>
+      ${next ? `<a class="btn btn-primary" href="${next}">다음 ${slot ? '소주제' : '단원'} →</a>` : ''}`;
+  }
   function renderCbtHub() {
     if (!DB.cbtSets.length) { showExamGate(); return; }
     overflowObserver.disconnect();
@@ -1216,6 +1389,13 @@
     if (topBtn.parentNode !== document.body) document.body.append(topBtn);
     const subjects = [...new Set(DB.cbtSets.map(set => set.subject))];
     subjects.push(engineer.label);
+    const query = new URLSearchParams(location.hash.split('?')[1]);
+    let lesson = lessonRef(query.get('basic'));
+    let practice = query.get('book') === '1';
+    if (lesson || practice) {
+      selectedSubject = engineer.label;
+      history.replaceState(null,'','#/cbt');
+    }
     selectedSubject ||= subjects[0];
     app.className = 'app-main exam-list';
     window.scrollTo(0, 0);
@@ -1239,7 +1419,9 @@
       years.className = bank ? 'bank-hub' : 'cbt-grid';
       if (bank) {
         $('#exam-size').textContent = '5과목 · 종합 연습';
-        engineer.render(years, startCbtSession, esc, bankDraft);
+        engineer.render(years, startCbtSession, esc, bankDraft, lesson, practice);
+        practice = false;
+        lesson = null;
         return;
       }
       const count = DB.cbtSets.find(s => s.subject === selectedSubject).questions.length;
@@ -1267,11 +1449,44 @@
     });
   }
 
+  // The 30-minute target is 20/100 of the 150-minute written exam.
+  // Use an absolute deadline, including time spent on a locked tab.
+  let clock;
+  function stopClock() {
+    clearTimeout(clock);
+    clock=undefined;
+  }
+  function refreshClock() {
+    stopClock();
+    const c=ACTIVE_CBT;
+    if (!c?.until || c.submitted || !examAccess.check()) return;
+    const ms=c.until-Date.now();
+    if (ms<=0) { submitCbt(true); return; }
+    const seconds=Math.min(1800,Math.ceil(ms/1000));
+    const el=$('#exam-time');
+    if (el) {
+      el.textContent=String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0');
+      el.classList.toggle('time-low',seconds<=120);
+    }
+    clock=setTimeout(refreshClock, Math.min(ms, 1000));
+  }
+  function expired(c) {
+    if (c !== ACTIVE_CBT || c.submitted || !examAccess.check()) return true;
+    if (c.until && c.until<=Date.now()) {
+      submitCbt(true);
+      return true;
+    }
+    return false;
+  }
+  document.addEventListener('visibilitychange',refreshClock);
+  window.addEventListener('pageshow',refreshClock);
+
+
   function startCbtSession(set, draft) {
     if (!DB.cbtSets.length || !set?.questions?.length || ACTIVE_CBT) return;
     bankDraft = null;
     ACTIVE_CBT = {
-      set,
+      set, until:set.exam && !set.retry ? (draft?.until || Date.now()+1800000) : 0,
       questions: set.questions,
       answers: draft?.answers || {},
       bookmarks: draft?.bookmarks || {},
@@ -1348,7 +1563,7 @@
       ${q.bank ? `<p class="exam-example">${esc(q.sourceLabel)}</p>` : ''}
       ${q.note ? `<p class="exam-example" id="example-${q.qnum}">${esc(q.note)}</p>` : ''}
       <p class="q-stem"${heading}${q.note ? ` aria-describedby="example-${q.qnum}"` : ''}>${stem}</p>
-      ${q.scan ? engineer.media(q.scan, q.qnum, false, q.hasText) : ''}
+      ${q.scan ? engineer.media(q.scan, q.qnum, false, q.hasText, review) : ''}
       ${examPassage(q.passage)}
       ${q.code ? `<pre class="exam-code">${esc(q.code)}</pre>` : ''}
       ${q.table ? examTable(q.table, q.qnum) : ''}
@@ -1375,14 +1590,15 @@
     media.forEach(el => overflowObserver.observe(el));
   }
 
-  function examExplanation(q, picked) {
+  function examExplanation(q, picked, lazy = false) {
     const paragraphs = q.exp.split('\n').filter(Boolean).map(line =>
       `<p>${esc(line).replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')}</p>`
     ).join('');
     return `<section class="q-exp" aria-label="${q.qnum}번 해설">
-      <h3>해설 <span>정답 ${CIRC[q.answer]}</span><span>내 답 ${CIRC[picked] || '미답'}</span></h3>
-      ${q.bank ? `<p class="exam-example">${esc(q.type)} · 해설 PDF ${q.explanationPage}쪽</p>` : ''}
-      ${q.solution ? engineer.media(q.solution, q.qnum, true, Boolean(q.exp)) : ''}
+      <h3>해설 <span>${q.bank ? '인쇄 답' : '정답'} ${CIRC[q.answer]}</span><span>내 답 ${CIRC[picked] || '미답'}</span></h3>
+      ${q.bank ? `<p class="exam-example">${esc(q.type)} · 해설 PDF ${q.explanationPage}${q.endExplanation > q.explanationPage ? '–'+q.endExplanation : ''}쪽</p>` : ''}
+      ${q.bank ? engineer.commentary(q,esc) : ''}
+      ${q.solution ? engineer.media(q.solution, q.qnum, true, Boolean(q.exp), lazy) : ''}
       ${paragraphs}
     </section>`;
   }
@@ -1399,7 +1615,9 @@
 
     const app = $('#app');
     const c = ACTIVE_CBT;
+    if (expired(c)) return;
     const q = c.questions[c.cur];
+    if (c.set.bank) engineer.noteExposure(c);
     const sel = c.answers[c.cur];
     app.className = 'app-main exam-run';
 
@@ -1409,6 +1627,7 @@
       <div class="exam-bar">
         <div>
           <h1>${esc(c.set.title)}</h1>
+          ${c.until?'<span id="exam-time" role="timer" aria-label="남은 시간"></span>':''}
           <button type="button" class="exam-status" aria-controls="omr-grid">
             <span>현재 ${c.cur + 1}번</span> · 답안판 <span id="remaining"></span> <span class="omr-direction" aria-hidden="true">→</span>
           </button>
@@ -1430,6 +1649,7 @@
               </button>
             </div>
             ${examQuestion(q, sel)}
+            ${c.set.basic ? '<div id="quick-result"></div>' : ''}
           </article>
 
           <div class="exam-steps">
@@ -1457,7 +1677,10 @@
     `;
 
     observeExamMedia(app);
+    refreshClock();
+    if (c.submitted) return;
     updateTally(c);
+    if (c.set.basic && sel != null) showQuickResult(c);
     const grid = $('#omr-grid');
     grid.scrollTop = oldScroll;
     const current = $('.omr-cell.cur', grid);
@@ -1488,7 +1711,7 @@
     });
     $('#cbt-bm').addEventListener('click', () => { c.bookmarks[c.cur] = !c.bookmarks[c.cur]; updateResponse(c); });
     $$('.choice-btn', app).forEach((b) => {
-      b.addEventListener('click', () => { c.answers[c.cur] = Number(b.dataset.ci); updateResponse(c); });
+      b.addEventListener('click', () => chooseAnswer(c,Number(b.dataset.ci)));
     });
     $('#cbt-prev')?.addEventListener('click', () => { if (c.cur > 0) { c.cur -= 1; renderCbtRunner(); } });
     $('#cbt-next')?.addEventListener('click', () => { if (c.cur < c.questions.length - 1) { c.cur += 1; renderCbtRunner(); } });
@@ -1504,6 +1727,25 @@
   }
 
   // Keep the focused button, question and OMR scroll positions mounted.
+  function chooseAnswer(c,answer) {
+    if (expired(c)) return;
+    if (c.set.basic && c.answers[c.cur] != null) return;
+    c.answers[c.cur] = answer;
+    updateResponse(c);
+    if (!c.set.basic) return;
+    engineer.instant(c);
+    showQuickResult(c);
+  }
+  function showQuickResult(c) {
+    const q = c.questions[c.cur], chosen = c.answers[c.cur];
+    $$('.cbt-runner .choice-btn').forEach(b=>{
+      const i = Number(b.dataset.ci);
+      b.setAttribute('aria-disabled','true');
+      if (i === q.answer || i === chosen) b.classList.add(i === q.answer ? 'ok' : 'ng');
+    });
+    $('#quick-result').innerHTML = examExplanation(q,chosen);
+  }
+
   function updateResponse(c) {
     const selected = c.answers[c.cur];
     const marked = Boolean(c.bookmarks[c.cur]);
@@ -1528,24 +1770,31 @@
     const remaining = c.questions.length - count;
     const picked = c.answers[c.cur];
     const response = $('#current-pick');
-    const label = picked === undefined ? '미답' : `${picked + 1}번 선택`;
+    const label = picked === undefined ? '미답' : c.set.basic
+      ? (picked === c.questions[c.cur].answer ? '정답 ' : '오답 · 답 ') + CIRC[c.questions[c.cur].answer]
+      : `${picked + 1}번 선택`;
     if (response.textContent !== label) response.textContent = label;
-    $('#remaining').textContent = `(미답 ${remaining})`;
+    $('#remaining').textContent = `미답 ${remaining}`;
     $('#answer-tally').textContent = `답변 ${count} · 미답 ${remaining}`;
     $('#answer-progress').value = count;
     $('#flag-tally').textContent = `★ 검토 ${Object.values(c.bookmarks).filter(Boolean).length}`;
   }
 
-  function submitCbt() {
-    if (!ACTIVE_CBT || ACTIVE_CBT.submitted) return;
+  function submitCbt(timeout=false) {
+    if (!ACTIVE_CBT || ACTIVE_CBT.submitted || !examAccess.check()) return;
     window.removeEventListener('beforeunload', warnOnUnload);
     const c = ACTIVE_CBT;
     c.submitted = true;
+    stopClock();
 
     const total = c.questions.length;
     const correct = c.questions.filter((q, i) => c.answers[i] === q.answer).length;
     const blank = total - Object.keys(c.answers).length;
     c.result = { total, correct, blank, score: Math.round(correct * 100 / total) };
+    if (c.until) {
+      c.result.timeout = timeout || Date.now()>=c.until;
+      c.result.seconds = Math.min(1800,Math.max(0,1800-Math.ceil((c.until-Date.now())/1000)));
+    }
     c.onlyWrong = correct < total;
     if (c.set.bank) engineer.record(c);
     c.entry = ++resultSequence;
@@ -1594,6 +1843,7 @@
         </div>
         ${c.set.bank ? engineer.summary(c, esc) : ''}
         <div class="result-actions">
+          ${lessonActions(c.set.lesson)}
           <button type="button" class="btn" id="res-hub">모의고사 목록으로</button>
           <button type="button" class="btn" data-exam-lock>잠그기</button>
           ${r.correct > 0 && r.correct < r.total ? `<button type="button" class="btn btn-primary" id="res-toggle-wrong">
@@ -1620,7 +1870,7 @@
                 ${c.bookmarks[i] ? '<strong class="review-flag">★ 검토 표시</strong>' : ''}
               </div>
               ${examQuestion(q, picked, true)}
-              ${examExplanation(q, picked)}
+              ${examExplanation(q, picked, true)}
               ${reviewLink(q, i)}
             </article>
           `;
@@ -1673,8 +1923,7 @@
     if (e.altKey || e.ctrlKey || e.metaKey) return;
     if (!e.target.closest('#exam-stem, .cbt-runner .choice-btn') || e.isComposing) return;
     if (['1', '2', '3', '4'].includes(e.key)) {
-      ACTIVE_CBT.answers[ACTIVE_CBT.cur] = Number(e.key) - 1;
-      updateResponse(ACTIVE_CBT);
+      chooseAnswer(ACTIVE_CBT,Number(e.key) - 1);
     } else if (e.key === 'ArrowRight' && ACTIVE_CBT.cur < ACTIVE_CBT.questions.length - 1) {
       ACTIVE_CBT.cur += 1;
       renderCbtRunner();
@@ -1711,7 +1960,8 @@
     const link = e.target.closest('a');
     if (!link) return;
     if (link.id === 'gps-home') homeQuery = '';
-    if (link.matches('.part-card-head, .section-link, .intro-topics a, .neighbors a, #part-all, #part-quiz')) {
+    searchJump = link.dataset.find ? { route:link.hash, key:link.dataset.find } : null;
+    if (link.matches('.part-card-head, .section-link, .intro-topics a, .neighbors a, .topic-link, #quick-start, #continue-last, #part-all, #part-quiz')) {
       history.replaceState({ ...history.state, siReturn: link.id }, '');
     }
   });
@@ -1722,7 +1972,7 @@
     const targetId = history.state?.siReturn;
     let target = targetId && document.getElementById(targetId);
     // A link inside the reader's folded outline must be visible before refocusing it.
-    const picker = target?.closest('.book-picker');
+    const picker = target?.closest('.book-picker, .topic-menu');
     if (picker) picker.open = true;
     if (!target && $('#toc-search', app)) {
       target = document.getElementById('unit-' + params.get('at'));
@@ -1740,8 +1990,8 @@
     if (!target) { app.focus({ preventScroll: true }); return; }
     if (!target.matches('a')) target.tabIndex = -1;
     target.focus({ preventScroll: true });
-    // A section starts at the top, with its picker and videos immediately available.
-    if (target.matches('.book-section')) return;
+    // Show the picker together with the heading on focused entry.
+    if (target.matches('.book-section, .one-topic .tb-chapter')) return;
     // WebKit may deliver the first ResizeObserver batch after the scroll.
     // Include all hints before alignment and allow one correction for late fonts.
     const pending = new AbortController();
@@ -1801,7 +2051,7 @@
       const suffix = isChapter || ch === 'memo' || ch === 'notes' ? ch : null;
       let href = bookLink(legacy, suffix);
       if (tab === 'quiz') href = `#/part/${legacy.part}?tab=quiz`;
-      if (tab === 'video') href = `#/part/${legacy.part}?video=${legacy.id}`;
+      if (tab === 'video') href = bookLink(legacy);
       history.replaceState(history.state, '', href);
       renderPart(getPart(legacy.part), new URLSearchParams(href.split('?')[1]));
     } else {
@@ -1816,11 +2066,11 @@
     applyPrefs();
     try {
       const [curriculum, glossary, quizzes, examIds, source] = await Promise.all([
-        fetch('./data/curriculum.json?v=4.4.0').then((r) => r.json()),
-        fetch('./data/glossary.json?v=4.4.0').then((r) => r.json()),
-        fetch('./data/section_quizzes.json?v=4.4.0').then((r) => r.json()),
-        fetch('./data/exam-ids.json?v=4.4.0').then((r) => r.json()),
-        fetch('./data/emphasis.json?v=4.4.0').then(r => r.ok ? r.json() : null).catch(() => null),
+        fetch('./data/curriculum.json?v=4.5.0').then((r) => r.json()),
+        fetch('./data/glossary.json?v=4.5.0').then((r) => r.json()),
+        fetch('./data/section_quizzes.json?v=4.5.0').then((r) => r.json()),
+        fetch('./data/exam-ids.json?v=4.5.0').then((r) => r.json()),
+        fetch('./data/emphasis.json?v=4.5.0').then(r => r.ok ? r.json() : null).catch(() => null),
       ]);
       DB = { curriculum, glossary, quizzes, cbtSets: [], emphasis: indexEmphasis(source, examIds) };
       buildGlossaryMatcher(glossary);

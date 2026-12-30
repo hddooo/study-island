@@ -4,7 +4,12 @@ const examAccess = (() => {
   'use strict';
   const storageKey = 'si_exam_key_v1', retryKey = 'si_exam_retry_v1';
   const base64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
-  const encode = b => btoa(String.fromCharCode(...new Uint8Array(b)));
+  const encode = b => {
+    const bytes = new Uint8Array(b);
+    let text = '';
+    for (let i=0; i<bytes.length; i+=16384) text += String.fromCharCode(...bytes.subarray(i,i+16384));
+    return btoa(text);
+  };
   const bytes = s => new TextEncoder().encode(s);
   const read = name => { try { return localStorage.getItem(name); } catch { return null; } };
   function save(name, value) {
@@ -16,11 +21,14 @@ const examAccess = (() => {
   }
 
   let expires = 0, timer, onLock, generation = 0, storageCipher, attemptsThisTab;
+  let activeKey, privateCipher, inflight;
   function lock() {
     generation++;
     expires = 0;
     const cipher = storageCipher;
-    storageCipher = null;
+    storageCipher = activeKey = privateCipher = null;
+    inflight?.abort();
+    inflight = null;
     clearTimeout(timer);
     const callback = onLock;
     onLock = null;
@@ -69,25 +77,68 @@ const examAccess = (() => {
       const cipher = await crypto.subtle.deriveKey({
         name: 'HKDF', hash: 'SHA-256', salt: base64(packet.salt), info: bytes('SI-local-progress-v1')
       }, seed, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
-      return { key, cipher };
+      const vault = await crypto.subtle.deriveKey({
+        name: 'HKDF', hash: 'SHA-256', salt: base64(packet.salt), info: bytes('SI-private-vault-v1')
+      }, seed, { name:'AES-GCM', length:256 }, false, ['decrypt']);
+      return { key, cipher, vault };
     } finally { new Uint8Array(secret).fill(0); }
   }
 
-  async function getPapers(key) {
+  // Tabs share the short-lived challenge cookie. Serialize the two requests
+  // (not the study session) so a new tab cannot consume a previous nonce.
+  let tail = Promise.resolve();
+  function signed(key, slots, signal) {
+    const read = () => exchange(key,slots,signal);
+    const answer = tail.then(() => navigator.locks
+      ? navigator.locks.request('si-exam-access',read) : read());
+    tail = answer.catch(() => {});
+    return answer;
+  }
+  async function exchange(key, slots, signal) {
     const endpoint = '/api/exam';
-    const opts = { cache: 'no-store', credentials: 'same-origin', redirect: 'error' };
+    const opts = { cache: 'no-store', credentials: 'same-origin', redirect: 'error', signal };
     const r = await fetch(endpoint + '?challenge=1', opts);
     if (!r.ok) throw Error(String(r.status));
     const { challenge } = await r.json();
     if (!/^\d{13}\.[a-f0-9]{64}$/.test(challenge)) throw Error('service');
     const signature = encode(await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, key,
-      bytes('SI-exam-v1|' + location.host + '|' + challenge)));
+      bytes(slots ? 'SI-vault-v1|' + location.host + '|' + challenge + '|' + JSON.stringify(slots)
+        : 'SI-exam-v1|' + location.host + '|' + challenge)));
     const result = await fetch(endpoint, { ...opts, method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ signature }) });
+      body: JSON.stringify({ signature, slots }) });
     if (!result.ok) throw Error(String(result.status));
+    if (slots) {
+      if (result.headers.get('Content-Type')?.split(';')[0] !== 'application/octet-stream') throw Error('service');
+      return result.arrayBuffer();
+    }
     const sets = await result.json();
     if (!Array.isArray(sets) || !sets.length || sets.some(s => s.questions?.length !== 20)) throw Error('service');
     return sets;
+  }
+
+  // The signed slot list selects the encrypted catalog or one batch of images.
+  // Binding each packet to its own slot prevents swaps, truncation and reordering.
+  async function packets(list) {
+    if (!check() || !activeKey || !privateCipher) throw Error('stopped');
+    const run = generation, slots = Array.from(list);
+    const blob = await signed(activeKey,slots,inflight.signal);
+    const view = new DataView(blob);
+    const result = [];
+    let offset = 0;
+    for (const id of slots) {
+      if (!check() || run !== generation) throw Error('stopped');
+      const size = view.getUint32(offset,true);
+      offset += 4;
+      if (size < 28 || offset+size > blob.byteLength) throw Error('packet');
+      const iv = new Uint8Array(blob,offset,12);
+      const additionalData = bytes('SI-packet-v1|' + id);
+      const data = await crypto.subtle.decrypt({name:'AES-GCM',iv,additionalData},privateCipher,
+        new Uint8Array(blob,offset+12,size-12));
+      result.push(data);
+      offset += size;
+    }
+    if (offset !== blob.byteLength || !check() || run !== generation) throw Error('packet');
+    return result;
   }
 
   function gate(app, show, close) {
@@ -143,10 +194,10 @@ const examAccess = (() => {
         stage = 'pin';
         const unlocking = unwrap(packet, pin.value);
         pin.value = '';
-        const { key, cipher } = await unlocking;
+        const { key, cipher, vault } = await unlocking;
         if (run !== generation || !form.isConnected) return;
         stage = 'service';
-        const sets = await getPapers(key);
+        const sets = await signed(key);
         if (run !== generation || !form.isConnected) return;
         if (!saved && form.querySelector('#exam-remember').checked && !save(storageKey, JSON.stringify(packet))) {
           status.textContent = '저장 공간이 부족합니다. 기억하기를 끄고 다시 시도하세요.';
@@ -155,6 +206,9 @@ const examAccess = (() => {
         attemptsThisTab = null;
         save(retryKey, null);
         storageCipher = cipher;
+        activeKey = key;
+        privateCipher = vault;
+        inflight = new AbortController();
         onLock = close;
         expires = Date.now() + 60000;
         touch();
@@ -178,5 +232,5 @@ const examAccess = (() => {
     const cipher = storageCipher;
     return (data, id, decrypt) => progress(data,id,decrypt,cipher);
   }
-  return { gate, lock, progress, writer, check };
+  return { gate, lock, progress, writer, check, packets };
 })();

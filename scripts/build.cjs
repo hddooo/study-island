@@ -4,8 +4,8 @@ const path = require('node:path');
 const out = 'dist';
 const include = [
   'index.html', 'version.json', 'manifest.json',
-  'assets/icons', 'assets/videos', 'assets/v2/island.svg',
-  'assets/v2/app.css', 'assets/v2/app.js', 'assets/v2/exam-access.js', 'assets/v2/engineer.js',
+  'assets/icons', 'assets/v2/island.svg',
+  'assets/v2/study.js', 'assets/v2/app.css', 'assets/v2/app.js', 'assets/v2/exam-access.js', 'assets/v2/engineer.js',
   'data/curriculum.json', 'data/glossary.json', 'data/emphasis.json', 'data/section_quizzes.json',
 ];
 for (const file of include) {
@@ -22,6 +22,6 @@ const papers = require('../data/career_exams.json');
 const ids = papers.flatMap(s => s.questions.map(q => q.id));
 if (new Set(ids).size !== ids.length) throw Error('Duplicate exam reference');
 fs.writeFileSync(path.join(out, 'data/exam-ids.json'), JSON.stringify(ids));
-for (const file of ['data/career_exams.json', 'data/cbt_sets.json', 'assets/v2/exams', 'api', '.git']) {
+for (const file of ['data/career_exams.json', 'data/cbt_sets.json', 'assets/v2/exams', 'api', 'sealed', '.git']) {
   if (fs.existsSync(path.join(out, file))) throw Error('Unexpected private build input');
 }

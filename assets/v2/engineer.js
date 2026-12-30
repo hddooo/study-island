@@ -1,9 +1,10 @@
-/* A private book never goes through a network API. The index is verified first,
-   and only the current set's page crops are loaded into memory. */
+/* Encrypted catalog and numbered packets are served only after proof of key
+   possession. Browser memory holds the open catalog and the current set only. */
 const engineer = (() => {
   'use strict';
   const label = '정보보안기사';
   const subjects = ['종합 연습', '시스템 보안', '네트워크 보안', '어플리케이션 보안', '정보보안 일반', '정보보안 관리 및 법규'];
+  const volumes = ['본편', '2026년 부록 1회', '2026년 부록 2회', '2026년 부록 4회'];
   const hash = async buffer => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', buffer)),
     byte => byte.toString(16).padStart(2, '0')).join('');
   const decode = bytes => new TextDecoder('utf-8', { fatal:true }).decode(bytes);
@@ -11,113 +12,182 @@ const engineer = (() => {
   const validText = (s,max) => typeof s === 'string' && s.length <= max && s.trim() && !/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(s);
   const range = (n,min,max) => Number.isInteger(n) && n >= min && n <= max;
   const fail = msg => { throw new Error(msg); };
-  const signature = 'SIBANK1\n';
-  const clean = s => s.normalize('NFC').trim().replace(/\s+/g,' ');
   const session = new Map();
   let data, active = 0, revision = 0, urls = [], pending = Promise.resolve();
-
+  let catalog, catalogRun = 0, source = 'mock';
   function release() {
     for (const url of urls) URL.revokeObjectURL(url);
     urls = [];
   }
   function clear() {
     revision++;
+    catalogRun++;
     release();
     session.clear();
-    data = null;
+    catalog = data = ledger = null;
+    source = 'mock';
     active = 0;
   }
-  async function read(file, live, update) {
-    if (!file || file.size < 77 || file.size > 1024 ** 3) fail('size');
-    const preamble = await file.slice(0,76).arrayBuffer();
-    if (decode(preamble.slice(0,8)) !== signature) fail('file');
-    const length = new DataView(preamble).getUint32(8,true);
-    if (!range(length,1,12 * 1024 * 1024) || length + 76 > file.size) fail('size');
-    const bytes = await file.slice(76,76 + length).arrayBuffer();
-    if (await hash(bytes) !== decode(preamble.slice(12))) fail('digest');
-    const parsed = JSON.parse(decode(bytes));
+  function crop(x) {
+    if (!x || !hex(x.sha256) || !range(x.size,32,500000) || !range(x.width,1,4096) || !range(x.height,1,6000) ||
+        x.width*x.height > 12000000) fail('image');
+    return { size:x.size, width:x.width, height:x.height, sha256:x.sha256 };
+  }
+  async function read(parsed, volume, slots, refs) {
     const { source, pages, items } = parsed;
-    if (!hex(source) || !range(pages,1,9999) || !Array.isArray(items) || !range(items.length,1,5000)) fail('invalid');
-    let offset = 76 + length;
-    function crop(x) {
-      if (!x) return null;
-      if (!hex(x.sha256) || !range(x.size,32,5000000) || !range(x.width,1,4096) || !range(x.height,1,6000) ||
-        x.width*x.height > 12000000 || offset+x.size > file.size) fail('image');
-      const image = { offset, size:x.size, width:x.width, height:x.height, sha256:x.sha256 };
-      offset += x.size;
-      return image;
-    }
+    if (!hex(source) || !range(pages,1,9999) || !Array.isArray(items) || items.length !== (volume ? 100 : 1200)) fail('invalid');
     const keys = new Set(), copies = new Set();
-    const questions = items.map(item => {
-      const { subject, type, number, page, answer, reviewTarget, explanationPage } = item;
-      if (!(range(subject,1,5) && range(number,1,9999) && range(page,1,pages) && range(explanationPage,1,pages) && range(answer,0,3) &&
-        validText(type,60) && item.verified === true)) fail('invalid');
+    const questions = items.map((item,i) => {
+      const { subject, type, number, page, answer, reviewTarget, explanationPage, slot, topic, endPage=page, endExplanation=explanationPage } = item;
+      if (!(range(subject,1,5) && number === i+1 && range(page,1,pages) && range(explanationPage,1,pages) && range(answer,0,3) &&
+        range(endPage,page,Math.min(page+1,pages)) && range(endExplanation,explanationPage,Math.min(explanationPage+1,pages)) &&
+        validText(type,60) && item.verified === true && item.optionCount === 4 && range(slot,1,1500))) fail('invalid');
       const id = 'book-' + subject + '-' + number;
-      if (keys.has(id)) fail('duplicate');
+      if (keys.has(id) || slots.has(slot)) fail('duplicate');
       keys.add(id);
+      slots.add(slot);
       const scan = crop(item.scan), solution = crop(item.solution);
-      const hasText = !scan || item.textVerified === true;
-      const hasExp = !solution || item.expVerified === true;
-      if (hasText && !(validText(item.stem,15000) && Array.isArray(item.choices) && item.choices.length === 4 &&
-        item.choices.every(s => validText(s,5000)) && new Set(item.choices.map(clean)).size === 4)) fail('choices');
-      if (scan && item.optionCount !== 4) fail('choices');
-      if (hasExp && !validText(item.exp,20000)) fail('solution');
-      const identifiers = [];
-      if (scan) identifiers.push(scan.sha256);
-      if (hasText) identifiers.push(JSON.stringify([clean(item.stem),...item.choices.map(clean).sort()]));
-      for (const check of identifiers) {
-        if (copies.has(check)) fail('duplicate');
-        copies.add(check);
-      }
+      if (copies.has(scan.sha256)) fail('duplicate');
+      copies.add(scan.sha256);
+      const target = topic || reviewTarget || '';
       return {
-        id, number, subject, type, page, answer, bank:true, scan, solution,
-        hasText, explanationPage, stem:hasText ? item.stem : '원문 문제와 보기',
-        choices:hasText ? item.choices : [1,2,3,4], exp:hasExp ? item.exp : '',
-        sourceLabel:`${subjects[subject]} · 원문 ${number}번 · PDF ${page}쪽`,
-        reviewTarget:typeof reviewTarget === 'string' && /^s\d\d-(?:\d{1,2}|notes)$/.test(reviewTarget) ? reviewTarget : '',
+        id, number, subject, type, page, answer, bank:true, scan, solution, slot,
+        explanationPage, endExplanation, stem:'원문 문제와 보기', choices:[1,2,3,4], exp:'',
+        sourceLabel:`${volumes[volume]} · ${subjects[subject]} · 원문 ${number}번 · PDF ${page}${endPage > page ? '–'+endPage : ''}쪽`,
+        reviewTarget:/^s\d\d-(?:\d{1,2}|notes)$/.test(target) ? target : '',
+        topic, tier:item.tier, frequent:item.frequent === true, variant:item.variant,
+        tip:item.tip, status:item.status, refs:(item.refs || []).map(k=>refs[k]).filter(Boolean),
       };
     });
-    if (offset !== file.size) fail('digest');
     questions.sort((a,b) => a.subject - b.subject || a.number - b.number);
-    const media = questions.flatMap(q=>[q.scan,q.solution]).filter(Boolean);
-    for (let i=0; i<media.length; i++) {
-      if (!live()) fail('stopped');
-      if (i % 20 === 0) update('그림 확인 중 · ' + (i+1) + '/' + media.length);
-      await validatedImage(file,media[i]);
-    }
-    // A corrected answer or changed question must not inherit another item's score.
-    const identity = questions.map(q=>[q.id,q.answer,q.scan?.sha256 || [q.stem,...q.choices]]);
+    // Match the previous personal-file identity exactly. New modes have separate
+    // suffixes, so training mistakes never overwrite a full practice score.
+    const identity = questions.map(q=>[q.id,q.answer,q.scan.sha256]);
     const digest = await hash(new TextEncoder().encode(JSON.stringify(identity)));
-    return { file, questions, key:'si_exam_book_v1_' + source + '_' + digest, results:{}, saved:false, saveError:false };
+    return { volume, questions, key:'si_exam_book_v1_' + source + '_' + digest, results:{}, scores:[], saved:false, saveError:false };
   }
-
-  async function validatedImage(file, info) {
-    const bytes = await file.slice(info.offset, info.offset + info.size).arrayBuffer();
+  async function loadCatalog() {
+    const generation = catalogRun;
+    const [bytes] = await examAccess.packets([0]);
+    const index = JSON.parse(decode(bytes));
+    if (index.v !== 1 || index.books?.length !== 4 || !Array.isArray(index.refs)) fail('invalid');
+    const slots = new Set();
+    const books = await Promise.all(index.books.map((book,i)=>read(book,i,slots,index.refs)));
+    if (slots.size !== 1500 || generation !== catalogRun || !examAccess.check()) fail('stopped');
+    const home = books[0], byNumber = new Map(home.questions.map(q=>[q.number,q]));
+    const modes = Object.fromEntries(books.map((book,i)=>[String(i),book]));
+    for (const name of ['mock','basic']) {
+      modes[name] = { ...home, key:home.key + '_' + name + '_v1', results:{}, scores:[] };
+    }
+    const related = new Map(), plans = new Map(), plan = index.plan || {};
+    for (const [topic,numbers] of Object.entries(plan.basic || {})) {
+      const list = numbers.map(n=>byNumber.get(n));
+      if (list.length > 5 || list.some(q=>!q || q.tier !== 'basic' ||
+          !(q.topic === topic || q.topic?.split('-')[0] === topic))) fail('invalid');
+      related.set(topic,list);
+    }
+    for (const [code,rounds] of Object.entries(plan.mock || {})) {
+      const set = rounds.map(numbers=>numbers.map(n=>byNumber.get(n)));
+      if (set.some(g=>g.length !== 20 || new Set(g).size !== 20 ||
+        g.some(q=>!q || !['apply','advanced'].includes(q.tier) || (+code && q.subject !== +code)) ||
+        (!+code && subjects.slice(1).some((_,i)=>g.filter(q=>q.subject === i+1).length !== 4)))) fail('invalid');
+      plans.set(+code,set);
+    }
+    const used = new Set(Array.from(related.values()).flat());
+    const training = new Set([...used].map(q=>q.variant));
+    const pool = new Map(), unique = new Set();
+    for (let s=1; s<=5; s++) {
+      const list = plan.pool[s].map(n=>byNumber.get(n));
+      for (const q of list) {
+        if (!q || q.subject!==s || q.number<=600 || q.status || !q.variant || !q.topic ||
+          training.has(q.variant) || unique.has(q.variant) || !['apply','advanced'].includes(q.tier)) fail('invalid');
+        unique.add(q.variant);
+      }
+      pool.set(s,list);
+    }
+    for (const rounds of plans.values()) {
+      if (rounds.some(g=>g.some(q=>!unique.has(q.variant)) || new Set(g.map(q=>q.variant)).size!==20)) fail('invalid');
+    }
+    modes.basic.questions = home.questions.filter(q=>used.has(q));
+    modes.mock.questions = Array.from(pool.values()).flat();
+    for (const book of Object.values(modes)) {
+      book.saved = stored('si_exam_save_v1') === 'yes' ||
+        (!stored('si_exam_save_v1') && !!stored('si_exam_key_v1'));
+      await restore(book);
+      if (stored('si_exam_save_v1') === 'no') book.saved = false;
+    }
+    if (generation !== catalogRun || !examAccess.check()) fail('stopped');
+    const families = new Set(books.flatMap(b=>b.questions.map(q=>q.variant)));
+    if (families.has(undefined)) fail('invalid');
+    const seen = {key:home.key+'_seen_v1', results:{}, scores:[], saved:home.saved,
+      questions:[...families].map(id=>({id})),saveError:false};
+    await restore(seen);
+    if (generation!==catalogRun || !examAccess.check()) fail('stopped');
+    if (stored('si_exam_save_v1')==='no') seen.saved=false;
+    for (const book of Object.values(modes)) {
+      if (book.saveError) seen.saveError = true;
+      for (const q of book.questions) {
+        if (book.results[q.id]) seen.results[q.variant] ||= {count:1,pick:-1};
+      }
+    }
+    ledger=seen;
+    return { modes, related, plans, pool };
+  }
+  function open() {
+    const generation = catalogRun;
+    if (!catalog) catalog = loadCatalog().catch(err => {
+      if (generation === catalogRun) catalog = null;
+      throw err;
+    });
+    return catalog;
+  }
+  async function mediaBatch(list,live,progress) {
+    const groups = [];
+    let size = 0;
+    for (const q of list) {
+      const length = q.scan.size + q.solution.size + 32;
+      if (!groups.length || size + length > 3500000 || groups.at(-1).length === 20) {
+        groups.push([]);
+        size = 0;
+      }
+      groups.at(-1).push(q);
+      size += length;
+    }
+    const questions = [];
+    for (const group of groups) {
+      if (!live()) fail('stopped');
+      if (groups.length>1) progress(questions.length,list.length);
+      const packets = await examAccess.packets(group.map(q=>q.slot));
+      for (const [i,q] of group.entries()) {
+        if (!live()) fail('stopped');
+        const bytes = packets[i];
+        if (bytes.byteLength !== q.scan.size + q.solution.size) fail('image');
+        const scan = await image(bytes.slice(0,q.scan.size),q.scan,live);
+        const solution = await image(bytes.slice(q.scan.size),q.solution,live);
+        questions.push({...q,qnum:questions.length + 1,scan,solution});
+      }
+    }
+    return questions;
+  }
+  async function image(bytes, info, live) {
     const header = new DataView(bytes);
-    // A fixed PNG type and dimensions are checked before the browser decodes any image.
     if (await hash(bytes) !== info.sha256 || header.getUint32(0) !== 0x89504e47 ||
         header.getUint32(4) !== 0x0d0a1a0a || header.getUint32(12) !== 0x49484452 ||
         header.getUint32(16) !== info.width || header.getUint32(20) !== info.height) fail('image');
-    return bytes;
-  }
-  async function image(file, info, live) {
-    if (!info) return null;
-    const bytes = await validatedImage(file,info);
+
     if (!live()) fail('stopped');
     const url = URL.createObjectURL(new Blob([bytes], { type:'image/png' }));
     urls.push(url);
-    const img = new Image();
-    img.src = url;
-    await img.decode();
-    if (!live() || img.naturalWidth !== info.width || img.naturalHeight !== info.height) fail('image');
+    // The authenticated header and digest were checked above. Let the page
+    // decode just the images on screen, not an entire volume of large scans.
     return { url, width:info.width, height:info.height };
   }
-  function media(info, number, solution, optional) {
+  function media(info, number, solution, optional, lazy = false) {
     const alt = number + '번 ' + (solution ? '원문 해설' : '원문 지문과 네 개의 보기');
     const body = `<div class="bank-media">
       <button type="button" class="btn bank-zoom" aria-pressed="false" aria-label="${alt} 확대">원문 확대</button>
       <div class="bank-crop" tabindex="0" role="region" aria-label="${alt}">
-        <img src="${info.url}" alt="${alt}" width="${info.width}" height="${info.height}"></div></div>`;
+        <img src="${info.url}" ${lazy ? 'loading="lazy"' : ''} decoding="async" alt="${alt}" width="${info.width}" height="${info.height}"></div></div>`;
     return optional ? `<details class="bank-original"><summary>원문 그림 보기</summary>${body}</details>` : body;
   }
 
@@ -152,11 +222,12 @@ const engineer = (() => {
         const item = obj.results[q.id];
         if (item && range(item.pick,-1,3) && range(item.count,1,100000)) book.results[q.id] = item;
       }
+      book.scores = Array.isArray(obj.scores) ? keepScores(obj.scores) : [];
       book.saved = true;
     } catch { book.saveError = true; }
   }
-  function save(book, updated) {
-    session.set(book.key, {results:book.results, saved:book.saved, saveError:book.saveError});
+  function save(book, updated, entry) {
+    session.set(book.key, {results:book.results, scores:book.scores, saved:book.saved, saveError:book.saveError});
     if (!book.saved || book.saveError) return;
     const seal = examAccess.writer();
     const changes = updated ? Object.fromEntries(updated.map(q=>[q.id,book.results[q.id]])) : {...book.results};
@@ -167,6 +238,7 @@ const engineer = (() => {
         const latest = raw ? await seal(JSON.parse(raw),book.key,true) : {version:1,results:{}};
         if (latest?.version !== 1 || !latest.results) fail('invalid');
         Object.assign(latest.results,changes);
+        if (entry) latest.scores = keepScores([entry,...(latest.scores || [])]);
         const sealed = await seal(latest,book.key);
         if (stored(book.key) !== raw) continue;
         localStorage.setItem(book.key, JSON.stringify(sealed));
@@ -190,15 +262,147 @@ const engineer = (() => {
       }
     });
   }
+  // Visiting a problem counts as exposure, even on exit before submitting.
+  // The ledger holds opaque family IDs, never a scan, source number or answer.
+  let ledger;
+  function keepScores(rows) {
+    const fresh = rows.filter(r=>r.first).slice(0,30);
+    const repeated = rows.filter(r=>!r.first).slice(0,30);
+    return fresh.concat(repeated).sort((a,b)=>b.at-a.at);
+  }
+  function noteExposure(session, all=false) {
+    if (!session.set.bank || !ledger || !examAccess.check()) return;
+    const ids = (all ? session.questions : [session.questions[session.cur]]).map(q=>q.variant);
+    const changes = [];
+    for (const id of ids) if (id && !ledger.results[id]) {
+      ledger.results[id] = { count:1, pick:-1, at:Date.now() };
+      changes.push({id});
+    }
+    if (changes.length) save(ledger,changes);
+  }
+  function unexposed(pool, subject) {
+    if (!ledger || ledger.saveError) return {fresh:[], left:0, valid:false, counts:[]};
+    const groups = subjects.slice(1).map((_,i)=>pool.get(i+1).filter(q=>!ledger.results[q.variant]));
+    const counts = groups.map(rows=>rows.length);
+    const take = subject ? 20 : 4;
+    const lanes = subject ? [groups[subject-1]] : groups;
+    const left = lanes.reduce((sum,rows)=>sum+rows.length,0);
+    // Rebalance after partial exposure. Prefer different units, then different
+    // subtopics and a spread of applications and multistep questions.
+    const fresh = [];
+    if (lanes.every(list=>list.length>=take)) {
+      for (const lane of lanes) {
+        const counts = new Map(), available = lane.slice();
+        const used = k=>counts.get(k) || 0;
+        const features = q=>[q.topic.slice(0,3),q.topic,q.tier];
+        const cost = q=>{const [area,topic,tier]=features(q);
+          return used(area)*6 + used(topic)*3 + (tier==='advanced' ? used(tier)*2 : used(tier));};
+        for (let i=0; i<take; i++) {
+          const pick = available.reduce((best,q)=>cost(q)<cost(best)?q:best);
+          fresh.push(pick);
+          available.splice(available.indexOf(pick),1);
+          for (const k of features(pick)) counts.set(k,used(k)+1);
+        }
+      }
+    }
+    return {fresh,left,valid:true,counts};
+  }
+  async function refreshLedger() {
+    await pending;
+    const target = ledger;
+    if (!target || !target.saved || target.saveError) return;
+    const raw=stored(target.key);
+    if (!raw) return;
+    try {
+      const saved=await examAccess.progress(JSON.parse(raw),target.key,true);
+      if (saved?.version!==1 || !saved.results) fail('invalid');
+      Object.assign(target.results,saved.results);
+    } catch { if (ledger===target && examAccess.check()) target.saveError=true; }
+  }
+  function timeText(seconds) {
+    return Math.floor(seconds/60)+'분 '+String(seconds%60).padStart(2,'0')+'초';
+  }
+  function previousScores(book, subject, esc) {
+    return [true,false].map(first=>{
+      const rows = book.scores.filter(row=>Boolean(row.first)===first && (row.subject??0)===subject);
+      if (!rows.length) return '';
+      const last=rows[0];
+      const name=first?'첫 풀이':'반복 연습';
+      return `<details class="bank-types"><summary>${name} ${rows.length}회 · 최근 ${last.score}점</summary>
+        ${first?`<p>80점 이상 ${rows.filter(x=>x.score>=80).length}회 · 90점 이상 ${rows.filter(x=>x.score>=90).length}회</p>`:''}
+        ${rows.map(row=>`<p>${esc(new Date(row.at).toLocaleDateString('ko-KR'))} · ${row.score}점 <span>${timeText(row.seconds || 0)} · 오답 ${row.total-row.correct-row.blank} · 미답 ${row.blank}</span></p>`).join('')}</details>`;
+    }).join('');
+  }
+
+
+  function tally(book,session,i) {
+    const q = session.questions[i], old = book.results[q.id];
+    book.results[q.id] = { pick:session.answers[i] ?? -1, count:(old?.count || 0) + 1,
+      answered:session.answers[i] != null || old?.answered === true, at:Date.now() };
+  }
+  function instant(session) {
+    tally(data,session,session.cur);
+    save(data,[session.questions[session.cur]]);
+  }
   function record(session) {
     const book = data;
+    const changed = [];
+    noteExposure(session,true);
     session.questions.forEach((q,i) => {
-      const old = book.results[q.id];
-      book.results[q.id] = { pick: session.answers[i] ?? -1, count:(old?.count || 0) + 1,
-        answered:session.answers[i] != null || old?.answered === true };
+      if (session.set.basic && session.answers[i] != null) return;
+      tally(book,session,i);
+      changed.push(q);
     });
-    save(book,session.questions);
+    let entry;
+    if (session.set.exam && !session.set.retry) {
+      const { score, blank, total, correct } = session.result;
+      entry = { score, blank, total, correct, at:Date.now(), seconds:session.result.seconds,
+        first:session.set.first===true, subject:session.set.subject };
+      book.scores = keepScores([entry,...book.scores]);
+    }
+    save(book,changed,entry);
   }
+  function commentary(q,esc) {
+    const links = q.refs?.filter(r=>typeof r.url === 'string' && /^https:\/\//.test(r.url));
+    if (!q.tip && !q.status && !q.frequent && !links.length) return '';
+    return `<div class="bank-teaching">
+      ${q.frequent ? '<span class="book-badge">교재 빈출 표시</span>' : ''}
+      ${q.status ? `<p class="bank-alert">${esc(q.status)}</p>` : ''}
+      ${q.tip ? `<h4>풀이 포인트</h4><p>${esc(q.tip)}</p>` : ''}
+      ${links?.length ? `<p class="bank-refs">${links.map(r=>`<a rel="noopener noreferrer" target="_blank" href="${esc(r.url)}">${esc(r.title)} ↗</a>`).join(' · ')}</p>` : ''}
+    </div>`;
+  }
+  // Decrypted insights stay local to the authorized tab. Do not put answer
+  // references or book identifiers in routes, local history or public JSON.
+  async function insights(topic) {
+    if (!examAccess.check()) return null;
+    const vault = await open();
+    if (!examAccess.check()) return null;
+    const rows = vault.related.get(topic) || [];
+    const seen = new Set(), wrong = new Set(), review = new Map();
+    for (const book of Object.values(vault.modes)) {
+      for (const q of book.questions) {
+        const result = book.results[q.id];
+        if (!result || !q.topic) continue;
+        const id = book.volume + '/' + q.id;
+        if (review.get(id)?.at > (result.at || 0)) continue;
+        review.set(id,{at:result.at || 0,topic:q.topic,bad:result.pick !== q.answer});
+      }
+    }
+    const counts = new Map(), marked = new Map();
+    for (const q of vault.modes[0].questions) {
+      if (q.topic && q.frequent) marked.set(q.topic,(marked.get(q.topic) || 0)+1);
+    }
+    for (const [id,r] of review) {
+      if (r.topic === topic || r.topic.split('-')[0] === topic) {
+        seen.add(id);
+        if (r.bad) wrong.add(id);
+      }
+      if (r.bad) counts.set(r.topic,(counts.get(r.topic) || 0)+1);
+    }
+    return { total:rows.length, attempted:seen.size, wrong:wrong.size, counts, marked };
+  }
+
   function summary(session, esc) {
     const types = new Map();
     session.questions.forEach((q,i) => {
@@ -207,7 +411,10 @@ const engineer = (() => {
       type[session.answers[i] === q.answer ? 0 : session.answers[i] == null ? 2 : 1]++;
       types.set(key,type);
     });
-    return `<details class="bank-types"><summary>유형별 결과</summary>
+    const timed = session.until ? `<p class="exam-info" id="timed-outcome">${session.set.first?'첫 풀이':'반복 연습'} · ${timeText(session.result.seconds)}${session.result.timeout?' · 시간 종료':''} · 1문항 5점</p>` : '';
+    const caution = session.questions.filter(q=>q.status).length;
+    return `${timed}${caution?`<p class="bank-alert">인쇄 답 기준으로 채점했습니다. 해설에 주의사항이 있는 문항 ${caution}개를 확인하세요.</p>`:''}
+      <details class="bank-types"><summary>유형별 결과</summary>
       ${Array.from(types, ([k,v]) => `<p>${esc(k)} <span>정답 ${v[0]} · 오답 ${v[1]} · 미답 ${v[2]}</span></p>`).join('')}
       </details><p id="bank-save-status" role="status">${data.saved && !data.saveError ?
         '이 브라우저에 진도를 암호화해 저장합니다.' : '이 탭에서 잠그거나 새로고침할 때까지 기록이 유지됩니다.'}</p>`;
@@ -227,60 +434,75 @@ const engineer = (() => {
   }
 
   const errors = {
-    size:'파일 크기 또는 목차를 확인하세요.', file:'PDF가 아닌 개인 문제은행(.sibank)을 선택하세요.',
-    digest:'파일이 손상됐거나 일부가 빠졌습니다.', duplicate:'문항 번호나 지문과 보기가 중복됩니다.',
-    choices:'서로 다른 네 보기가 모두 있어야 합니다.', solution:'해설이 없는 문제가 있습니다.',
-    image:'문제 또는 해설 그림을 읽을 수 없습니다. 파일을 다시 확인하세요.',
-    invalid:'과목, 원문 번호, 쪽수, 정답 또는 검수 표시가 맞지 않습니다.',
+    duplicate:'문항 식별자가 겹칩니다.', image:'그림을 검증하지 못했습니다. 다시 시도해 주세요.',
+    invalid:'문항 구성이나 판본을 확인할 수 없습니다.',
+    '429':'요청이 많습니다. 잠시 후 다시 시도해 주세요.',
+    '401':'인증이 만료되었습니다. 잠근 후 다시 열어 주세요.',
   };
-  function render(root, start, esc, draft) {
+  async function render(root, start, esc, draft, lesson, practice = false) {
     const current = ++revision;
     release();
     root.innerHTML = `<section class="bank-controls">
-      ${data ? '<details class="bank-picker"><summary>다른 파일 열기</summary>' : '<h2>개인 문제은행 열기</h2>'}
-      ${data ? '' : `<p class="bank-scopes">${subjects.slice(1).join(' · ')}</p>
-        <p class="exam-info">과목별로 20문항씩 풀거나, 다섯 과목에서 4문항씩 골라 종합 연습을 할 수 있습니다.</p>`}
-      <p class="exam-info">파일은 이 기기에서만 읽습니다. 잠금·새로고침 후에는 다시 선택해 주세요.</p>
-      ${draft && !data ? '<p class="exam-info">풀던 문제를 이어 보려면 같은 파일을 선택하세요.</p>' : ''}
-      <label class="bank-open">개인 파일 (.sibank)<input id="bank-file" type="file" accept=".sibank"></label>
-      ${data ? '</details>' : ''}
-      <p class="exam-info" id="bank-status" role="status"></p>
+      <p class="exam-info" id="bank-status" role="status">개인 문항을 불러오고 있습니다.</p>
       <div id="bank-options"></div></section>`;
-    const file = root.querySelector('#bank-file'), status = root.querySelector('#bank-status');
-    const options = root.querySelector('#bank-options');
-    const live = () => revision === current && status.isConnected;
-    const message = e => errors[e.message] || '개인 문제은행 파일을 확인하세요.';
+    const status = root.querySelector('#bank-status'), options = root.querySelector('#bank-options');
+    const live = () => revision === current && status.isConnected && examAccess.check();
+    const message = e => errors[e.message] || '문항을 불러오지 못했습니다. 연결 상태를 확인해 주세요.';
+    let vault;
+    try {
+      vault = await open();
+    } catch (e) {
+      if (!live()) return;
+      status.textContent = message(e);
+      options.innerHTML = '<button type="button" class="btn" id="bank-reload">다시 불러오기</button>';
+      options.firstChild.onclick = () => render(root,start,esc,draft,lesson,practice);
+      return;
+    }
+    if (!live()) return;
+    await refreshLedger();
+    if (!live()) return;
+    const { modes, plans, related, pool } = vault;
+    const modesList = [
+      ['mock','실전 모의고사 · 응용·심화'],
+      ['0','본편 전체 · 원문 번호순'],
+      ...volumes.slice(1).map((v,i)=>[String(i+1),v]),
+      ['basic','소주제 기초 · 오답·미답'],
+    ].filter(([code])=>code !== 'mock' || plans.size);
+    if (lesson) source = 'basic';
+    else if (practice) { source = 'mock'; active = 0; }
+    else if (draft) source = Object.keys(modes).find(k=>modes[k].key === draft.key) || '0';
+    if (!modesList.some(([name])=>name === source)) source = '0';
+    const book = data = modes[source];
+    const basic = source === 'basic', exam = source === 'mock', appendix = book.volume > 0;
+    // Appendix-only "whole" option keeps the paper's original numbering.
+    const whole = 6;
+    const groups = subject => exam ? plans.get(subject) || [] : basic ? [] :
+      appendix && subject === whole ? [book.questions.slice().sort((a,b)=>a.number-b.number)] : sets(book.questions,subject);
+    if (source === 'mock' && !groups(active).length) active = [...plans.keys()].find(k=>groups(k).length) || 0;
+    if (source === 'basic' || (active===6 && !appendix)) active = 0;
+    const canSave = !book.saveError;
+    let loading = false;
     const busy = disabled => {
-      file.disabled = disabled;
+      loading = disabled;
       for (const control of options.querySelectorAll('button,select,input')) {
-        control.disabled = disabled || (control.id === 'bank-save' && Boolean(data?.saveError));
+        control.disabled = disabled || (control.id === 'bank-save' && !canSave);
       }
     };
-    file.onchange = async () => {
-      if (!file.files[0]) return;
-      const input = file.files[0];
-      file.value = '';
-      busy(true);
-      status.textContent = '파일 형식과 문항 구성을 확인하고 있습니다.';
-      try {
-        const book = await read(input,live,msg => { status.textContent = msg; });
-        if (!live()) return;
-        await restore(book);
-        if (!live()) return;
-        data = book;
-        active = sets(book.questions,0).length ? 0 : book.questions[0].subject;
-        render(root,start,esc,draft);
-        root.querySelector('#bank-subject')?.focus();
-      } catch (e) { if (live()) { busy(false); status.textContent = message(e); } }
+    const heading = exam ? '과목별 20문항 · 종합은 각 과목 4문항' : basic ? '기초 확인에서 틀렸거나 답하지 않은 문제를 다시 풉니다.' :
+      appendix ? '회차 원문 100문항 · 과목별로는 20문항' : '본편 1,200문항 · 과목별 원문 번호순';
+    status.textContent = heading;
+    options.innerHTML = `<label>문제 선택<select id="bank-volume">${modesList.map(([k,v])=>`<option value="${k}" ${source === k ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select></label>
+      <label>과목<select id="bank-subject">${subjects.map((s,i)=>`<option value="${i}" ${active === i ? 'selected' : ''}>${!i && basic ? '전체 과목' : s}${i || basic ? '' : ' · 과목별 4문항'}</option>`).join('')}${appendix?`<option value="${whole}" ${active===whole?'selected':''}>회차 전체 · 100문항</option>`:''}</select></label>
+      <div id="bank-batches"></div>
+      <label class="exam-remember"><input id="bank-save" type="checkbox" ${book.saved ? 'checked' : ''}
+      ${canSave ? '' : 'disabled'}> 이 브라우저에 진도·오답 암호화 저장</label>
+      <p role="status" class="exam-info" id="bank-save-status">${canSave ? '' : '기존 기록을 읽지 못했습니다. 덮어쓰지 않고 이 탭에서만 풉니다.'}</p>`;
+    const volume = options.querySelector('#bank-volume');
+    volume.onchange = () => {
+      source = volume.value;
+      active = +source > 0 ? 1 : 0;
+      render(root,start,esc,null).then(()=>root.querySelector('#bank-volume')?.focus({preventScroll:true}));
     };
-    if (!data) return;
-    const book = data;
-    status.textContent = `총 ${book.questions.length}문항 · 원문 번호순`;
-    options.innerHTML = `<label class="exam-remember"><input id="bank-save" type="checkbox" ${book.saved ? 'checked' : ''}
-      ${book.saveError ? 'disabled' : ''}> 이 브라우저에 진도·오답 암호화 저장</label>
-      <p role="status" class="exam-info" id="bank-save-status">${book.saveError ? '기존 기록을 읽지 못했습니다. 덮어쓰지 않고 이 탭에서만 풉니다.' : ''}</p>
-      <label>과목<select id="bank-subject">${subjects.map((s,i)=>`<option value="${i}" ${active === i ? 'selected' : ''}>${s}${i ? '' : ' · 과목별 4문항'}</option>`).join('')}</select></label>
-      <div id="bank-batches"></div>`;
     if (draft && draft.key === book.key) {
       const queue = draft.ids.map(id=>book.questions.find(q=>q.id===id));
       if (queue.every(Boolean)) {
@@ -289,56 +511,83 @@ const engineer = (() => {
         resume.className = 'btn btn-primary';
         resume.id = 'bank-resume';
         resume.textContent = '이어서 풀기 · ' + draft.title + ' ' + (draft.cur+1) + '번';
-        resume.onclick = () => begin(queue,draft.title,draft);
+        resume.onclick = () => begin(queue,draft.title,draft,draft.lesson,draft.retry);
         options.prepend(resume);
       }
     }
     const remember = options.querySelector('#bank-save'), sub = options.querySelector('#bank-subject');
     const batches = options.querySelector('#bank-batches');
     remember.onchange = () => {
-      book.saved = remember.checked;
-      options.querySelector('#bank-save-status').textContent = book.saved ? '기기에서만 확인할 수 있습니다.' : '이후 진도만 저장하지 않습니다. 이전 기록은 유지됩니다.';
+      const allow = remember.checked;
+      try { localStorage.setItem('si_exam_save_v1',allow ? 'yes' : 'no'); } catch { /* checked on save */ }
+      for (const v of Object.values(modes)) if (!v.saveError) v.saved = allow;
+      if (!ledger.saveError) { ledger.saved=allow; save(ledger); }
+      if (exam) draw();
+      options.querySelector('#bank-save-status').textContent = allow ? '이 기기에서만 확인할 수 있습니다.' : '이후 진도만 저장하지 않습니다. 이전 기록은 유지됩니다.';
       save(book);
     };
 
-    async function begin(list, title, resume) {
-      if (!live() || file.disabled || !list.length || list.length > 20) return;
+    async function begin(list, title, resume, unit, retry=false, first=false) {
+      if (!live() || loading || !list.length ||
+          (list.length > 20 && !(appendix && list.length === 100 && !retry))) return;
       busy(true);
-      const previous = status.textContent;
-      status.textContent = '원문을 확인하고 있습니다.';
+      status.textContent = '문제와 해설을 확인하고 있습니다.';
       try {
         release();
-        const questions = [];
-        for (const q of list) {
+        if (first) {
+          await refreshLedger();
           if (!live()) return;
-          const scan = await image(book.file,q.scan,live);
-          if (!live()) return;
-          const solution = await image(book.file,q.solution,live);
-          if (!live()) return;
-          questions.push({...q,qnum:questions.length + 1,scan,solution});
+          list = unexposed(pool,active).fresh;
+          if (list.length!==20) {
+            busy(false);
+            draw();
+            status.textContent = '다른 기록을 반영했습니다. 남은 새 문항을 확인해 주세요.';
+            return;
+          }
         }
+        const questions = await mediaBatch(list,live,(done,total)=>{
+          status.textContent = `문제와 해설을 확인하고 있습니다. ${done}/${total}${total>20?' · 과목별 20문항씩도 풀 수 있습니다.':''}`;
+        });
         if (!live()) return;
-        status.textContent = previous;
-        start({ title, bank:true, questions, key:book.key },resume);
+        start({ title, bank:true, basic, exam, retry, first:resume?.first ?? first, subject:resume?.subject ?? active,
+          lesson:unit, questions, key:book.key },resume);
       } catch(e) {
         if (live()) { release(); busy(false); status.textContent = message(e); }
       }
     }
     function draw() {
-      const groups = sets(book.questions,active);
-      const subset = book.questions.filter(q=>!active || q.subject === active);
+      const rounds = groups(active);
+      const next = exam ? unexposed(pool,active) : null;
+      const normal = !!next?.fresh.length;
+      const full = appendix && active === whole;
+      const subset = book.questions.filter(q=>!active || full || q.subject === active);
       const wrong = subset.filter(q=>book.results[q.id] && book.results[q.id].pick !== q.answer);
       const tried = subset.filter(q=>book.results[q.id]?.answered).length;
       const blank = wrong.filter(q=>book.results[q.id].pick < 0).length;
       const types = [...new Set(wrong.map(q=>q.type))];
-      batches.innerHTML = `<p class="bank-count">${active ? '선택 과목' : '전체 과목'} · ${tried}/${subset.length}문항 응답 <span>오답 ${wrong.length-blank} · 미답 ${blank}</span></p>
-        ${groups.length ? `<div class="bank-row">
-          <label>회차<select id="bank-round">${groups.map((group,i) => {
+      batches.innerHTML = `<p class="bank-count">${exam ? '실전 출제분' : full ? '회차 전체' : active ? '선택 과목' : '전체 과목'} · ${tried}/${subset.length}문항 응답 <span>오답 ${wrong.length-blank} · 미답 ${blank}</span></p>
+        ${exam ? `<div class="bank-availability">
+          <p>${!next.valid?'기존 노출 기록을 확인할 수 없어 반복 연습만 가능합니다.':
+            normal? `새 문항 ${next.left}개 남음 · 첫 풀이 20문항 가능`:
+            `새 문항 ${next.left}개 남음 · ${active?'20문항 미만':'과목별 4문항 부족'}으로 반복 연습만 가능합니다.`}</p>
+          ${!active && next.valid ? `<small>${next.counts.map((n,i)=>['시스템','네트워크','응용','일반','관리·법규'][i]+' '+n).join(' · ')}</small>` : ''}
+          <details><summary>첫 풀이 기준 · 30분</summary>
+            <p>필기 100문항 150분을 20문항으로 환산한 연습 시간입니다. 잠금 중에도 시간은 흐릅니다.</p>
+            <p>본편 후반부의 응용·심화 문제 중 ${book.saved?'이 브라우저':'이 탭'}에서 본 문제와 유사 후보를 뺍니다. 다른 기기나 종이책에서 본 내역은 알 수 없습니다.</p>
+            <p>첫 풀이와 반복 연습 점수는 따로 기록합니다. 16개는 80점, 18개는 90점입니다.</p>
+          </details>
+        </div>` : ''}
+        ${rounds.length ? `<div class="bank-row">
+          <label>회차<select id="bank-round">${normal?'<option value="-1">첫 풀이 · 새 20문항</option>':''}${rounds.map((group,i) => {
             const n = group.filter(q=>book.results[q.id]?.answered).length;
-            return `<option value="${i}">${i+1}회 · ${group.length}문항${n ? ' (' + n + '개 응답)' : ''}</option>`;
+            const name = appendix && active ? '원문 ' + group[0].number + '–' + group.at(-1).number + '번' : (i+1)+'회';
+            return `<option value="${i}">${exam?'반복 ':''}${name} · ${group.length}문항${n ? ' (' + n + '개 응답)' : ''}</option>`;
           }).join('')}</select></label>
           <button type="button" class="btn btn-primary" id="bank-start">문제 풀기</button></div>` :
-        `<p class="exam-info">${active ? '이 과목에는 확인된 문항이 없습니다.' : '종합 연습에는 각 과목에서 최소 4문항이 필요합니다.'}</p>`}
+        `<p class="exam-info">${basic ? '소주제 본문에서 기초 확인을 시작할 수 있습니다.' :
+          '이 과목의 실전 20문항을 구성하기에 아직 부족합니다. 본편 전체에서 나머지 문항을 볼 수 있습니다.'}</p>`}
+        ${exam && !book.saved ? '<p class="exam-info">이 탭만 기준으로 합니다. 저장하지 않으면 잠금·새로고침 뒤 이전 문항이 다시 나올 수 있습니다.</p>' : ''}
+        ${exam ? previousScores(book,active,esc) : ''}
         ${wrong.length ? `<div class="bank-row">
           <label>오답·미답 유형<select id="bank-type"><option value="-1">전체 유형</option>
           ${types.map((t,i)=>`<option value="${i}">${esc(t)}</option>`).join('')}</select></label>
@@ -346,36 +595,55 @@ const engineer = (() => {
           <button type="button" class="btn" id="bank-retry">다시 풀기</button></div>` : ''}`;
       const round = batches.querySelector('#bank-round');
       if (round) {
-        round.value = String(Math.max(0,groups.findIndex(g=>g.some(q=>!book.results[q.id]))));
-        batches.querySelector('#bank-start').onclick = () =>
-          begin(groups[+round.value], subjects[active] + ' ' + (+round.value + 1) + '회');
+        round.value = normal ? '-1' : String(Math.max(0,rounds.findIndex(g=>g.some(q=>!book.results[q.id]))));
+        const startButton = batches.querySelector('#bank-start');
+        const relabel = () => { if (exam) startButton.textContent = round.value==='-1' ? '첫 풀이 시작' : '반복 연습 시작'; };
+        round.onchange = relabel;
+        relabel();
+        startButton.onclick = () => {
+          const fresh = exam && round.value === '-1';
+          const prefix = fresh ? '첫 풀이 · ' : exam ? '반복 · ' : volumes[book.volume] + ' · ';
+          begin(fresh ? next.fresh : rounds[+round.value], prefix + (full ? '회차 전체' : subjects[active]) +
+            (fresh || (appendix && active) ? '' : ' ' + (+round.value+1) + '회'), null, null, false, fresh);
+        };
       }
       const retry = batches.querySelector('#bank-retry');
       if (retry) {
         const category = batches.querySelector('#bank-type'), which = batches.querySelector('#retry-round');
         let filtered;
-        const range = () => {
-          const index = Number(which.value) * 20;
-          return filtered.slice(index,index+20);
+        const retrySet = () => {
+          const count = basic ? 5 : 20;
+          const index = Number(which.value) * count;
+          return filtered.slice(index,index+count);
         };
-        const update = () => { retry.textContent = range().length + '문항 다시 풀기'; };
+        const update = () => { retry.textContent = retrySet().length + '문항 다시 풀기'; };
         category.onchange = () => {
-          const type = types[+category.value];
+          const type = types[+category.value], count = basic ? 5 : 20;
           filtered = wrong.filter(q=>!type || q.type === type);
           which.replaceChildren();
-          for (let i=0; i<filtered.length; i+=20) {
-            which.add(new Option((i+1) + '–' + Math.min(i+20,filtered.length), String(i/20)));
+          for (let i=0; i<filtered.length; i+=count) {
+            which.add(new Option((i+1) + '–' + Math.min(i+count,filtered.length), String(i/count)));
           }
-          which.parentNode.hidden = filtered.length <= 20;
+          which.parentNode.hidden = filtered.length <= count;
           which.onchange = update;
           update();
         };
         category.onchange();
-        retry.onclick = () => begin(range(),'오답·미답 다시 풀기');
+        retry.onclick = () => begin(retrySet(),'오답·미답 다시 풀기',null,null,true);
       }
     }
     sub.onchange = () => { active = +sub.value; draw(); };
     draw();
+    if (lesson) {
+      const list = related.get(lesson.id);
+      if (!list?.length) { status.textContent = '이 범위와 직접 맞는 기초 문항이 없습니다.'; return; }
+      const launch = document.createElement('button');
+      launch.className = 'btn btn-primary';
+      launch.textContent = '기초 확인 · ' + lesson.title + ' ' + list.length + '문항';
+      launch.onclick = () => begin(list,'기초 확인 · ' + lesson.title,null,lesson);
+      options.prepend(launch);
+      launch.click();
+    }
   }
-  return { label, render, record, summary, clear, media };
+  return { label, render, record, instant, summary, clear, media, commentary, insights, noteExposure };
 })();
