@@ -1,4 +1,4 @@
-/* Study Island v4.5.1 — Information security lessons and practice. */
+/* Study Island v4.5.3 — Information security lessons and practice. */
 (() => {
   'use strict';
 
@@ -685,6 +685,7 @@
       </div>`;
   }
   function quickLink(id) {
+    if (!examAccess.check()) return '';
     const n = basicCounts[id] || 0;
     return `<div class="quick-actions">
       ${n?`<a class="btn btn-primary" id="quick-start" href="#/cbt?basic=${id}">${n}문제 풀기</a>`:
@@ -726,13 +727,13 @@
       hint.hidden = false;
     }).catch(()=>{ /* The public guide never depends on the protected set. */ });
   }
-  function lessonNav(sec,index,practice) {
+  function lessonNav(sec,index,practice,hasBasic) {
     const all = DB.curriculum.sections, si = all.indexOf(sec);
     const prev = index>1 ? [sec,index-1] : si>0 && [all[si-1],all[si-1].chapters.length];
     const next = index<sec.chapters.length ? [sec,index+1] : si+1<all.length && [all[si+1],1];
     const link = (row,rel,text) => row ? `<a id="topic-${rel}" rel="${rel}" href="${bookLink(...row)}" aria-label="${rel==='prev'?'이전':'다음'} 소주제 · ${esc(row[0].chapters[row[1]-1].label)}">${text}</a>` : '<span></span>';
     const id = sec.id+'-'+index;
-    const quiz = basicCounts[id] ? `<a class="btn btn-primary" id="quick-start" href="#/cbt?basic=${id}">${basicCounts[id]}문제 풀기</a>` : practice;
+    const quiz = hasBasic ? `<a class="btn btn-primary" id="quick-start" href="#/cbt?basic=${id}">${basicCounts[id]}문제 풀기</a>` : practice;
     return `<nav class="lesson-dock" aria-label="소주제 이동과 문제 풀이">
       ${link(prev,'prev','← 이전')}${quiz}${link(next,'next','다음 →')}</nav>`;
   }
@@ -751,6 +752,7 @@
       return;
     }
 
+    const hasBasic = examAccess.check() && basicCounts[id];
     keepProgress({last:id});
     const current=document.getElementById(id);
     // Reuse the source figures after their exact, source-relative annotations.
@@ -785,10 +787,10 @@
     }
     current.insertAdjacentHTML('beforeend',`<div class="lesson-controls">
         <button type="button" id="complete-topic"></button><button type="button" id="skip-topic"></button>
-        ${basicCounts[id] ? practice : '<span class="no-quick">연결된 기초 문항이 없어 중단원 문제를 엽니다.</span>'}
+        ${hasBasic ? practice : ''}
       </div><span class="saved-note" role="status"></span>
       <span class="quick-private" data-for="${id}" hidden></span>`);
-    body.insertAdjacentHTML('beforeend',lessonNav(sec,slot,practice));
+    body.insertAdjacentHTML('beforeend',lessonNav(sec,slot,practice,hasBasic));
     const complete=$('#complete-topic'), skip=$('#skip-topic');
     function setStatus(action) {
       const topics = progress().topics;
@@ -1372,7 +1374,7 @@
       if (/^#\/?cbt(?:\?|$)/.test(location.hash)) {
         overflowObserver.disconnect();
         if (topBtn.parentNode !== document.body) document.body.append(topBtn);
-        history.replaceState(null, '');
+        history.replaceState(null, '', '#/cbt?book=1');
         showExamGate();
       }
     });
@@ -1395,44 +1397,64 @@
       <a class="btn" id="lesson-mock" href="#/cbt?book=1">실전 모의 20문항</a>
       ${next ? `<a class="btn btn-primary" href="${next}">다음 ${slot ? '소주제' : '단원'} →</a>` : ''}`;
   }
+  // Only the annual papers can be loaded without personal authentication.
+  async function openAnnualExams() {
+    const app = $('#app');
+    setActiveNav('cbt');
+    app.className = 'app-main exam-list';
+    app.innerHTML = '<p class="empty-box" role="status">모의고사를 불러오는 중입니다…</p>';
+    const loading = app.firstElementChild;
+    try {
+      const response = await fetch('./data/public-exams.json?v=4.5.3');
+      if (!response.ok) throw Error('papers');
+      const sets = await response.json();
+      if (!loading.isConnected) return;
+      DB.cbtSets = sets;
+      renderCbtHub();
+    } catch {
+      if (loading.isConnected) loading.textContent = '모의고사를 불러오지 못했습니다. 새로고침해 주세요.';
+    }
+  }
+
   function renderCbtHub() {
-    if (!DB.cbtSets.length) { showExamGate(); return; }
+    if (!DB.cbtSets.length) { openAnnualExams(); return; }
     overflowObserver.disconnect();
     ACTIVE_CBT = null;
     setActiveNav('cbt');
     const app = $('#app');
     if (topBtn.parentNode !== document.body) document.body.append(topBtn);
     const subjects = [...new Set(DB.cbtSets.map(set => set.subject))];
-    subjects.push(engineer.label);
+    const personal = examAccess.check();
+    if (personal) subjects.push(engineer.label);
     const query = new URLSearchParams(location.hash.split('?')[1]);
     let lesson = lessonRef(query.get('basic'));
     let practice = query.get('book') === '1';
-    if (lesson || practice) {
+    if (personal && (lesson || practice)) {
       selectedSubject = engineer.label;
       history.replaceState(null,'','#/cbt');
     }
-    selectedSubject ||= subjects[0];
+    if (!subjects.includes(selectedSubject)) selectedSubject = subjects[0];
     app.className = 'app-main exam-list';
     window.scrollTo(0, 0);
     app.innerHTML = `
       <header class="exam-header">
         <h1 class="hero-title" tabindex="-1">모의고사</h1>
         <span class="exam-info" id="exam-size"></span>
-        <button type="button" class="btn" id="exam-lock">잠그기</button>
+        ${personal ? '<button type="button" class="btn" id="exam-lock">잠그기</button>' : ''}
       </header>
-      <div class="exam-subjects" role="group" aria-label="과목 선택">
+      <div class="exam-subjects${personal ? ' with-bank' : ''}" role="group" aria-label="과목 선택">
         ${subjects.map(subject => `
           <button type="button" data-subject="${esc(subject)}" aria-pressed="${selectedSubject === subject}"
             aria-controls="exam-years">${esc(subject)}</button>`).join('')}
       </div>
       <div class="cbt-grid" id="exam-years"></div>`;
 
-    $('#exam-lock').addEventListener('click', examAccess.lock);
+    $('#exam-lock')?.addEventListener('click', examAccess.lock);
     function showYears() {
       const bank = selectedSubject === engineer.label;
       const years = $('#exam-years');
       years.className = bank ? 'bank-hub' : 'cbt-grid';
-      if (bank) {
+      if (personal && bank) {
         $('#exam-size').textContent = '5과목 · 종합 연습';
         engineer.render(years, startCbtSession, esc, bankDraft, lesson, practice);
         practice = false;
@@ -1486,7 +1508,7 @@
     clock=setTimeout(refreshClock, Math.min(ms, 1000));
   }
   function expired(c) {
-    if (c !== ACTIVE_CBT || c.submitted || !examAccess.check()) return true;
+    if (c !== ACTIVE_CBT || c.submitted || (c.set.bank && !examAccess.check())) return true;
     if (c.until && c.until<=Date.now()) {
       submitCbt(true);
       return true;
@@ -1498,7 +1520,7 @@
 
 
   function startCbtSession(set, draft) {
-    if (!DB.cbtSets.length || !set?.questions?.length || ACTIVE_CBT) return;
+    if (!DB.cbtSets.length || !set?.questions?.length || ACTIVE_CBT || (set.bank && !examAccess.check())) return;
     bankDraft = null;
     ACTIVE_CBT = {
       set, until:set.exam && !set.retry ? (draft?.until || Date.now()+1800000) : 0,
@@ -1686,7 +1708,7 @@
             `).join('')}
           </div>
           <button type="button" class="btn btn-primary" style="width:100%" id="cbt-submit">채점하기</button>
-          <button type="button" class="btn exam-pause" data-exam-lock>잠시 잠그기</button>
+          ${examAccess.check() ? '<button type="button" class="btn exam-pause" data-exam-lock>잠시 잠그기</button>' : ''}
         </aside>
       </div>
     `;
@@ -1796,7 +1818,7 @@
   }
 
   function submitCbt(timeout=false) {
-    if (!ACTIVE_CBT || ACTIVE_CBT.submitted || !examAccess.check()) return;
+    if (!ACTIVE_CBT || ACTIVE_CBT.submitted || (ACTIVE_CBT.set.bank && !examAccess.check())) return;
     window.removeEventListener('beforeunload', warnOnUnload);
     const c = ACTIVE_CBT;
     c.submitted = true;
@@ -1860,7 +1882,7 @@
         <div class="result-actions">
           ${lessonActions(c.set.lesson)}
           <button type="button" class="btn" id="res-hub">모의고사 목록으로</button>
-          <button type="button" class="btn" data-exam-lock>잠그기</button>
+          ${examAccess.check() ? '<button type="button" class="btn" data-exam-lock>잠그기</button>' : ''}
           ${r.correct > 0 && r.correct < r.total ? `<button type="button" class="btn btn-primary" id="res-toggle-wrong">
             ${c.onlyWrong ? `전체 보기 (${r.total})` : `오답·미답 보기 (${r.total - r.correct})`}
           </button>` : ''}
@@ -2052,7 +2074,10 @@
     const params = new URLSearchParams(qs || '');
 
     if (path === 'cbt') {
-      if (!DB.cbtSets.length) { showExamGate(); return; }
+      if ((params.get('book') === '1' || lessonRef(params.get('basic'))) && !examAccess.check()) {
+        showExamGate();
+        return;
+      }
       if (ACTIVE_CBT?.submitted && history.state?.siResult === ACTIVE_CBT.entry) restoreCbtResult();
       else renderCbtHub();
       return;
@@ -2081,11 +2106,11 @@
     applyPrefs();
     try {
       const [curriculum, glossary, quizzes, examIds, source] = await Promise.all([
-        fetch('./data/curriculum.json?v=4.5.1').then((r) => r.json()),
-        fetch('./data/glossary.json?v=4.5.1').then((r) => r.json()),
-        fetch('./data/section_quizzes.json?v=4.5.1').then((r) => r.json()),
-        fetch('./data/exam-ids.json?v=4.5.1').then((r) => r.json()),
-        fetch('./data/emphasis.json?v=4.5.1').then(r => r.ok ? r.json() : null).catch(() => null),
+        fetch('./data/curriculum.json?v=4.5.3').then((r) => r.json()),
+        fetch('./data/glossary.json?v=4.5.3').then((r) => r.json()),
+        fetch('./data/section_quizzes.json?v=4.5.3').then((r) => r.json()),
+        fetch('./data/exam-ids.json?v=4.5.3').then((r) => r.json()),
+        fetch('./data/emphasis.json?v=4.5.3').then(r => r.ok ? r.json() : null).catch(() => null),
       ]);
       DB = { curriculum, glossary, quizzes, cbtSets: [], emphasis: indexEmphasis(source, examIds) };
       buildGlossaryMatcher(glossary);

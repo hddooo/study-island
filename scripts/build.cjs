@@ -1,4 +1,4 @@
-// Explicit public allowlist. Exam papers and figures are function inputs only.
+// Public allowlist. Never copy private packets, raw datasets or server code.
 const fs = require('node:fs');
 const path = require('node:path');
 const out = 'dist';
@@ -19,6 +19,18 @@ for (const file of include) {
   });
 }
 const papers = require('../data/career_exams.json');
+// Only the previously published annual papers and their nine diagrams.
+const publicPapers = papers.map(({ id, year, subject, title, provisional, questions }) => ({
+  id, year, subject, title, provisional,
+  questions: questions.map(q => {
+    if (!q.figure) return q;
+    const src = q.figure.src;
+    if (!/^\.\/assets\/v2\/exams\/[\w-]+\.png$/.test(src) || !fs.lstatSync(src).isFile()) throw Error('Invalid public diagram');
+    const image = 'data:image/png;base64,' + fs.readFileSync(src).toString('base64');
+    return { ...q, figure: { ...q.figure, src: image } };
+  })
+}));
+fs.writeFileSync(path.join(out, 'data/public-exams.json'), JSON.stringify(publicPapers));
 const ids = papers.flatMap(s => s.questions.map(q => q.id));
 if (new Set(ids).size !== ids.length) throw Error('Duplicate exam reference');
 fs.writeFileSync(path.join(out, 'data/exam-ids.json'), JSON.stringify(ids));

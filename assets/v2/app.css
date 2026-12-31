@@ -1,5 +1,5 @@
 /* ==========================================================================
- * Study Island 4.5.1 — Reading, practice and exams
+ * Study Island 4.5.3 — Reading, practice and exams
  * Textbook Reader + Practice Quiz + Private Mock Exam
  * ========================================================================== */
 
@@ -1369,7 +1369,7 @@ html { scroll-padding-bottom:64px; }
 .exam-gate .btn, .bank-controls .btn { min-height:48px; }
 .exam-gate [role=status] { min-height:1.6em; }
 .exam-header .hero-title { margin-right:auto; }
-.exam-subjects { grid-template-columns:1fr 1.54fr 1.16fr; }
+.exam-subjects.with-bank { grid-template-columns:1fr 1.54fr 1.16fr; }
 .exam-subjects button { min-width:0; overflow-wrap:anywhere; line-height:1.45; }
 #bank-options:empty, #bank-status:empty, #bank-save-status:empty { display:none; }
 #bank-options, #bank-batches { display:grid; grid-template-columns:minmax(0,1fr); gap:16px; }
@@ -1386,7 +1386,7 @@ html { scroll-padding-bottom:64px; }
 @media(max-width:600px) {
   .exam-list .exam-header { column-gap:10px; margin-bottom:12px; }
   .exam-list #exam-size { font-size:14px; }
-  .exam-subjects { grid-template-columns:minmax(0,1fr) minmax(0,1.55fr) minmax(0,1.14fr); }
+  .exam-subjects.with-bank { grid-template-columns:minmax(0,1fr) minmax(0,1.55fr) minmax(0,1.14fr); }
   .exam-subjects button { font-size:clamp(14px,3.8vw,16px); padding-inline:2px; }
   .exam-gate, .bank-controls { margin:4px auto; padding:18px 15px; gap:14px; }
   .exam-gate p, .bank-controls p { line-height:1.6; }

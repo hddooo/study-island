@@ -63,6 +63,11 @@ const ids = papers.flatMap(s => s.questions.map(q => q.id));
 assert.equal(ids.length, new Set(ids).size);
 assert.deepEqual(JSON.parse(fs.readFileSync('dist/data/exam-ids.json')), ids);
 for (const file of allowed) assert.deepEqual(fs.readFileSync(join('dist/data',file)),fs.readFileSync(join('data',file)));
+// Keep the reviewed export separate from the personal bank.
+const annual = fs.readFileSync('dist/data/public-exams.json');
+assert.equal(createHash('sha256').update(annual).digest('hex'), '0ee6f82e4cbd51cc0220338cef8aa06f3dae7097a63a1a1f6f46377cc31c522a');
+assert.deepEqual(JSON.parse(annual).flatMap(s => s.questions.map(q => q.id)), ids);
+allowed.add('public-exams.json');
 allowed.add('exam-ids.json');
 assert.deepEqual(new Set(fs.readdirSync('dist/data')),allowed);
 for (const path of fs.readdirSync('dist',{recursive:true})) {
