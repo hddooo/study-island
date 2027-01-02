@@ -1,5 +1,5 @@
-/* Optional, authenticated progress only. No catalog, correct answers, scanned
-   material, device names or personal details. v1 import requires an explicit action. */
+/* Automatic, authenticated progress only. No catalog, correct answers, scanned
+   material, device names or personal details. The original owner alone can merge v1 history. */
 const studySync = (() => {
   'use strict';
   const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -197,7 +197,7 @@ const studySync = (() => {
     }
     s.failures++;
     status(s, '연결 대기 중 · 기기에 암호화 저장 후 다시 시도합니다.');
-    if (s.failures<=6) {
+    if (s.failures<=6 || pending(s).length) {
       const wait=Math.max(err.delay||0,Math.min(60000,2000*2**(s.failures-1)));
       s.retryAfter=Date.now()+wait;
       schedule(s,wait+Math.round(Math.random()*400));
@@ -290,6 +290,18 @@ const studySync = (() => {
       else await exchange(s);
       if(!alive(s) || s.failed) return;
       s.trusted=true;
+      if(!s.attempted && canRestore()){
+        s.attempted=true;
+        const importOnce=async()=>{
+          if(!canRestore()||!alive(s))return;
+          await exchange(s);
+          await restoreLegacy(s);
+          if(alive(s)&&pending(s).length)await exchange(s);
+        };
+        if(navigator.locks)await navigator.locks.request(s.crypto.namespace+'-import',{signal:s.stop.signal},importOnce);
+        else await importOnce();
+      }
+      if(!alive(s)||s.failed)return;
       s.failures=0;
       s.retryAfter=0;
       status(s,s.model.conflict?'두 기기에서 같은 답을 수정했습니다. 저장된 답을 확인하세요.':'동기화 완료');
@@ -463,7 +475,10 @@ const studySync = (() => {
   function redraw(s) {
     const pane=panel;
     if(!pane?.isConnected || !alive(s) || !s.ready) return;
-    pane.querySelector('#sync-import').hidden=!s.trusted||!canRestore();
+    const issue=pane.querySelector('[data-import-note]');
+    issue.textContent=s.importIssue||'';
+    issue.hidden=!s.importIssue;
+    pane.querySelector('#sync-import').hidden=!s.importIssue||!s.trusted;
     const area=pane.querySelector('[data-sync-history]');
     const runs=[...s.model.runs.values()].sort((a,b)=>Number(a.completed)-Number(b.completed)||b.clock-a.clock);
     const selected=pane.chosen;
@@ -506,12 +521,11 @@ const studySync = (() => {
         (examAccess.prior('si_sections_v1') || Object.keys(localStorage).some(name=>bookKey.test(name)||name.endsWith('_seen_v1')&&name.startsWith('si_exam_book_v1_')));
     }catch{return false;}
   }
-  async function restoreLegacy(s,button,note) {
+  async function restoreLegacy(s) {
     if(!enabled()||!s.trusted||!examAccess.admin())return;
-    if(!confirm('이전 기록을 합칠까요? 이 기기의 암호화된 이전 기록을 서버에서 한 번 변환하고 성적, 선택, 첫 노출과 읽기 진도를 동기화합니다. 원본은 그대로 유지합니다.'))return;
-    button.disabled=true;
+    s.importIssue='';
     try {
-      const source=await engineer.legacyRows();
+      const source=examAccess.awaitingHistory()?await engineer.legacyRows():[];
       const reading=JSON.parse(examAccess.prior('si_sections_v1'));
       const marks=reading?.topics||{};
       const topics=new Set(Object.keys(marks));
@@ -540,56 +554,24 @@ const studySync = (() => {
       await s.writes;
       if(!alive(s)||!enabled())return;
       localStorage.setItem(examAccess.localName('si_restore_v1'),'queued');
-      button.hidden=true;
-      note.textContent=chunks.length?'이전 기록을 합쳤습니다. 위에서 전송 상태를 확인하세요.':'이미 합친 기록입니다.';
-      redraw(s);
-      schedule(s,0);
     }catch{
-      note.textContent='이전 기록을 확인하지 못했습니다. 원본을 보존했습니다.';
-    }finally{button.disabled=false;}
+      s.importIssue='이전 기록을 확인하지 못해 원본을 보존했습니다.';
+    }
   }
   function mount(node,refresh,resume,labelFor) {
     if (!examAccess.check()) return;
     panel=node;
     Object.assign(node,{refresh,resume,labelFor});
-    node.innerHTML='<div class="sync-line"><label><input id="sync-toggle" type="checkbox"> 기기 간 동기화</label>'+
-      '<span data-sync-status role="status"></span><button class="btn" type="button" id="sync-refresh" hidden>새로고침</button></div>'+
-      '<span class="exam-info" data-sync-note>켜고 나서 푼 내역과 읽기 진도를 이 브라우저와 서버에 암호화해 저장합니다. 로그아웃하면 연결이 끊깁니다.</span>'+
-      '<div data-sync-history></div><button type="button" id="sync-import" class="btn" hidden>이 기기의 이전 기록 합치기</button>'+
-      '<span data-import-note class="exam-info" role="status"></span>';
-    if(examAccess.awaitingHistory()){
-      const hint=document.createElement('p');
-      hint.className='exam-info';
-      hint.textContent='이 기기에 이전 시험 기록이 있습니다. 동기화를 켜고 이전 기록을 합쳐야 첫 풀이를 구분할 수 있습니다.';
-      node.querySelector('[data-sync-history]').before(hint);
-    }
-    const restore=node.querySelector('#sync-import');
-    restore.onclick=()=>restoreLegacy(session,restore,node.querySelector('[data-import-note]'));
-    const input=node.querySelector('input'), again=node.querySelector('#sync-refresh');
-    input.checked=!!session;
-    const about=node.querySelector('[data-sync-note]');
-    const show=()=>{
-      again.hidden=!input.checked;
-      about.hidden=input.checked;
-      restore.hidden=!input.checked||!session?.trusted||!canRestore();
-      if(!input.checked)node.querySelector('[data-import-note]').textContent='';
+    node.innerHTML='<div class="sync-line"><span data-sync-status role="status"></span>'+
+      '<button class="btn" type="button" id="sync-refresh">새로고침</button></div>'+
+      '<div data-sync-history></div><span data-import-note class="exam-info" role="status" hidden></span>'+
+      '<button type="button" id="sync-import" class="btn" hidden>이전 기록 다시 확인</button>';
+    node.querySelector('#sync-import').onclick=()=>{
+      if(!enabled())return;
+      session.attempted=false;
+      flush(session);
     };
-    show();
-    input.onchange=async()=>{
-      show();
-      try{localStorage.setItem(examAccess.localName('si_sync_consent_v2'),input.checked?'yes':'no');}catch{}
-      if(input.checked) {
-        node.querySelector('[data-sync-status]').textContent='기록 확인 중…';
-        await start();
-      } else {
-        stop();
-        node.querySelector('[data-sync-status]').textContent='연결 끊김 · 이전 저장 기록은 유지됩니다.';
-        node.querySelector('[data-sync-history]').replaceChildren();
-        node.version=null;
-        node.chosen=null;
-        refresh();
-      }
-    };
+    const again=node.querySelector('#sync-refresh');
     again.onclick=()=>{if(enabled()) flush(session);};
     if(session) {
       status(session,session.msg);

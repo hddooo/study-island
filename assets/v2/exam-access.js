@@ -132,13 +132,13 @@ const examAccess = (() => {
   }
 
   const messages={
-    input:'아이디와 이메일을 확인하세요.',denied:'계정과 비밀번호 또는 가입 승인 상태를 확인하세요.',
-    '401':'아이디 또는 비밀번호를 확인하세요.',used:'이미 등록한 계정입니다. 로그인해 주세요.',
-    weak:'6자 이상으로 비밀번호를 다시 정해 주세요.',limit:'요청이 많습니다. 잠시 후 다시 시도하세요.',
-    pending:'관리자 승인을 기다리고 있습니다.',changed:'이미 처리된 신청입니다. 목록을 새로 확인해 주세요.',
-    mail:'인증 메일을 보낼 수 없습니다. 가입 승인 상태는 유지됩니다.',
-    link:'가입을 신청한 기기의 같은 브라우저에서 새 인증 링크를 열어 주세요.',
-    network:'서버 연결을 확인하고 다시 시도하세요.'
+    input:'아이디와 비밀번호를 입력해 주세요.',denied:'아이디 또는 비밀번호를 확인하세요.',
+    '401':'아이디 또는 비밀번호를 확인하세요.',reserved:'이 아이디는 로그인 탭에서 사용하세요.',
+    limit:'요청이 많습니다. 잠시 후 다시 시도하세요.',pending:'관리자 승인을 기다리고 있습니다.',
+    changed:'이미 처리된 신청입니다. 목록을 새로 확인해 주세요.',
+    expired:'로그인 요청이 만료됐습니다. 다시 시도하세요.',
+    busy:'서버가 준비 중입니다. 잠시 후 다시 시도하세요.',
+    network:'서버에 연결하지 못했습니다. 잠시 후 다시 시도하세요.'
   };
   const message=e=>messages[e.kind]||messages.network;
   function accountPanel(){
@@ -204,43 +204,42 @@ const examAccess = (() => {
     };
   }
   async function enter(ready){
-    const url=new URL(location.href);
-    let code=url.searchParams.get('code');
-    const error=url.searchParams.has('error') || /^#(?:error|access_token)=/.test(url.hash);
-    if(code||error){
-      history.replaceState(null,'',url.pathname+(url.hash.startsWith('#/')?url.hash:''));
-    }
     const form=$('#entry-form'), notice=$('#entry-note'),submit=$('#entry-go');
     const login=$('#choose-login'),join=$('#choose-join');
     let screen='login',busy=false;
     const field=name=>form.elements.namedItem(name);
     const show=name=>{
       screen=name;
-      const setup=name==='setup';
       const signing=name==='join';
-      for (const input of form.elements) if(input.dataset.forms){
-        const visible=input.dataset.forms.split(' ').includes(name) || (setup && !code && input.name==='mailLink');
-        if(input.name==='mailLink')input.value='';
-        input.closest('label').hidden=input.disabled=!visible;
-        if(input.type==='password') input.value='';
-      }
-      field('password').autocomplete=setup?'new-password':'current-password';
-      login.setAttribute('aria-pressed',String(!signing && !setup));
-      join.setAttribute('aria-pressed',String(signing || setup));
-      submit.textContent=setup?'비밀번호 설정':signing?'가입 신청 · 승인 확인':'로그인';
-      notice.textContent=setup?'6자 이상으로 비밀번호를 정해 주세요.':signing?
-        '관리자가 승인한 뒤 같은 정보로 다시 확인하면 인증 메일을 보냅니다.':'';
+      field('password').value='';
+      field('password').autocomplete=signing?'new-password':'current-password';
+      field('remember').closest('label').hidden=signing;
+      login.setAttribute('aria-pressed',String(!signing));
+      join.setAttribute('aria-pressed',String(signing));
+      submit.textContent=signing?'가입 신청':'로그인';
+      notice.textContent=signing?'관리자 승인 후 같은 아이디와 비밀번호로 로그인하세요.':'';
     };
-    async function open(preference){
-      await init();
-      if(preference!==undefined){
-        try{localStorage.setItem(localName('si_sync_consent_v2'),preference?'yes':'no');}catch{}
+    // Only retry an idempotent session check or a fresh challenge.
+    // Never replay passwords, applications or approval actions.
+    async function wake(fn){
+      const until=Date.now()+85000;
+      let delay=900;
+      for(;;){
+        try{return await fn();}
+        catch(e){
+          if(e.kind && !['busy','network','unavailable','502','503','504'].includes(e.kind))throw e;
+          if(!navigator.onLine || Date.now()+delay>until)fail('busy');
+          notice.textContent='서버를 시작하고 있습니다. 자동으로 다시 연결합니다.';
+          await new Promise(resolve=>setTimeout(resolve,delay));
+          delay=Math.min(6500,delay*1.65);
+        }
       }
-      let allow=preference;
-      if(allow===undefined)try{allow=localStorage.getItem(localName('si_sync_consent_v2'))==='yes';}catch{}
-      if(allow) await studySync.start();
+    }
+    async function open(){
+      await wake(init);
+      await studySync.start();
       form.reset();
-      field('name').value=field('email').value='';
+      field('name').value='';
       $('#entry').hidden=true;
       $('#app').hidden=false;
       $('.topbar').hidden=false;
@@ -254,38 +253,29 @@ const examAccess = (() => {
       e.preventDefault();
       if(busy)return;
       const name=field('name').value.trim().toLowerCase();
-      if(screen==='setup' && field('password').value!==field('repeat').value){
-        notice.textContent='두 비밀번호가 일치하지 않습니다.';return;
+      if(!/^[a-z][a-z0-9_]{2,23}$/.test(name)){
+        notice.textContent='아이디는 영문으로 시작하는 영문·숫자·밑줄 3~24자로 입력하세요.';
+        return;
       }
       busy=submit.disabled=true;
       notice.textContent='확인 중…';
-      const wake=setTimeout(()=>notice.textContent='서버를 깨우고 있습니다. 잠시만 기다려 주세요.',3500);
+      const prompt=setTimeout(()=>{notice.textContent='서버에 연결 중입니다. 잠시만 기다려 주세요.';},3000);
       try{
+        await wake(()=>json('challenge'));
+        const data={name,password:field('password').value,remember:field('remember').checked};
+        field('password').value='';
+        const result=await json(screen,data);
         if(screen==='join'){
-          const out=await json('join',{name,email:field('email').value.trim()});
-          if(!out.pending){
-            code=null;
-            show('setup');
-            field('mailLink').focus();
-          }
-          notice.textContent=out.pending?'가입 신청이 접수됐습니다. 관리자 승인 후 이곳에서 확인하세요.':
-            '이메일로 보낸 인증 버튼의 링크 주소를 복사해 위에 붙여 넣고 비밀번호를 정해 주세요.';
+          if(!result.pending)fail('network');
+          notice.textContent='가입 신청이 접수됐습니다. 승인 후 로그인하세요.';
           return;
         }
-        const data={password:field('password').value,remember:field('remember').checked};
-        field('password').value=field('repeat').value='';
-        const proof=code?{code}:{link:field('mailLink').value.trim()};
-        if(screen==='setup' && !code && data.password.length<6)fail('weak');
-        await json(screen,screen==='setup'?{...data,...proof}:{...data,name});
-        code=null;
         channel?.postMessage('change');
-        await open(field('sync').checked);
+        await open();
       }catch(e){notice.textContent=message(e);}
-      finally{clearTimeout(wake);busy=submit.disabled=false;}
+      finally{clearTimeout(prompt);busy=submit.disabled=false;}
     };
-    show(code?'setup':'login');
-    if(error)notice.textContent=messages.link;
-    if(code||error){submit.disabled=false;return;}
+    show('login');
     busy=submit.disabled=true;notice.textContent='로그인 상태 확인 중…';
     try{await open();}
     catch(e){notice.textContent=['401','denied'].includes(e.kind)?'':message(e);}

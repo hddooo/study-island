@@ -1,8 +1,9 @@
 'use strict';
 const http = require('node:http');
 const path=require('node:path');
-const { authGateway,browserKeys,derive,invalid }=require('./gate.cjs');
-const { provider }=require('./provider.cjs');
+const { browserKeys,derive,invalid }=require('./gate.cjs');
+const { access }=require('./access.cjs');
+const { isIP }=require('node:net');
 const { materials,rewrap }=require('./material.cjs');
 const { database, exchange } = require('./store.cjs');
 
@@ -29,11 +30,11 @@ function valid(req) {
 }
 
 const production='https://study-island-sigma.vercel.app';
-function serve({pool,origin=production,root=path.resolve(__dirname,'..'),archive=root,ownerHash,vault,legacy,auth,limit=240}){
+function serve({pool,origin=production,root=path.resolve(__dirname,'..'),archive=root,owner,vault,legacy,limit=240}){
   if(vault?.length!==32||legacy?.length!==32)throw Error('Invalid configuration');
   const lab=/^http:\/\/localhost:\d+$/.test(origin);
   if(!lab && origin!==production)throw Error('Invalid origin');
-  const gate=authGateway({pool,provider:auth,ownerHash,secret:derive(vault,origin,'SI-v2-sessions'),origin});
+  const gate=access({pool,owner,secret:derive(vault,origin,'SI-v3-sessions'),origin});
   const material=materials(root,archive,vault,legacy);
   const prefix=lab?'si-lab-':'__Host-si-';
   // In-process capacity guard supplements the shared credential limits.
@@ -41,7 +42,7 @@ function serve({pool,origin=production,root=path.resolve(__dirname,'..'),archive
   // Mark this revision ready only after both restricted roles can read the
   // expected schema. Health checks never touch a user's rows or write data.
   let ready,refresh=0;
-  const readiness=()=>require('./db-operations.mjs').invoke(pool,'ready');
+  const readiness=()=>require('./db-operations.mjs').invoke(pool,'account.ready');
   async function healthy(){
     if(!ready || Date.now()>=refresh){
       refresh=Date.now()+30000;
@@ -77,7 +78,7 @@ function serve({pool,origin=production,root=path.resolve(__dirname,'..'),archive
     }
     const cookie=key=> (req.headers.cookie||'').split(/;\s*/).find(x=>x.startsWith(prefix+key+'='))?.split('=')[1];
     const set=(key,value,ttl)=>{
-      const flags='; HttpOnly; Path=/; SameSite='+ (key==='setup'?'Lax':'Strict')+(lab?'':'; Secure');
+      const flags='; HttpOnly; Path=/; SameSite='+ 'Strict'+(lab?'':'; Secure');
       const duration=ttl==null?'':'; Max-Age='+ttl;
       res.appendHeader('Set-Cookie',prefix+key+'='+value+flags+duration);
     };
@@ -99,17 +100,21 @@ function serve({pool,origin=production,root=path.resolve(__dirname,'..'),archive
           if(input.scope!==derive(legacy,actor.uid,'SI-v2-label').toString('hex'))invalid(401);
         }
         await gate.logout(cookie('session'));
-        set('session','',0);set('setup','',0);return send(200,{ok:true});
+        set('session','',0);set('challenge','',0);return send(200,{ok:true});
       }
-      if(action==='join'){
-        const out=await gate.join(input);
-        if(out.proof)set('setup',out.proof,3600);
-        return send(200,{pending:!!out.pending});
+      if(action==='challenge'){
+        if(!await healthy())return send(503,{error:'busy'});
+        set('challenge',gate.challenge(),120);
+        return send(200,{ok:true});
       }
-      if(action==='login'||action==='setup'){
-        const result=action==='login'?await gate.login(input):await gate.setup(input,cookie('setup'));
+      if(action==='login'||action==='join'){
+        const ip=value=>{const addr=String(value||'').trim();return isIP(addr)?addr:'unknown';};
+        const network=ip(req.headers['x-forwarded-for']?.split(',').at(-1)||req.socket.remoteAddress);
+        const client=ip(req.headers['x-study-client']);
+        const result=await gate.authenticate(action,input,cookie('challenge'),client==='unknown'?network:client,network);
+        set('challenge','',0);
+        if(result.pending)return send(200,{pending:true});
         set('session',result.token,result.ttl||null);
-        set('setup','',0);
         return send(200,{ok:true});
       }
       const actor=await gate.verify(cookie('session'));
@@ -155,8 +160,7 @@ if(require.main===module){
     const pool=process.env.STUDY_GATEWAY_JWT ? require('./bridge.cjs').projectBridge(
       process.env.SYNC_DATABASE_URL,process.env.STUDY_AUTH_URL,process.env.STUDY_GATEWAY_JWT
     ) : database(process.env.SYNC_DATABASE_URL,process.env.SYNC_DB_CA);
-    const api=serve({pool,ownerHash:process.env.STUDY_OWNER_HASH,vault:material.subarray(0,32),legacy:material.subarray(32),
-      auth:provider({url:process.env.STUDY_AUTH_URL,publishable:process.env.STUDY_AUTH_PUBLISHABLE,origin:production})});
+    const api=serve({pool,owner:process.env.STUDY_OWNER_LOGIN,vault:material.subarray(0,32),legacy:material.subarray(32)});
     api.listen(Number(process.env.PORT||10000),'0.0.0.0');
     process.once('SIGTERM',()=>api.close(()=>pool.end()));
   }catch{console.error('Study service configuration is incomplete');process.exitCode=1;}

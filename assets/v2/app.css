@@ -246,7 +246,7 @@ mark {
 
 /* Library */
 .library-head {
-  background:var(--cover) url(./island.svg) no-repeat right 3% center / min(42%, 470px) auto;
+  background:var(--cover) url(../icons/study-cove.svg) no-repeat right 3% center / min(42%, 470px) auto;
   padding:28px 36px 32px;
   margin-bottom:28px;
   border:1px solid var(--line);
@@ -1477,9 +1477,10 @@ html { scroll-padding-bottom:64px; }
 .exam-heading { margin-right:auto; min-width:0; }
 .exam-heading .hero-title { margin:0; font-size:clamp(26px,2em,36px); letter-spacing:-.045em; }
 .exam-heading .exam-info { display:block; margin-top:4px; font-size:max(15px,.92em); }
-.exam-notebook { width:100px; height:90px; object-fit:cover; transform:rotate(-3deg);
-  mask-image:radial-gradient(ellipse at center,black 57%,transparent 75%); }
-[data-theme=light] .exam-notebook { border-radius:18px; mask-image:none; width:78px; height:78px; }
+.exam-notebook { width:126px; height:88px; object-fit:contain; }
+.one-topic .subject-seal { width:32px; height:32px; flex:none; }
+@media (max-width:460px) { .one-topic .subject-seal { width:26px; height:26px; } }
+@media print { .subject-seal { display:none; } }
 .exam-list .exam-subjects { background:var(--surface); padding:5px; gap:4px; border:1px solid var(--line-hi); border-radius:15px; margin-bottom:22px; }
 .exam-list .exam-subjects button { border:1px solid transparent; min-height:50px; border-radius:10px; word-break:keep-all; letter-spacing:-.02em; }
 .exam-list .exam-subjects button[aria-pressed=false]:hover { background:var(--surface-2); color:var(--ink-strong); }
@@ -1557,7 +1558,7 @@ html { scroll-padding-bottom:64px; }
 }
 @media(max-width:680px) {
   .exam-list .exam-header { margin-bottom:13px; gap:6px 12px; }
-  .exam-list .exam-notebook { width:70px; height:64px; }
+  .exam-list .exam-notebook { width:82px; height:58px; }
   .exam-list .exam-subjects { padding:4px; gap:3px; margin-bottom:15px; }
   .exam-list .exam-subjects button { min-height:46px; padding-block:7px; }
   .exam-list .cbt-grid { grid-template-columns:minmax(0,1fr); gap:7px; }

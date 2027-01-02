@@ -27,6 +27,7 @@ async function member(db,op,args){
     if(typeof x!=='string'||!/^[a-f0-9]{64}$/.test(x))invalid(400);
     return Buffer.from(x,'hex');
   };
+  if(op.startsWith('account.'))return account(db,op.slice(8),args,bytes);
   const identity=async()=>(await db.query('select * from si_gate.identity_for($1)',[name])).rows[0];
   switch(op){
     case 'ready':
@@ -141,4 +142,66 @@ async function exchange(pool, owner, request) {
     try { await db.query('rollback'); } catch { discard=true; }
     throw error;
   } finally { db.release(discard); }
+}
+
+async function account(db,op,args,bytes){
+  const {name,uid,digest}=args;
+  switch(op){
+    case 'ready':{
+      const check=await db.query("select 1 from si_gate.accounts where handle='admin' and state='approved'");
+      if(check.rowCount!==1)throw Error('Owner setup');
+      await db.query('select digest from si_gate.web_sessions where false');
+      await db.query('select digest from si_gate.presented where false');
+      await db.query('set local role si_sync_writer');
+      await db.query('select owner_id from si_sync.op where false');
+      return true;
+    }
+    case 'attempt':{
+      if(!Array.isArray(args.buckets)||args.buckets.length!==5)invalid(400);
+      await db.query('delete from si_gate.presented where expires<=clock_timestamp()');
+      const presented=await db.query('insert into si_gate.presented(digest) values($1) on conflict do nothing',[bytes(digest)]);
+      if(!presented.rowCount)return {replay:true};
+      await db.query('delete from si_gate.limits where expires<=clock_timestamp()');
+      const limits=[[300,90],[300,60],[900,24],[900,args.join?3:5],[86400,args.join?8:12]];
+      for(let i=0;i<limits.length;i++){
+        const [seconds,max]=limits[i];
+        const result=await db.query("insert into si_gate.limits(bucket,expires) values($1,clock_timestamp()+$2::integer*interval '1 second') "+
+         "on conflict(bucket) do update set hits=least(si_gate.limits.hits+1,1000) returning hits",[bytes(args.buckets[i]),seconds]);
+        // Commit the counters also for blocked attempts.
+        if(result.rows[0].hits>max)return {blocked:true};
+      }
+      const member=args.join?null:(await db.query('select uid,state,verifier from si_gate.accounts where handle=$1',[name])).rows[0];
+      return {member:member||null};
+    }
+    case 'request':
+      if(name==='admin')invalid(403);
+      await db.query("insert into si_gate.accounts(handle,verifier) values($1,$2) on conflict do nothing",[name,args.hash]);
+      return true;
+    case 'grant':{
+      if(![86400,2592000].includes(args.ttl)||args.buckets.length!==2)invalid(400);
+      await db.query('delete from si_gate.web_sessions where expires<=clock_timestamp()');
+      const row=await db.query("insert into si_gate.web_sessions(digest,uid,expires) select $1,uid,clock_timestamp()+$3::integer*interval '1 second' "+
+         "from si_gate.accounts where uid=$2 and state='approved'",[bytes(digest),uid,args.ttl]);
+      if(!row.rowCount)invalid(403);
+      for(const bucket of args.buckets)await db.query('delete from si_gate.limits where bucket=$1',[bytes(bucket)]);
+      return true;
+    }
+    case 'check':return (await db.query("select a.uid,a.handle from si_gate.web_sessions s join si_gate.accounts a on a.uid=s.uid "+
+      "where digest=$1 and s.expires>clock_timestamp() and a.state='approved'",[bytes(digest)])).rows[0];
+    case 'logout':await db.query('delete from si_gate.web_sessions where digest=$1',[bytes(digest)]);return true;
+    case 'count':case 'list':case 'decide':{
+      const admin=await db.query("select uid from si_gate.accounts where handle='admin' and uid=$1 and state='approved'",[args.actor]);
+      if(!admin.rowCount)invalid(403);
+      if(op==='decide'){
+        if(!['approved','rejected'].includes(args.decision)||typeof uid!=='string'||!/^[a-f0-9-]{36}$/.test(uid))invalid(400);
+        const update=await db.query("update si_gate.accounts set state=$1 where uid=$2 and state='pending' and handle<>'admin' returning uid",[args.decision,uid]);
+        if(!update.rowCount)invalid(409,'changed');
+      }
+      const count=(await db.query("select count(*)::integer as n from si_gate.accounts where state='pending'")).rows[0].n;
+      if(op==='count')return {count};
+      const items=(await db.query("select uid,handle,requested from si_gate.accounts where state='pending' order by requested limit 100")).rows;
+      return {items,count};
+    }
+    default:invalid(400);
+  }
 }

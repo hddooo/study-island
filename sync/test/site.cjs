@@ -1,6 +1,6 @@
-// Disposable loopback-only harness. Native PostgreSQL and Supabase Auth.
+// Disposable loopback-only harness. Private accounts and native PostgreSQL.
 // Only synthetic packet data. No real account, key or outbound mail.
-const {provider}=require('../provider.cjs');
+const {provision}=require('../access.cjs');
 'use strict';
 const { lab }=require('./lab.cjs');
 const { serve }=require('../server.cjs');
@@ -107,21 +107,14 @@ async function main(){
   });
   local.listen(0,'127.0.0.1');await once(local,'listening');
   origin='http://localhost:'+local.address().port;
-  const pg=await lab(origin);
-  const ownerHash=crypto.createHash('sha256').update('owner@example.test').digest('hex');
-  const auth=provider({url:pg.auth.url,origin,publishable:'fixture',lab:true});
-  const api=serve({pool:pg.pool,origin,auth,ownerHash,root,archive:dir,vault:creds.vault,legacy:creds.local});
+  const pg=await lab();
+  const password=String(crypto.randomInt(10000)).padStart(4,'0');
+  const owner=await provision(password);
+  const api=serve({pool:pg.pool,origin,owner,root,archive:dir,vault:creds.vault,legacy:creds.local,limit:4000});
   api.listen(0,'127.0.0.1');await once(api,'listening');
   upstream='http://127.0.0.1:'+api.address().port;
-  process.send({origin,...original});
+  process.send({origin,password,...original});
   process.on('message',async action=>{
-    if(action.email){
-      for(let i=0;i<60&&!pg.auth.mail.has(action.email);i++) await new Promise(r=>setTimeout(r,50));
-      const r=await fetch(pg.auth.mail.get(action.email),{redirect:'manual'});
-      const url=new URL(r.headers.get('location'));
-      if(url.origin!==origin||!url.searchParams.has('code'))throw Error('lab verification link');
-      process.send({link:url.href});return;
-    }
     if (action!=='inspect') return;
     const {rows}=await pg.admin.query('select owner_id,id,box from si_sync.op');
     const allowed={

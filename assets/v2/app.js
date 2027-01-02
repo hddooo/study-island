@@ -1,4 +1,4 @@
-/* Study Island v4.6.0 — Information security lessons and practice. */
+/* Study Island v4.6.1 — Information security lessons and practice. */
 (() => {
   'use strict';
 
@@ -771,7 +771,7 @@
     heading.textContent=sec.chapters[slot-1].label;
     const media=$$('.tb-diagram, .os-figure',current);
     current.replaceChildren(heading,...media);
-    title.innerHTML=`<a href="${bookLink(sec)}">${esc(sec.secNum)}. ${esc(sec.title)}</a> <small>${slot} / ${sec.chapters.length}</small>`;
+    title.innerHTML=`<img class="subject-seal" src="./assets/icons/map-${Number(sec.part)}.svg" width="32" height="32" alt=""><a href="${bookLink(sec)}">${esc(sec.secNum)}. ${esc(sec.title)}</a> <small>${slot} / ${sec.chapters.length}</small>`;
     title.classList.add('topic-crumb');
     title.parentElement.replaceChildren(title,current);
     const [lines,marks]=lessonText[id];
@@ -1428,7 +1428,7 @@
       <header class="exam-header">
         <div class="exam-heading"><h1 class="hero-title" tabindex="-1">모의고사</h1>
           <span class="exam-info" id="exam-size" aria-live="polite"></span></div>
-        <img class="exam-notebook" src="./assets/icons/exam-notebook.jpg" width="96" height="96" alt="">
+        <img class="exam-notebook" src="./assets/icons/study-chart.svg" width="96" height="96" alt="">
       </header>
       <div class="exam-subjects" role="group" aria-label="과목 선택">
         ${subjects.map(subject => `

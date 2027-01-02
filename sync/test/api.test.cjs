@@ -7,7 +7,8 @@ const { lab }=require('./lab.cjs');
 const { serve }=require('../server.cjs');
 const { database }=require('../store.cjs');
 const relay=require('../../api/exam.js');
-const {authGateway,derive}=require('../gate.cjs');
+const {derive}=require('../gate.cjs');
+const {access,provision:ownerVerifier}=require('../access.cjs');
 const origin='http://localhost:3280';
 function packet(user, items=[], cursor=0, override={}, site=origin) {
   return {cookie:user.token,site,body:{v:1,action:'sync',scope:user.scope,nonce:randomUUID(),cursor,items,...override}};
@@ -17,24 +18,16 @@ const item=()=>({id:randomUUID(),box:randomBytes(48).toString('base64')});
 test('Render protocol with two replicas and actual restricted PostgreSQL role',async t=>{
   const {pool,admin,close}=await lab();
   const legacy=randomBytes(32),vault=randomBytes(32);
-  const hash=x=>createHash('sha256').update(x).digest();
-  const ownerHash=hash('owner@example.test').toString('hex');
-  // The native GoTrue integration is covered separately. Here create
-  // disposable approved identities through the actual registration trigger.
-  const users=new Map();
-  async function provision(handle) {
-    const email=handle+'@example.test', ticket=randomUUID(), id=randomUUID();
-    await admin.query("insert into si_gate.applications(handle,email_hash,state) values($1,$2,'approved')",[handle,hash(email)]);
-    await admin.query("insert into si_gate.tickets(handle,email_hash,digest) values($1,$2,$3)",[handle,hash(email),hash(ticket)]);
-    await admin.query("insert into auth.users(id,email,email_confirmed_at,raw_user_meta_data) values($1,$2,now(),$3)",[id,email,{si_ticket:ticket}]);
-    await admin.query("update si_gate.members set state='approved' where uid=$1",[id]);
-    users.set(email,{id,email});
-    const {token}=await gate.login({name:handle,password:randomBytes(16).toString('hex')});
+  const owner=await ownerVerifier(randomBytes(16).toString('hex'));
+  const config={pool,origin,owner,legacy,vault};
+  const gate=access({pool,owner,secret:derive(vault,origin,'SI-v3-sessions'),origin});
+  async function provision(handle){
+    const input={name:handle,password:randomBytes(16).toString('hex')};
+    await gate.authenticate('join',input,gate.challenge(),'loopback','loopback');
+    const {uid:id}=(await admin.query("update si_gate.accounts set state='approved' where handle=$1 returning uid",[handle])).rows[0];
+    const {token}=await gate.authenticate('login',input,gate.challenge(),'loopback','loopback');
     return {token,id,scope:derive(legacy,id,'SI-v2-label').toString('hex')};
   }
-  const auth={login:async email=>users.get(email),release:async()=>{}};
-  const config={pool,origin,auth,ownerHash,legacy,vault};
-  const gate=authGateway({pool,provider:auth,ownerHash,secret:derive(vault,origin,'SI-v2-sessions'),origin});
   const a=await provision('first'), b=await provision('second'),unknown={};
   const servers=[serve(config),serve(config)];
   t.after(async()=>{for(const s of servers)s.close(); await close();});
@@ -115,7 +108,7 @@ test('Render protocol with two replicas and actual restricted PostgreSQL role',a
     const crossed=packet(a,[],0,{action:'logout',scope:b.scope});
     assert.equal((await send(crossed)).status,401);
     assert.equal((await send(packet(a))).status,200);
-    await admin.query("update si_gate.sessions set expires=now()-interval '1 second' where uid=$1",[a.id]);
+    await admin.query("update si_gate.web_sessions set expires=now()-interval '1 second' where uid=$1",[a.id]);
     assert.equal((await send(packet(a),1)).status,401);
     assert.equal((await send(packet(b))).status,200);
     const foreign=await send(packet(b,[],0,{action:'read',name:'papers',scope:a.scope}));

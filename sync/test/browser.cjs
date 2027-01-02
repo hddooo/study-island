@@ -9,10 +9,9 @@ const browsers=[], errors=[];
 let stage='boot';
 const note=n=>{stage=n;console.log('·',n);};
 async function check(){
-  const password=require('node:crypto').randomBytes(16).toString('hex');
   const child=fork(path.join(__dirname,'site.cjs'),[],{stdio:['ignore','ignore','inherit','ipc']});
   try {
-    const [{origin,legacy,key}]=await Promise.race([once(child,'message'),once(child,'exit').then(()=>{throw Error('server');})]);
+    const [{origin,legacy,key,password}]=await Promise.race([once(child,'message'),once(child,'exit').then(()=>{throw Error('server');})]);
     const chrome=await chromium.launch({executablePath:process.env.CHROMIUM_BIN,args:['--disable-dev-shm-usage']});
     browsers.push(chrome);
     const safari=await webkit.launch({executablePath:process.env.WEBKIT_BIN,env:{...process.env,LD_LIBRARY_PATH:process.env.WEBKIT_LIBS||''}});
@@ -56,7 +55,7 @@ async function check(){
     const openBank=async p=>{
       await p.locator('.exam-subjects button').last().click();
       await p.waitForSelector('#bank-start');
-      assert.equal(await p.isChecked('#sync-toggle'),false);
+      assert.equal(await p.locator('#sync-toggle,[name=sync],[name=email],[name=mailLink]').count(),0);
       assert.equal(await p.locator('input[type=file],#exam-pin,[data-exam-lock]').count(),0);
       assert.equal(await p.evaluate(()=>localStorage.getItem('si_exam_key_v1')),null);
     };
@@ -66,6 +65,7 @@ async function check(){
     };
     const login=async (p,handle='admin')=>{
       await enter(p);
+      await p.click('#choose-login');
       await p.fill('[name=name]',handle);
       await p.fill('[name=password]',password);
       await p.click('#entry-go');
@@ -90,32 +90,16 @@ async function check(){
     const logout=async p=>{
       await p.click('#member-open');await p.click('#sign-out');await p.waitForSelector('#entry-go:enabled');
     };
-    const join=async(p,handle,email,approved)=>{
+    const join=async(p,handle)=>{
       await enter(p);
       await p.click('#choose-join');
       await p.fill('[name=name]',handle);
-      await p.fill('[name=email]',email);
+      await p.fill('[name=password]',password);
       await p.click('#entry-go');
-      await p.waitForFunction(ok=>document.querySelector('#entry-note').innerText.includes(ok?'이메일로 보낸':'접수됐습니다'),approved);
-      if(!approved)return;
-      const link=once(child,'message');child.send({email});
-      const [{link:url}]=await link;
-      if(handle==='admin'){
-        await p.fill('[name=mailLink]',url);
-      }else{
-        await p.goto(url,{waitUntil:'domcontentloaded'});
-      }
-      await p.waitForSelector('[name=repeat]:enabled');
-      assert.ok(!p.url().includes('code='));
-      for(const k of ['password','repeat'])await p.fill('[name='+k+']',password);
-      await p.check('[name=remember]');
-      await p.click('#entry-go');
-      await p.waitForSelector('.topbar');
-      await p.waitForSelector('.exam-subjects');
-      assert.equal(new URL(p.url()).hash,'#/cbt');
+      await p.waitForFunction(()=>document.querySelector('#entry-note').innerText.includes('접수됐습니다'));
     };
     const done=p=>p.waitForFunction(()=>document.querySelector('[data-sync-status]')?.textContent==='동기화 완료');
-    const enable=async p=>{await p.locator('#sync-toggle').check();await done(p);};
+    const enable=async p=>{assert.equal(await p.locator('#sync-toggle').count(),0);await done(p);};
     const refresh=async p=>{
       await Promise.all([p.waitForResponse(r=>r.url()===origin+'/api/exam' && r.request().postDataJSON().action==='sync'),p.click('#sync-refresh')]);
       await done(p);
@@ -138,17 +122,24 @@ async function check(){
       const r=await fetch(origin+'/api/exam',{method:'POST',headers:{origin,'Content-Type':'application/json'},body:JSON.stringify({action})});
       assert.equal(r.status,401);assert.ok(r.headers.get('cache-control').includes('no-store'));
     }
-    await desk.evaluate(()=>{
-      localStorage.setItem('si_sections_v1',JSON.stringify({last:'s02-1',topics:{'s02-1':'done'}}));
+    await desk.evaluate(include=>{
+      if(include)localStorage.setItem('si_sections_v1',JSON.stringify({last:'s02-1',topics:{'s02-1':'done'}}));
       localStorage.setItem('si_exam_save_v1','no');
       localStorage.setItem('si_exam_book_v1_existing','legacy-sentinel');
-    });
+    },!process.env.CHECK_RESTORE);
     note('local verified admin setup; inbox, approval and rejection');
     await desk.clock.install();
-    await join(desk,'admin','owner@example.test',true);
+    let warming=0;
+    await desk.route('**/api/exam',async route=>{
+      if(route.request().postDataJSON().action==='challenge' && !warming++){
+        await route.fulfill({status:502,contentType:'text/html',body:'Waking'});
+      }else await route.continue();
+    });
+    await login(desk);assert.equal(warming,2);
+    await desk.unroute('**/api/exam');
     const guest=await make(chrome,375);
-    await join(guest,'member','member@example.test',false);
-    await join(guest,'rejected','rejected@example.test',false);
+    await join(guest,'member');
+    await join(guest,'rejected');
     await desk.clock.fastForward(65000);
     await desk.waitForFunction(()=>document.getElementById('member-badge').textContent==='2');
     await desk.click('#member-open');
@@ -161,7 +152,7 @@ async function check(){
     await desk.waitForFunction(()=>document.querySelectorAll('#application-list span').length===0);
     await desk.click('#member-close');
     note('approved account · no admin UI · same bank · distinct profile');
-    await join(guest,'member','member@example.test',true);await openBank(guest);
+    await login(guest,'member');
     await guest.click('#member-open');
     assert.ok(!await guest.isVisible('#approval-inbox'));
     await guest.click('#member-close');
@@ -176,7 +167,7 @@ async function check(){
     await desk.reload();await openBank(desk);await login(phone);
     assert.equal(await desk.isVisible('#entry'),false);
     assert.equal(await desk.evaluate(()=>document.cookie.includes('si-lab-')),false);
-    assert.equal(desk.syncCount+phone.syncCount,0);
+    await done(desk);await done(phone);assert.ok(desk.syncCount>0 && phone.syncCount>0);
     if(process.env.CHECK_ENTRY) {
       for(let n=1;n<=7;n++){
         note('phone session '+n+(n<5?' re-entry':' fresh context'));
@@ -194,7 +185,7 @@ async function check(){
       assert.deepEqual(errors,[]);
       return;
     }
-    note('opt in on two devices, no historical upload');
+    note('automatic account sync on two devices');
     await enable(desk);await enable(phone);
     assert.equal(await count(phone),0);
     assert.equal(await phone.evaluate(()=>localStorage.getItem('si_sections_v1')),null);
@@ -203,6 +194,7 @@ async function check(){
       note('new reader starts clean, even with a second device signed in');
       assert.equal(await phone.evaluate(()=>studySync.seen('synthetic-36')),false);
       const populate=async p=>{await p.evaluate(map=>{
+        localStorage.setItem('si_sections_v1',JSON.stringify({last:'s02-1',topics:{'s02-1':'done'}}));
         for(const [k,v] of Object.entries(map))localStorage.setItem(k,v);
       },legacy);await p.reload();await p.locator('.exam-subjects button').last().click();
         await p.waitForSelector('#bank-start');await done(p);await p.click('[data-paper="8"]');
@@ -215,20 +207,15 @@ async function check(){
       },key);
       const expect={scores:1,tries:4,topic:'done',wrong:2,seen:true,seenResult:true};
       await populate(desk);
-      assert.doesNotMatch(await desk.innerText('[data-range=upper]'),/75점/);
-      assert.ok(await desk.evaluate(()=>examAccess.awaitingHistory()));
-      assert.ok(!desk.safeResponses.some(r=>r[0]==='restore'));
-      assert.equal((await previous(phone)).scores,0);
-      await desk.click('#sync-import');
-      await desk.waitForFunction(()=>document.querySelector('[data-import-note]').innerText.includes('합쳤습니다'));
+      await desk.waitForFunction(()=>!examAccess.awaitingHistory());
+      assert.ok(desk.safeResponses.some(r=>r[0]==='restore'));
       await done(desk);await refresh(phone);
       assert.deepEqual(await previous(phone),expect);
       await phone.click('[data-paper="8"]');
       assert.match(await phone.innerText('[data-range=upper]'),/75점/);
       await snapshot(phone,'restored-phone');
       note('second copy of the same legacy records does not count twice');
-      await populate(phone);await phone.click('#sync-import');
-      await phone.waitForFunction(()=>document.querySelector('[data-import-note]').innerText.includes('이미 합친'));
+      await populate(phone);await phone.waitForFunction(()=>!examAccess.awaitingHistory());
       await refresh(desk);await refresh(phone);
       assert.deepEqual(await previous(desk),expect);assert.deepEqual(await previous(phone),expect);
       await desk.reload();await desk.locator('.exam-subjects button').last().click();
@@ -238,7 +225,7 @@ async function check(){
       const broken=await make(chrome,430);await login(broken);
       const bad={...legacy};bad[key+'_seen_v1']=JSON.stringify({iv:'!',body:'bad'});
       await broken.evaluate(m=>{for(const [k,v] of Object.entries(m))localStorage.setItem(k,v);},bad);
-      await enable(broken);await broken.click('#sync-import');
+      await broken.reload();await openBank(broken);
       await broken.waitForFunction(()=>document.querySelector('[data-import-note]').innerText.includes('보존'));
       assert.ok(await broken.evaluate(m=>Object.entries(m).every(([k,v])=>localStorage.getItem(k)===v),bad));
       const report=once(child,'message');child.send('inspect');
@@ -336,6 +323,8 @@ async function check(){
       await refresh(p);
     };
     await nav(desk,'#/part/1?at=s01-2');
+    await desk.waitForSelector('.subject-seal');
+    assert.ok(await desk.locator('.subject-seal').evaluate(x=>x.complete&&x.naturalWidth>0));
     await desk.click('#complete-topic');
     await nav(desk,'#/part/1?tab=quiz');await desk.locator('.q-card .choice-btn').nth(2).click();
     await hub(desk);await refresh(phone);
@@ -351,7 +340,7 @@ async function check(){
     await nav(desk,'#/part/1?tab=quiz');await desk.waitForSelector('.q-card');
     assert.equal(await desk.locator('.q-card .choice-btn').nth(2).getAttribute('aria-pressed'),'false');
     assert.equal(await desk.evaluate(()=>JSON.parse(examAccess.saved('si_sections_v1')).topics['s02-1']),'done');
-    assert.equal(await phone.evaluate(()=>JSON.parse(examAccess.saved('si_sections_v1')).topics['s02-1']),undefined);
+    assert.equal(await phone.evaluate(()=>studySync.reading({topics:{}}).topics['s02-1']),'done');
     await hub(desk);
     note('Render wake-up: delayed service + HTML, progress remains usable');
     let stalled=0;
@@ -368,7 +357,7 @@ async function check(){
     await desk.waitForFunction(()=>document.querySelector('[data-sync-status]')?.textContent.includes('연결 대기'));
     await done(desk);
     await desk.unroute('**/api/exam');
-    note('offline annual responses, durable queue, sign out, refresh and explicit re-enable');
+    note('offline annual responses, durable queue, sign out, refresh and automatic reconnect');
     await desk.route('**/api/exam',r=>r.request().postDataJSON().action==='sync'?r.abort('internetdisconnected'):r.continue());
     await desk.locator('[data-start-idx]').first().click();
     await choice(desk,2).click();await desk.click('#cbt-next');await desk.click('#cbt-bm');
@@ -385,7 +374,7 @@ async function check(){
     await logout(desk);
     const afterLock=desk.syncCount;
     await desk.unroute('**/api/exam');await desk.reload();
-    await login(desk);assert.equal(desk.syncCount,afterLock);
+    await login(desk);await done(desk);assert.ok(desk.syncCount>afterLock);
     await enable(desk);await refresh(phone);
     assert.equal(await count(phone),6);
     assert.equal(await phone.innerText('#sync-open'),'이어서 풀기');
@@ -418,14 +407,8 @@ async function check(){
     assert.equal(await phone.innerText('#sync-open'),'채점 결과 보기');
     assert.equal(await count(phone),6);
     assert.equal(await desk.evaluate(()=>localStorage.getItem('si_exam_book_v1_existing')),'legacy-sentinel');
-    note('off means no network and no remote history in either public view');
-    await phone.uncheck('#sync-toggle');
-    assert.equal(await count(phone),0);
-    const off=phone.syncCount;
-    await phone.locator('.exam-subjects button').first().click();await phone.locator('[data-start-idx]').first().click();
-    await choice(phone,1).click();await phone.click('#cbt-exit');
+    note('sign-out removes access and wipes the displayed remote history');
     await logout(phone);
-    assert.equal(phone.syncCount,off);
     assert.equal(await phone.locator('#sync-tools').count(),0);
     assert.equal(await phone.evaluate(()=>localStorage.getItem('si_exam_key_v1')),null);
     note('ciphertext corruption fails closed without replacing prior records');
@@ -440,9 +423,9 @@ async function check(){
       });
       db.close();
     });
-    await desk.uncheck('#sync-toggle');
+    await desk.reload();
+    await openBank(desk);
     const beforeCorrupt=desk.syncCount;
-    await desk.check('#sync-toggle');
     await desk.waitForFunction(()=>document.querySelector('[data-sync-status]')?.textContent.includes('멈췄습니다'));
     assert.equal(desk.syncCount,beforeCorrupt);
     assert.equal(await desk.evaluate(()=>localStorage.getItem('si_exam_book_v1_existing')),'legacy-sentinel');
