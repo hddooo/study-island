@@ -69,7 +69,7 @@ module.exports=async function verifyCbt({desk,phone,origin,choice,current,snapsh
         const animation=await grade.locator('path').first().evaluate(e=>getComputedStyle(e).animationName);
         assert.equal(animation,i===1?'none':'write-answer');
         assert.ok((await p.innerText('#quick-result .q-exp')).includes('격리 시험용 풀이'));
-        const dims=await p.locator('#quick-result .quick-next').boundingBox();
+        const dims=await p.locator('.exam-steps #cbt-next').boundingBox();
         assert.ok(dims.height>=42&&dims.x>=0&&dims.x+dims.width<=width);
         await p.locator('.bank-crop img').evaluateAll(async images=>{
           if(images.length!==2)throw Error('image count');
@@ -84,7 +84,7 @@ module.exports=async function verifyCbt({desk,phone,origin,choice,current,snapsh
           assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
           await zoom.click();assert.equal(await zoom.getAttribute('aria-pressed'),'false');
         }
-        if(!k)await p.click('#quick-result .quick-next');
+        if(!k)await p.click('.exam-steps #cbt-next');
       }
       await p.click('#cbt-submit');await p.waitForSelector('#score-title');
       assert.equal(await p.locator('.paper-verdict').count(),0);

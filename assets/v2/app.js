@@ -1,4 +1,4 @@
-/* Study Island v4.6.1 — Information security lessons and practice. */
+/* Study Island v4.6.2 — Information security lessons and practice. */
 (() => {
   'use strict';
 
@@ -1576,10 +1576,11 @@
       .replace(/(않은|틀린|아닌|잘못된|올바르지 않은)(?=\s*것)/g, '<u>$1</u>');
     const heading = review ? '' : ' id="exam-stem" tabindex="-1"';
     const image = q.scan ? engineer.media(q.scan, q.qnum, false, q.hasText, review) : '';
+    const note = q.bank && q.hasText ? q.sourceLabel : q.note;
     const question = q.bank && numbersOnly
       ? `<div class="scan-print"><p class="exam-example"${heading}>${esc(q.sourceLabel)}</p>${image}</div>`
-      : `${q.note ? `<p class="exam-example" id="example-${q.qnum}">${esc(q.note)}</p>` : ''}
-         <p class="q-stem"${heading}${q.note ? ` aria-describedby="example-${q.qnum}"` : ''}>${stem}</p>${image}`;
+      : `${note ? `<p class="exam-example" id="example-${q.qnum}">${esc(note)}</p>` : ''}
+         <p class="q-stem"${heading}${note ? ` aria-describedby="example-${q.qnum}"` : ''}>${stem}</p>${image}`;
     return `
       ${question}
       ${examPassage(q.passage)}
@@ -1633,14 +1634,14 @@
 
   function examExplanation(q, picked, lazy = false) {
     const paragraphs = q.exp.split('\n').filter(Boolean).map(line =>
-      `<p>${esc(line).replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')}</p>`
+      `<p>${q.bank ? esc(line) : esc(line).replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')}</p>`
     ).join('');
     return `<section class="q-exp" aria-label="${q.qnum}번 해설">
       <h3>${lazy ? '해설' : verdict(picked === q.answer)} <span>${q.bank ? '인쇄 답' : '정답'} ${CIRC[q.answer]}</span><span>내 답 ${CIRC[picked] || '미답'}</span></h3>
       ${q.bank ? `<p class="exam-example">${esc(q.type)} · 해설 PDF ${q.explanationPage}${q.endExplanation > q.explanationPage ? '–'+q.endExplanation : ''}쪽</p>` : ''}
-      ${q.bank ? engineer.commentary(q,esc) : ''}
       ${q.solution ? engineer.media(q.solution, q.qnum, true, Boolean(q.exp), lazy) : ''}
       ${paragraphs}
+      ${q.bank ? engineer.commentary(q,esc) : ''}
     </section>`;
   }
 
@@ -1685,7 +1686,7 @@
         <progress class="exam-track" aria-label="풀이 진행도" max="${c.questions.length}" value="0"></progress>
       </div>
       <div class="cbt-runner" data-question="${c.cur}">
-        <div>
+        <div class="paper-column">
           <article class="q-card" data-exam-question="${q.id}">
             <div class="q-meta">
               <span><strong>${c.cur + 1}번</strong> / ${c.questions.length}${c.set.provisional ? ' · 가답안 기준' : ''}</span>
@@ -1695,12 +1696,12 @@
             </div>
             ${c.cur === 0 && c.set.subject === LAW ? '<p class="exam-example">법령은 출제 당시 기준으로 채점합니다.</p>' : ''}
             ${examQuestion(q, sel)}
-            ${c.set.step && !graded ? `<button class="btn btn-primary" id="cbt-check" type="button" aria-controls="quick-result" ${sel==null?'disabled':''}>정답 확인</button>` : ''}
             ${c.set.basic ? '<div id="quick-result" tabindex="-1"></div>' : ''}
           </article>
 
-          <div class="exam-steps">
+          <div class="exam-steps" role="group" aria-label="문제 풀이">
             <button type="button" class="btn" id="cbt-prev" ${c.cur === 0 ? 'disabled' : ''}>← 이전</button>
+            ${c.set.step && !graded ? `<button class="btn btn-primary" id="cbt-check" type="button" aria-controls="quick-result" ${sel==null?'disabled':''}>정답 확인</button>` : ''}
             ${c.cur < c.questions.length - 1
               ? `<button type="button" class="btn btn-primary" id="cbt-next">다음 문제 →</button>`
               : `<button type="button" class="btn btn-primary" id="cbt-submit-inline">${c.set.step ? '결과 보기' : '채점하기'}</button>`}
@@ -1819,19 +1820,11 @@
     if (c.set.step) $('.exam-steps .btn:last-child').classList.add('btn-primary');
     const result = $('#quick-result');
     result.innerHTML = examExplanation(q,chosen);
-    if (c.set.step) {
-      const next = document.createElement('button');
-      next.type = 'button';
-      next.className = 'btn quick-next';
-      next.textContent = c.cur < c.questions.length-1 ? '다음 문제 →' : '결과 보기';
-      next.onclick = () => ($('#cbt-next') || $('#cbt-submit-inline')).click();
-      result.querySelector('h3').append(next);
-    }
     markAnswers(result);
     if (userAction) {
       result.focus({ preventScroll:true });
       const rect = result.getBoundingClientRect();
-      if (rect.top + Math.min(300,innerHeight * .44) > innerHeight || rect.top < $('.exam-bar').getBoundingClientRect().bottom) {
+      if (rect.top + Math.min(300,innerHeight * .44) > Math.min(innerHeight,$('.exam-steps').getBoundingClientRect().top) || rect.top < $('.exam-bar').getBoundingClientRect().bottom) {
         result.scrollIntoView({block:'start',behavior:'instant'});
       }
     }

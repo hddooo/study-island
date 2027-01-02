@@ -56,10 +56,17 @@ const engineer = (() => {
       const scan = crop(item.scan), solution = crop(item.solution);
       if (copies.has(scan.sha256)) fail('duplicate');
       copies.add(scan.sha256);
+      // A transcription only replaces both images as a complete, verified pair.
+      const text = item.text;
+      const typed = text && Array.isArray(text.choices) && text.choices.length === 4 &&
+        [text.stem,...text.choices,text.exp].every(x => typeof x === 'string' &&
+          x.trim().length > 0 && x.length <= 5000 && !x.includes('\uFFFD'));
       const target = topic || reviewTarget || '';
       return {
         id, number, subject, type, page, answer, bank:true, scan, solution, slot,
-        explanationPage, endExplanation, stem:'원문 문제와 보기', choices:[1,2,3,4], exp:'',
+        explanationPage, endExplanation, hasText:!!typed,
+        stem:typed ? text.stem : '원문 문제와 보기',
+        choices:typed ? text.choices : [1,2,3,4], exp:typed ? text.exp : '',
         sourceLabel:`${volumes[volume]} · ${subjects[subject]} · 원문 ${number}번 · PDF ${page}${endPage > page ? '–'+endPage : ''}쪽`,
         reviewTarget:/^s\d\d-(?:\d{1,2}|notes)$/.test(target) ? target : '',
         section:Number(/^s(\d\d)(?:-|$)/.exec(target)?.[1]) || 0,
@@ -219,9 +226,10 @@ const engineer = (() => {
     return catalog;
   }
   async function mediaBatch(list,live,progress) {
-    const groups = [];
+    const groups = [], decoded = new Map();
     let size = 0;
     for (const q of list) {
+      if (q.hasText) continue;
       const length = q.scan.size + q.solution.size + 32;
       if (!groups.length || size + length > 3500000 || groups.at(-1).length === 20) {
         groups.push([]);
@@ -230,10 +238,10 @@ const engineer = (() => {
       groups.at(-1).push(q);
       size += length;
     }
-    const questions = [];
+    const typed = list.length - groups.reduce((n,g)=>n+g.length,0);
     for (const group of groups) {
       if (!live()) fail('stopped');
-      if (groups.length>1) progress(questions.length,list.length);
+      if (groups.length>1) progress(typed + decoded.size,list.length);
       const packets = await examAccess.packets(group.map(q=>q.slot));
       for (const [i,q] of group.entries()) {
         if (!live()) fail('stopped');
@@ -241,10 +249,12 @@ const engineer = (() => {
         if (bytes.byteLength !== q.scan.size + q.solution.size) fail('image');
         const scan = await image(bytes.slice(0,q.scan.size),q.scan,live);
         const solution = await image(bytes.slice(q.scan.size),q.solution,live);
-        questions.push({...q,qnum:questions.length + 1,scan,solution});
+        decoded.set(q.slot,{scan,solution});
       }
     }
-    return questions;
+    // Reassemble in paper order, including the slots skipped above.
+    return list.map((q,i)=>({...q,qnum:i+1,...(q.hasText ?
+      {scan:null,solution:null} : decoded.get(q.slot))}));
   }
   async function image(bytes, info, live) {
     const header = new DataView(bytes);
