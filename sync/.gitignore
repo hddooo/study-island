@@ -1,2 +1,5 @@
 supabase/.temp/
 supabase/.branches/
+
+# Deployment-only server configuration (never ship to git)
+/edge/deployment.ts

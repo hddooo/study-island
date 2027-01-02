@@ -41,20 +41,7 @@ function serve({pool,origin=production,root=path.resolve(__dirname,'..'),archive
   // Mark this revision ready only after both restricted roles can read the
   // expected schema. Health checks never touch a user's rows or write data.
   let ready,refresh=0;
-  async function readiness(){
-    const client=await pool.connect();
-    let discard=false;
-    try{
-      await client.query('begin read only');
-      await client.query("set local statement_timeout='4s'");
-      await client.query('set local role si_gate_api');
-      await client.query('select uid from si_gate.members where false');
-      await client.query('set local role si_sync_writer');
-      await client.query('select owner_id from si_sync.op where false');
-      await client.query('rollback');
-    }catch(e){discard=true;throw e;}
-    finally{client.release(discard);}
-  }
+  const readiness=()=>require('./db-operations.mjs').invoke(pool,'ready');
   async function healthy(){
     if(!ready || Date.now()>=refresh){
       refresh=Date.now()+30000;
@@ -165,7 +152,9 @@ if(require.main===module){
     const source=materials(root,root,material.subarray(0,32),material.subarray(32));
     if(JSON.parse(source.packets([0]).subarray(4)).books.map(b=>b.items.length).join()!=='1200,100,100,100'||
       JSON.parse(source.annual(1501)).questions.length!==20)throw Error('Wrong archive');
-    const pool=database(process.env.SYNC_DATABASE_URL,process.env.SYNC_DB_CA);
+    const pool=process.env.STUDY_GATEWAY_JWT ? require('./bridge.cjs').projectBridge(
+      process.env.SYNC_DATABASE_URL,process.env.STUDY_AUTH_URL,process.env.STUDY_GATEWAY_JWT
+    ) : database(process.env.SYNC_DATABASE_URL,process.env.SYNC_DB_CA);
     const api=serve({pool,ownerHash:process.env.STUDY_OWNER_HASH,vault:material.subarray(0,32),legacy:material.subarray(32),
       auth:provider({url:process.env.STUDY_AUTH_URL,publishable:process.env.STUDY_AUTH_PUBLISHABLE,origin:production})});
     api.listen(Number(process.env.PORT||10000),'0.0.0.0');

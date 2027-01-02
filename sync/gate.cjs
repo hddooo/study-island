@@ -1,5 +1,6 @@
 'use strict';
 const {createHash,createHmac,randomBytes,timingSafeEqual,publicEncrypt,createPublicKey,hkdfSync}=require('node:crypto');
+const {invoke}=require('./db-operations.mjs');
 const sha=x=>createHash('sha256').update(x).digest();
 const random=()=>randomBytes(32).toString('base64url');
 const derive=(key,id,scope)=>Buffer.from(hkdfSync('sha256',key,id,scope,32));
@@ -18,71 +19,35 @@ function authGateway({pool,provider,ownerHash,secret,origin}){
     const [plain,sig]=value.split('.');
     return timingSafeEqual(Buffer.from(sig),Buffer.from(mac(plain))) ? plain : '';
   };
-  async function tx(fn){
-    const client=await pool.connect();
-    let discard=false;
-    try{
-      await client.query('begin;set local role si_gate_api');
-      await client.query("set local statement_timeout='6s'");
-      const result=await fn(client);
-      await client.query('commit');return result;
-    }catch(e){
-      try{await client.query('rollback');}catch{discard=true;}
-      throw e;
-    }finally{client.release(discard);}
-  }
+  const run=(action,args)=>invoke(pool,action,args);
+  const digest=x=>sha(x).toString('hex');
   async function quota(kind,name) {
-    const allowed=await tx(async db=>{
-      await db.query('delete from si_gate.limits where expires<=clock_timestamp()');
-      const count=async key=> (await db.query(
-        "insert into si_gate.limits(bucket,expires) values($1,clock_timestamp()+interval '5 minutes') "+
-        "on conflict(bucket) do update set hits=si_gate.limits.hits+1 returning hits",[sha(mac(key))])).rows[0].hits;
-      return await count('global')<=60 && await count(kind+'|'+name)<=(kind==='join'?3:10);
-    });
+    const allowed=await run('quota',{total:digest(mac('global')),digest:digest(mac(kind+'|'+name)),join:kind==='join'});
     if(!allowed) invalid(429,'limit');
   }
-  const identity=async(db,name)=>(await db.query('select * from si_gate.identity_for($1)',[name])).rows[0];
   async function join({name,email}){
     if(!nameValid(name)||!emailValid(email))invalid(400,'input');
     await quota('join',name);
     email=email.toLowerCase();
     if(!authorized(name,email)) invalid(403);
     if(name!=='admin') {
-      const state=await tx(async db=>{
-        await db.query('insert into si_gate.applications(handle,email_hash) values($1,$2) on conflict do nothing',[name,sha(email)]);
-        const request=await db.query('select state from si_gate.applications where handle=$1 and email_hash=$2',[name,sha(email)]);
-        return request.rows[0]?.state;
-      });
+      const state=await run('apply',{name,emailHash:digest(email)});
       if(state==='pending') return {pending:true};
       if(state!=='approved') invalid(403);
     }
     const proof=random(),ticket=random();
-    const known=await tx(async db=>{
-      const old=await identity(db,name);
-      if(old){
-        if(old.email!==email || old.state!=='setup') invalid(409,'used');
-        return true;
-      }
-      await db.query('delete from si_gate.tickets where expires<=clock_timestamp()');
-      const reservation=await db.query('insert into si_gate.tickets(handle,email_hash,digest) values($1,$2,$3) on conflict do nothing',[name,sha(email),sha(ticket)]);
-      if(!reservation.rowCount) invalid(429,'limit');
-      return false;
-    });
+    const known=await run('reserve',{name,email,emailHash:digest(email),digest:digest(ticket)});
     try{
       await provider.begin(email,ticket,sha(proof).toString('base64url'),!known);
     }catch(e){
-      await tx(db=>db.query('delete from si_gate.tickets where digest=$1',[sha(ticket)]));
+      await run('cancelTicket',{digest:digest(ticket)});
       throw e;
     }
     return {proof:sign(proof)};
   }
   async function grant(member,remember){
     const handle=random(),ttl=remember?2592000:86400;
-    await tx(async db=>{
-      await db.query('delete from si_gate.sessions where expires<=clock_timestamp()');
-      const row=await db.query("insert into si_gate.sessions(digest,uid,expires) select $1,uid,clock_timestamp()+$3::integer*interval '1 second' from si_gate.members where uid=$2 and state='approved'",[sha(handle),member.uid,ttl]);
-      if(!row.rowCount)invalid(403);
-    });
+    await run('grant',{uid:member.uid,ttl,digest:digest(handle)});
     return {token:sign(handle),ttl:remember?ttl:0};
   }
   async function setup({code,link,password,remember},cookie) {
@@ -94,21 +59,19 @@ function authGateway({pool,provider,ownerHash,secret,origin}){
     if(typeof code!=='string' || !/^[\w-]{20,200}$/.test(code))invalid(403,'link');
     const user=await provider.exchange(code,proof);
     try{
-      const member=await tx(async db=>(await db.query("select uid,handle,state from si_gate.members where uid=$1 and state='setup'",[user.id])).rows[0]);
+      const member=await run('candidate',{uid:user.id});
       if(!member || !authorized(member.handle,user.email))invalid(403);
-      const status=await tx(db=>identity(db,member.handle));
+      const status=await run('identity',{name:member.handle});
       if(!status?.verified || status.email!==user.email)invalid(403);
       await provider.password(user.token,password);
-      const state='approved';
-      const update=await tx(db=>db.query("update si_gate.members set state=$1,requested=clock_timestamp() where uid=$2 and state='setup'",[state,member.uid]));
-      if(!update.rowCount)invalid(409,'used');
+      await run('approveSetup',{uid:member.uid});
       return await grant(member,remember===true);
     }finally{await provider.release(user.token);}
   }
   async function login({name,password,remember}){
     if(!nameValid(name) || !passValid(password))invalid(401);
     await quota('login',name);
-    const member=await tx(db=>identity(db,name));
+    const member=await run('identity',{name});
     if(!member || !member.verified || !authorized(name,member.email))invalid(401);
     const user=await provider.login(member.email,password);
     try{
@@ -120,28 +83,18 @@ function authGateway({pool,provider,ownerHash,secret,origin}){
   async function verify(cookie) {
     const token=read(cookie);
     if(!token)invalid(401);
-    const account=await tx(async db=>(await db.query(
-      "select m.uid,m.handle from si_gate.sessions s join si_gate.members m on m.uid=s.uid "+
-      "where digest=$1 and s.expires>clock_timestamp() and m.state='approved'",[sha(token)])).rows[0]);
+    const account=await run('check',{digest:digest(token)});
     if(!account)invalid(401);
     return account;
   }
   async function logout(cookie){
     const token=read(cookie);
-    if(token) await tx(db=>db.query('delete from si_gate.sessions where digest=$1',[sha(token)]));
+    if(token)await run('logout',{digest:digest(token)});
   }
   async function admin(actor,action,{uid,decision}){
     if(actor.handle!=='admin')invalid(403);
-    return tx(async db=>{
-      if(action==='decide'){
-        if(!['approved','rejected'].includes(decision) || typeof uid!=='string' || !/^[a-f0-9-]{36}$/.test(uid))invalid(400);
-        const update=await db.query("update si_gate.applications set state=$1 where uid=$2 and state='pending' and handle<>'admin' returning uid",[decision,uid]);
-        if(!update.rowCount)invalid(409,'changed');
-      }
-      if(action==='count')return {count:(await db.query("select count(*)::integer as n from si_gate.applications where state='pending'")).rows[0].n};
-      const items=(await db.query("select uid,handle,requested from si_gate.applications where state='pending' order by requested limit 100")).rows;
-      return {items};
-    });
+    if(!['count','list','decide'].includes(action))invalid(400);
+    return run(action,{actor:actor.uid,uid,decision});
   }
   return {join,setup,login,logout,verify,admin};
 }

@@ -164,8 +164,8 @@ const examAccess = (() => {
     async function inbox(action='list',payload={}) {
       if(!check() || !user.admin) return;
       try{
-        const {items}=await json(action,payload);
-        list.replaceChildren();setCount(items.length);
+        const {items,count}=await json(action,payload);
+        list.replaceChildren();setCount(count);
         info.textContent=action==='decide'?'신청을 처리했습니다.':'';
         if(!items.length) list.textContent='대기 중인 신청이 없습니다.';
         for (const {uid,handle,requested} of items){
