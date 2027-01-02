@@ -3,7 +3,7 @@ const http = require('node:http');
 const path=require('node:path');
 const { authGateway,browserKeys,derive,invalid }=require('./gate.cjs');
 const { provider }=require('./provider.cjs');
-const { materials }=require('./material.cjs');
+const { materials,rewrap }=require('./material.cjs');
 const { database, exchange } = require('./store.cjs');
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -38,6 +38,36 @@ function serve({pool,origin=production,root=path.resolve(__dirname,'..'),archive
   const prefix=lab?'si-lab-':'__Host-si-';
   // In-process capacity guard supplements the shared credential limits.
   let windowUntil=0,requests=0;
+  // Mark this revision ready only after both restricted roles can read the
+  // expected schema. Health checks never touch a user's rows or write data.
+  let ready,refresh=0;
+  async function readiness(){
+    const client=await pool.connect();
+    let discard=false;
+    try{
+      await client.query('begin read only');
+      await client.query("set local statement_timeout='4s'");
+      await client.query('set local role si_gate_api');
+      await client.query('select uid from si_gate.members where false');
+      await client.query('set local role si_sync_writer');
+      await client.query('select owner_id from si_sync.op where false');
+      await client.query('rollback');
+    }catch(e){discard=true;throw e;}
+    finally{client.release(discard);}
+  }
+  async function healthy(){
+    if(!ready || Date.now()>=refresh){
+      refresh=Date.now()+30000;
+      ready=readiness().then(()=>true,e=>{
+        refresh=Date.now()+5000;
+        const known=['ENETUNREACH','EAI_AGAIN','ETIMEDOUT','ENOTFOUND','28P01','42501','3F000','42P01',
+          'SELF_SIGNED_CERT_IN_CHAIN','UNABLE_TO_VERIFY_LEAF_SIGNATURE','ERR_TLS_CERT_ALTNAME_INVALID'];
+        console.error('Study database unavailable',known.includes(e.code)?e.code:'connection');
+        return false;
+      });
+    }
+    return ready;
+  }
   const service=http.createServer(async(req,res)=>{
     res.setHeader('Cache-Control','private, no-store');
     res.setHeader('Content-Type','application/json');
@@ -45,7 +75,10 @@ function serve({pool,origin=production,root=path.resolve(__dirname,'..'),archive
     res.setHeader('X-Robots-Tag','noindex, noarchive, nosnippet');
     res.setHeader('X-Content-Type-Options','nosniff');
     const send=(code,msg={})=>{res.statusCode=code;res.end(Buffer.isBuffer(msg)?msg:JSON.stringify(msg));};
-    if(req.method==='GET' && req.url==='/health')return send(200,{ok:true});
+    if(req.method==='GET' && req.url==='/health'){
+      const ok=await healthy();
+      return send(ok?200:503,{ok});
+    }
     if(req.method!=='POST'||req.url!=='/v1/site')return send(404);
     if(req.headers.origin!==origin)return send(403);
     if(req.headers['content-type']?.split(';')[0]!=='application/json')return send(415);
@@ -69,7 +102,7 @@ function serve({pool,origin=production,root=path.resolve(__dirname,'..'),archive
         chunks.push(chunk);
       }
       input=JSON.parse(Buffer.concat(chunks).toString('utf8'));
-      if(!input || typeof input.action!=='string' || (input.action!=='sync' && size>2500))return send(400);
+      if(!input || typeof input.action!=='string' || (!['sync','restore'].includes(input.action) && size>2500))return send(400);
     }catch{return send(400);}
     try{
       const action=input.action;
@@ -97,6 +130,11 @@ function serve({pool,origin=production,root=path.resolve(__dirname,'..'),archive
       if(input.scope!==derive(legacy,actor.uid,'SI-v2-label').toString('hex'))invalid(401);
       delete input.scope;
       if(['count','list','decide'].includes(action))return send(200,await gate.admin(actor,action,input));
+      if(action==='restore'){
+        const next=derive(legacy,actor.uid,'SI-v2-device');
+        try{return send(200,rewrap(actor.handle==='admin',legacy,next,input));}
+        finally{next.fill(0);}
+      }
       if(action==='read')return send(200,material.read(input.name));
       if(action==='annual')return send(200,material.annual(input.slot));
       if(action==='packets'){
@@ -123,6 +161,10 @@ if(require.main===module){
   try{
     const material=Buffer.from(process.env.STUDY_DATA_KEYS||'','base64');
     if(material.length!==64)throw Error('Keys not configured');
+    const root=path.resolve(__dirname,'..');
+    const source=materials(root,root,material.subarray(0,32),material.subarray(32));
+    if(JSON.parse(source.packets([0]).subarray(4)).books.map(b=>b.items.length).join()!=='1200,100,100,100'||
+      JSON.parse(source.annual(1501)).questions.length!==20)throw Error('Wrong archive');
     const pool=database(process.env.SYNC_DATABASE_URL,process.env.SYNC_DB_CA);
     const api=serve({pool,ownerHash:process.env.STUDY_OWNER_HASH,vault:material.subarray(0,32),legacy:material.subarray(32),
       auth:provider({url:process.env.STUDY_AUTH_URL,publishable:process.env.STUDY_AUTH_PUBLISHABLE,origin:production})});

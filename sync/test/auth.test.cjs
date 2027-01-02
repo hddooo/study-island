@@ -55,6 +55,15 @@ test('native Supabase Auth enrollment and membership lifecycle',async t=>{
       await assert.rejects(upstream.password(native.token,pass().slice(0,4)),{status:422,tag:'weak'});
     }finally{await upstream.release(native.token);}
   });
+  await t.test('mail fallback accepts only this provider and never follows an arbitrary URL', async()=>{
+    for (const link of ['https://example.invalid/verify?type=signup','https://other.invalid/?code='+pass(),
+      pg.auth.url+'/verify?type=recovery&token=pkce_'+pass(), 'javascript:alert(1)']) {
+      await assert.rejects(upstream.fromMail(link),{status:403,tag:'link'});
+    }
+    const code=pass();
+    assert.equal(await upstream.fromMail('http://localhost:3000/?code='+code),code);
+    assert.equal(await upstream.fromMail(origin+'/?code='+code),code);
+  });
   await t.test('pending and rejected requests send no mail, cannot sign in and are counted once',async()=>{
     const member={name:'member',email:'member@example.test'};
     const denied={name:'denied',email:'denied@example.test'};
@@ -76,8 +85,9 @@ test('native Supabase Auth enrollment and membership lifecycle',async t=>{
     await gate.admin(admin,'decide',{uid,decision:'approved'});
     const email='member@example.test';
     const {proof:verifier}=await gate.join({name:'member',email});
-    const code=await proof(email);
-    guest=await other.setup({code,password:guestPassword},verifier);
+    const link=pg.auth.mail.get(email);
+    await assert.rejects(other.setup({link,password:guestPassword},''),{status:403});
+    guest=await other.setup({link,password:guestPassword},verifier);
     const person=await gate.verify(guest.token);
     assert.notEqual(person.uid,admin.uid);
     const second=await gate.login({name:'member',password:guestPassword,remember:true});

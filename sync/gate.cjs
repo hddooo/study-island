@@ -85,11 +85,13 @@ function authGateway({pool,provider,ownerHash,secret,origin}){
     });
     return {token:sign(handle),ttl:remember?ttl:0};
   }
-  async function setup({code,password,remember},cookie) {
+  async function setup({code,link,password,remember},cookie) {
     const proof=read(cookie);
-    if(!proof || typeof code!=='string' || !/^[\w-]{20,200}$/.test(code)) invalid(403,'link');
+    if(!proof || !!link===!!code)invalid(403,'link');
     if(!passValid(password))invalid(422,'weak');
     await quota('setup',sha(proof).toString('hex'));
+    if(link)code=await provider.fromMail(link);
+    if(typeof code!=='string' || !/^[\w-]{20,200}$/.test(code))invalid(403,'link');
     const user=await provider.exchange(code,proof);
     try{
       const member=await tx(async db=>(await db.query("select uid,handle,state from si_gate.members where uid=$1 and state='setup'",[user.id])).rows[0]);
@@ -153,7 +155,7 @@ function browserKeys(state,legacyKey,spki) {
   if(rsa.asymmetricKeyType!=='rsa' || rsa.asymmetricKeyDetails.modulusLength!==2048 ||
       rsa.asymmetricKeyDetails.publicExponent!==65537n) invalid(400);
   const wrap=bytes=>publicEncrypt({key:rsa,oaepHash:'sha256'},bytes).toString('base64');
-  const local=state.handle==='admin' ? legacyKey : derive(legacyKey,state.uid,'SI-v2-device');
+  const local=derive(legacyKey,state.uid,'SI-v2-device');
   const sync=derive(legacyKey,state.uid,'SI-v2-sync');
   return {admin:state.handle==='admin',namespace:derive(legacyKey,state.uid,'SI-v2-label').toString('hex'),
     local:wrap(local),sync:wrap(sync)};

@@ -2,7 +2,7 @@
 const {readFileSync,openSync,readSync,closeSync,lstatSync}=require('node:fs');
 const {join}=require('node:path');
 const {runInNewContext}=require('node:vm');
-const {createDecipheriv}=require('node:crypto');
+const {createDecipheriv,createCipheriv,randomBytes}=require('node:crypto');
 const {invalid}=require('./gate.cjs');
 
 function decrypt(key,packet,aad) {
@@ -78,4 +78,23 @@ function materials(root,archive,vault,legacy){
     return file;
   }};
 }
-module.exports={materials,lessons};
+// v1 used one key for the owner's local scores and the supplemental archive.
+// Rewrap only an explicitly submitted, authenticated v1 history document.
+// Neither archive key may be sent to a browser, even wrapped for the owner.
+function rewrap(owner,legacy,next,{id,record}) {
+  if (!owner) invalid(403);
+  if (typeof id!=='string'||!/^si_exam_book_v1_[a-f0-9]{64}_[a-f0-9]{64}(?:_(?:basic|mock|upper|lower|full|seen)_v1)?$/.test(id) ||
+      !record || !/^[\w+/]{16}$/.test(record.iv||'') || typeof record.body!=='string' ||
+      !/^[A-Za-z0-9+/]+={0,2}$/.test(record.body)) invalid(400);
+  let plaintext;
+  try {
+    plaintext=decrypt(legacy,Buffer.concat([Buffer.from(record.iv,'base64'),Buffer.from(record.body,'base64')]),id);
+    const doc=JSON.parse(plaintext);
+    if(doc?.version!==1 || !doc.results || typeof doc.results!=='object' || Array.isArray(doc.results))invalid(400);
+    const iv=randomBytes(12),cipher=createCipheriv('aes-256-gcm',next,iv);
+    cipher.setAAD(Buffer.from(id));
+    return {iv:iv.toString('base64'),body:Buffer.concat([cipher.update(plaintext),cipher.final(),cipher.getAuthTag()]).toString('base64')};
+  }catch{invalid(400);}
+  finally{plaintext?.fill(0);}
+}
+module.exports={materials,lessons,rewrap};

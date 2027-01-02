@@ -1881,3 +1881,17 @@ html { scroll-padding-bottom:64px; }
   .topbar .topbar-in { column-gap:4px; }
   .topbar .top-actions .icon-btn { width:clamp(33px,9.7vw,44px); padding:0; }
 }
+
+.paper-verdict { margin-block:16px; font-size:.94rem; line-height:1.55; }
+.paper-verdict p { margin:0 0 8px; }
+.paper-verdict p span { display:inline-block; color:var(--ink-muted); margin-inline-start:.4em; }
+.paper-verdict dl { display:flex; flex-wrap:wrap; gap:5px 18px; margin:0; }
+.paper-verdict dl div { display:flex; align-items:baseline; gap:8px; }
+.paper-verdict dt { color:var(--ink-muted); }
+.paper-verdict dd { margin:0; font-weight:650; white-space:nowrap; }
+.paper-verdict b { color:var(--danger,var(--ink)); }
+@media(max-width:650px) {
+  .paper-verdict p span { display:block; margin-inline-start:0; }
+  .paper-verdict dl { display:grid; }
+  .paper-verdict dl div { justify-content:space-between; }
+}

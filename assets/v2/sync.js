@@ -508,7 +508,7 @@ const studySync = (() => {
   }
   async function restoreLegacy(s,button,note) {
     if(!enabled()||!s.trusted||!examAccess.admin())return;
-    if(!confirm('이 브라우저의 이전 성적, 문항별 선택, 첫 노출과 읽기 진도를 내 계정에 합칠까요? 원본은 그대로 유지합니다.'))return;
+    if(!confirm('이전 기록을 합칠까요? 이 기기의 암호화된 이전 기록을 서버에서 한 번 변환하고 성적, 선택, 첫 노출과 읽기 진도를 동기화합니다. 원본은 그대로 유지합니다.'))return;
     button.disabled=true;
     try {
       const source=await engineer.legacyRows();
@@ -557,6 +557,12 @@ const studySync = (() => {
       '<span class="exam-info" data-sync-note>켜고 나서 푼 내역과 읽기 진도를 이 브라우저와 서버에 암호화해 저장합니다. 로그아웃하면 연결이 끊깁니다.</span>'+
       '<div data-sync-history></div><button type="button" id="sync-import" class="btn" hidden>이 기기의 이전 기록 합치기</button>'+
       '<span data-import-note class="exam-info" role="status"></span>';
+    if(examAccess.awaitingHistory()){
+      const hint=document.createElement('p');
+      hint.className='exam-info';
+      hint.textContent='이 기기에 이전 시험 기록이 있습니다. 동기화를 켜고 이전 기록을 합쳐야 첫 풀이를 구분할 수 있습니다.';
+      node.querySelector('[data-sync-history]').before(hint);
+    }
     const restore=node.querySelector('#sync-import');
     restore.onclick=()=>restoreLegacy(session,restore,node.querySelector('[data-import-note]'));
     const input=node.querySelector('input'), again=node.querySelector('#sync-refresh');

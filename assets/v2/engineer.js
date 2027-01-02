@@ -184,7 +184,7 @@ const engineer = (() => {
     for(const book of Object.values(modes)) {
       const saved=examAccess.prior(book.key);
       if(!saved)continue;
-      const record=await examAccess.progress(JSON.parse(saved),book.key,true);
+      const record=await examAccess.restore(book.key,saved);
       if(record?.version!==1 || !record.results)fail('incompatible');
       for(const q of book.questions){
         const result=record.results[q.id];
@@ -198,7 +198,7 @@ const engineer = (() => {
     }
     const home=modes['0'], key=home.key+'_seen_v1', saved=examAccess.prior(key);
     if(saved){
-      const seen=await examAccess.progress(JSON.parse(saved),key,true);
+      const seen=await examAccess.restore(key,saved);
       if(seen?.version!==1 || !seen.results)fail('incompatible');
       const matched=new Set();
       for(const name of ['0','1','2','3'])for(const q of modes[name].questions){
@@ -301,8 +301,8 @@ const engineer = (() => {
   function save(book, updated, entry) {
     if (!book.saved || book.saveError) return;
     const seal = examAccess.writer();
-    const destination=examAccess.localName(book.key), previous=examAccess.prior(book.key);
-    const latestRaw=()=>localStorage.getItem(destination)??previous;
+    const destination=examAccess.localName(book.key);
+    const latestRaw=()=>localStorage.getItem(destination);
     const changes = updated ? Object.fromEntries(updated.map(q=>[q.id,book.results[q.id]])) : {...book.results};
     // Merge only the submitted questions. Another tab can be grading a different set.
     async function merge() {
@@ -353,7 +353,7 @@ const engineer = (() => {
     if (changes.length) save(ledger,changes);
   }
   function unexposed(pool, subject) {
-    if (!ledger || ledger.saveError || (sync && !sync.ready())) return {fresh:[], left:0, valid:false, counts:[]};
+    if (!ledger || ledger.saveError || examAccess.awaitingHistory() || (sync && !sync.ready())) return {fresh:[], left:0, valid:false, counts:[]};
     const groups = subjects.slice(1).map((_,i)=>pool.get(i+1).filter(unseen));
     const counts = groups.map(rows=>rows.length);
     const take = subject ? 20 : 4;
@@ -474,6 +474,26 @@ const engineer = (() => {
     return { total:rows.length, attempted:seen.size, wrong:wrong.size, counts, marked };
   }
 
+  // Only a full five-subject paper has a meaningful written-exam threshold.
+  function writtenResult({set,questions,answers},esc) {
+    if(!set.bank || set.step || set.retry || set.basic || questions.length!==100)return '';
+    const counts=subjects.slice(1).map(()=>[0,0]);
+    for(const [i,q] of questions.entries()){
+      const row=counts[q.subject-1];
+      if(!row)return '';
+      row[0]++;
+      if(answers[i]===q.answer)row[1]++;
+    }
+    if(!counts.every(([n])=>n===20))return '';
+    const marks=counts.map(([,n])=>n*5);
+    const average=marks.reduce((a,b)=>a+b,0)/5;
+    const failed=marks.some(m=>m<40);
+    const status=failed ? '과락' : average<60 ? '평균 미달' : '기준 충족';
+    return `<section class="paper-verdict" aria-label="필기 연습 결과">
+      <p><strong>${status}</strong> · 평균 ${average}점 <span>과목별 40점 이상 · 평균 60점 이상</span></p>
+      <dl>${marks.map((n,i)=>`<div><dt>${esc(subjects[i+1])}</dt><dd>${n}점${n<40?' <b>과락</b>':''}</dd></div>`).join('')}</dl>
+    </section>`;
+  }
   function summary(session, esc) {
     const types = new Map();
     session.questions.forEach((q,i) => {
@@ -485,7 +505,7 @@ const engineer = (() => {
     const attempt = session.set.exam && !session.set.retry ?
       `<p class="exam-info">${session.set.first ? '첫 풀이' : '반복 연습'}${session.set.number && !session.set.first ? ' · 이전에 본 문항이나 유사 유형 포함' : ''}</p>` : '';
     const caution = session.questions.filter(q=>q.status).length;
-    return `${attempt}${caution?`<p class="bank-alert">인쇄 답 기준으로 채점했습니다. 해설에 주의사항이 있는 문항 ${caution}개를 확인하세요.</p>`:''}
+    return `${attempt}${writtenResult(session,esc)}${caution?`<p class="bank-alert">인쇄 답 기준으로 채점했습니다. 해설에 주의사항이 있는 문항 ${caution}개를 확인하세요.</p>`:''}
       <details class="bank-types"><summary>유형별 결과</summary>
       ${Array.from(types, ([k,v]) => `<p>${esc(k)} <span>정답 ${v[0]} · 오답 ${v[1]} · 미답 ${v[2]}</span></p>`).join('')}
       </details><p id="bank-save-status" role="status">${sync?.enabled() ? '동기화 상태는 모의고사 목록에서 확인할 수 있습니다.' : data.saved && !data.saveError ?
@@ -631,7 +651,7 @@ const engineer = (() => {
           if (!live()) return;
         }
         if (complete && !resume && !retry) {
-          first = !!ledger && !ledger.saveError && (!sync || sync.ready()) && list.every(unseen)
+          first = !!ledger && !ledger.saveError && !examAccess.awaitingHistory() && (!sync || sync.ready()) && list.every(unseen)
             && new Set(list.map(q=>q.variant)).size === list.length;
         } else if (exam && first) {
           list = unexposed(pool,active).fresh;

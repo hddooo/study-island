@@ -54,7 +54,7 @@ test('Render protocol with two replicas and actual restricted PostgreSQL role',a
   await t.test('wrong-origin, crossed browser cookie, admin scope and envelope checks',async()=>{
     assert.equal((await send(packet(a,[],0,{scope:b.scope}))).status,401);
     assert.equal((await send(packet(a,[],0,{},'https://else.invalid'))).status,403);
-    for(const action of ['count','list','decide'])assert.equal((await send(packet(a,[],0,{action}))).status,403);
+    for(const action of ['count','list','decide','restore'])assert.equal((await send(packet(a,[],0,{action}))).status,403);
     assert.equal((await send(packet(a,[],0,{action:'read',name:'../../config'}))).status,404);
     assert.equal((await send(packet(a,[],0,{action:'packets',slots:[-1]}))).status,400);
     assert.equal((await send(packet(a,[],0,{action:'annual',slot:0}))).status,400);

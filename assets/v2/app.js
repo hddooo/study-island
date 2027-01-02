@@ -2166,6 +2166,7 @@
       const examIds=papers.flatMap(s=>s.questions.map(q=>q.id));
       DB = { curriculum, glossary, quizzes, cbtSets:papers, emphasis:indexEmphasis(source,examIds) };
       buildGlossaryMatcher(glossary);
+      if(!location.hash) history.replaceState(history.state,'','#/cbt');
       window.addEventListener('hashchange', route);
       route();
     } catch (err) {

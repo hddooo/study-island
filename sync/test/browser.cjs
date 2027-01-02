@@ -100,14 +100,19 @@ async function check(){
       if(!approved)return;
       const link=once(child,'message');child.send({email});
       const [{link:url}]=await link;
-      await p.goto(url,{waitUntil:'domcontentloaded'});
+      if(handle==='admin'){
+        await p.fill('[name=mailLink]',url);
+      }else{
+        await p.goto(url,{waitUntil:'domcontentloaded'});
+      }
       await p.waitForSelector('[name=repeat]:enabled');
       assert.ok(!p.url().includes('code='));
       for(const k of ['password','repeat'])await p.fill('[name='+k+']',password);
       await p.check('[name=remember]');
       await p.click('#entry-go');
       await p.waitForSelector('.topbar');
-      await p.click('[data-route=cbt]');
+      await p.waitForSelector('.exam-subjects');
+      assert.equal(new URL(p.url()).hash,'#/cbt');
     };
     const done=p=>p.waitForFunction(()=>document.querySelector('[data-sync-status]')?.textContent==='동기화 완료');
     const enable=async p=>{await p.locator('#sync-toggle').check();await done(p);};
@@ -129,7 +134,7 @@ async function check(){
     for(const url of ['/data/public-exams.json','/assets/v2/study.js','/data/curriculum.json','/sealed/0.pack','/annual-sealed/1501.pack','/api/exam?slot=0']){
       assert.ok([401,404].includes((await fetch(origin+url)).status));
     }
-    for(const action of ['open','list','read','packets','sync','annual']) {
+    for(const action of ['open','list','read','packets','sync','annual','restore']) {
       const r=await fetch(origin+'/api/exam',{method:'POST',headers:{origin,'Content-Type':'application/json'},body:JSON.stringify({action})});
       assert.equal(r.status,401);assert.ok(r.headers.get('cache-control').includes('no-store'));
     }
@@ -210,7 +215,9 @@ async function check(){
       },key);
       const expect={scores:1,tries:4,topic:'done',wrong:2,seen:true,seenResult:true};
       await populate(desk);
-      assert.match(await desk.innerText('[data-range=upper]'),/75점/);
+      assert.doesNotMatch(await desk.innerText('[data-range=upper]'),/75점/);
+      assert.ok(await desk.evaluate(()=>examAccess.awaitingHistory()));
+      assert.ok(!desk.safeResponses.some(r=>r[0]==='restore'));
       assert.equal((await previous(phone)).scores,0);
       await desk.click('#sync-import');
       await desk.waitForFunction(()=>document.querySelector('[data-import-note]').innerText.includes('합쳤습니다'));

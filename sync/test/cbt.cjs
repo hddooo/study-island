@@ -87,6 +87,7 @@ module.exports=async function verifyCbt({desk,phone,origin,choice,current,snapsh
         if(!k)await p.click('#quick-result .quick-next');
       }
       await p.click('#cbt-submit');await p.waitForSelector('#score-title');
+      assert.equal(await p.locator('.paper-verdict').count(),0);
       if(await p.locator('#res-toggle-wrong').count())await p.click('#res-toggle-wrong');
       assert.equal(await p.locator('[data-review-item]').count(),number);
       await back(p);
@@ -101,6 +102,8 @@ module.exports=async function verifyCbt({desk,phone,origin,choice,current,snapsh
     await p.click('#bank-start');
     const result=await full(p,100);
     assert.equal(result.score,'25점');
+    assert.equal(await p.locator('.paper-verdict dd').count(),5);
+    assert.match(await p.innerText('.paper-verdict'),/과락/);
     for(const id of result.ids)seen.add(id);
     for(let j=1;j<=5;j++)assert.equal(result.ids.filter(id=>id.startsWith('book-'+j+'-')).length,20);
     if(!round){

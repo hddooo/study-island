@@ -19,7 +19,18 @@ const examAccess = (() => {
   const localName=name=>'si-'+user?.namespace+'-'+name;
   const prior=name=>user?.admin && /^(?:si_sections_v1|si_exam_save_v1|si_exam_book_v1_[a-f0-9]{64}_[a-f0-9]{64}(?:_(?:basic|mock|upper|lower|full|seen)_v1)?)$/.test(name)
     ? localStorage.getItem(name) : null;
-  const saved=name=>localStorage.getItem(localName(name)) ?? prior(name);
+  const saved=name=>localStorage.getItem(localName(name)) ?? (name.startsWith('si_exam_book_')?null:prior(name));
+  function awaitingHistory(){
+    if(!user?.admin)return false;
+    try{return !localStorage.getItem(localName('si_restore_v1')) &&
+      Object.keys(localStorage).some(k=>k.startsWith('si_exam_book_v1_')&&prior(k));}
+    catch{return true;}
+  }
+  async function restore(id,raw) {
+    if(!user?.admin || !raw || prior(id)!==raw)fail('denied');
+    const packet=await json('restore',{id,record:JSON.parse(raw)});
+    return progress(packet,id,true);
+  }
   const fail=kind=>{throw Object.assign(Error('account'),{kind});};
   async function request(action,values={},signal=requests.signal) {
     const controller=new AbortController();
@@ -208,7 +219,8 @@ const examAccess = (() => {
       const setup=name==='setup';
       const signing=name==='join';
       for (const input of form.elements) if(input.dataset.forms){
-        const visible=input.dataset.forms.split(' ').includes(name);
+        const visible=input.dataset.forms.split(' ').includes(name) || (setup && !code && input.name==='mailLink');
+        if(input.name==='mailLink')input.value='';
         input.closest('label').hidden=input.disabled=!visible;
         if(input.type==='password') input.value='';
       }
@@ -251,13 +263,20 @@ const examAccess = (() => {
       try{
         if(screen==='join'){
           const out=await json('join',{name,email:field('email').value.trim()});
+          if(!out.pending){
+            code=null;
+            show('setup');
+            field('mailLink').focus();
+          }
           notice.textContent=out.pending?'가입 신청이 접수됐습니다. 관리자 승인 후 이곳에서 확인하세요.':
-            '이메일로 보낸 인증 링크를 이 브라우저에서 열어 주세요.';
+            '이메일로 보낸 인증 버튼의 링크 주소를 복사해 위에 붙여 넣고 비밀번호를 정해 주세요.';
           return;
         }
         const data={password:field('password').value,remember:field('remember').checked};
         field('password').value=field('repeat').value='';
-        await json(screen,screen==='setup'?{...data,code}:{...data,name});
+        const proof=code?{code}:{link:field('mailLink').value.trim()};
+        if(screen==='setup' && !code && data.password.length<6)fail('weak');
+        await json(screen,screen==='setup'?{...data,...proof}:{...data,name});
         code=null;
         channel?.postMessage('change');
         await open(field('sync').checked);
@@ -273,6 +292,6 @@ const examAccess = (() => {
     finally{busy=submit.disabled=false;}
   }
   window.addEventListener('pageshow',e=>{if(e.persisted)close();});
-  return {check,enter,packets,annual,progress,writer,syncSession,localName,saved,prior,
+  return {check,enter,packets,annual,progress,writer,syncSession,localName,saved,prior,restore,awaitingHistory,
     data:name=>json('read',{name}),admin:()=>!!user?.admin};
 })();
