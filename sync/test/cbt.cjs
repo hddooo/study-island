@@ -78,6 +78,12 @@ module.exports=async function verifyCbt({desk,phone,origin,choice,current,snapsh
         });
         await grade.locator('path').evaluateAll(paths=>Promise.all(paths.flatMap(p=>p.getAnimations()).map(a=>a.finished)));
         await snapshot(p,'mark-'+width+'-'+mode+'-'+(k?'x':'o'));
+        if(i===0&&mode==='upper'&&k===0){
+          const zoom=p.locator('#quick-result .bank-zoom');
+          await zoom.click();assert.equal(await zoom.getAttribute('aria-pressed'),'true');
+          assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+          await zoom.click();assert.equal(await zoom.getAttribute('aria-pressed'),'false');
+        }
         if(!k)await p.click('#quick-result .quick-next');
       }
       await p.click('#cbt-submit');await p.waitForSelector('#score-title');

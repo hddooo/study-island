@@ -27,6 +27,11 @@ async function check(){
       p.setDefaultTimeout(8500);
       p.on('dialog',d=>d.accept());
       p.on('pageerror',e=>errors.push(e.message.slice(0,130)));
+      p.safeResponses=[];
+      p.on('response',r=>{
+        if(r.url()===origin+'/api/exam')p.safeResponses.push([r.request().postDataJSON()?.action,r.status()]);
+      });
+      p.on('requestfailed',q=>{if(q.url()===origin+'/api/exam')p.safeResponses.push([q.postDataJSON()?.action,'network']);});
       p.on('request',req=>{
         if(req.url()===origin+'/api/exam' && req.postDataJSON().action==='sync'){
           const body=req.postDataJSON();
@@ -64,7 +69,12 @@ async function check(){
       await p.fill('[name=name]',handle);
       await p.fill('[name=password]',password);
       await p.click('#entry-go');
-      try {await p.waitForSelector('.cbt-card',{timeout:20000});}
+      try {
+        await p.waitForFunction(()=>document.querySelector('.cbt-card')||
+          (!document.querySelector('#entry-go').disabled&&!document.querySelector('#entry').hidden&&
+          document.querySelector('#entry-note').textContent.trim()),null,{timeout:20000});
+        if(!await p.locator('.cbt-card').count())throw Error('unavailable');
+      }
       catch {
         const state=await p.evaluate(()=>({
           entry:!document.querySelector('#entry').hidden,
@@ -72,6 +82,7 @@ async function check(){
           issue:document.querySelector('#entry-note').textContent.slice(0,48),
           failure:!!document.querySelector('#app .empty-box')
         }));
+        console.error('Last API statuses',p.safeResponses.slice(-8));
         throw Error('login state '+JSON.stringify(state));
       }
       await openBank(p);
@@ -161,6 +172,18 @@ async function check(){
     assert.equal(await desk.isVisible('#entry'),false);
     assert.equal(await desk.evaluate(()=>document.cookie.includes('si-lab-')),false);
     assert.equal(desk.syncCount+phone.syncCount,0);
+    if(process.env.CHECK_ENTRY) {
+      for(let n=1;n<=7;n++){
+        note('phone session '+n+(n<5?' re-entry':' fresh context'));
+        const extra=n<5?phone:await make(safari,375);
+        if(extra===phone)await logout(phone);else await enter(extra);
+        await login(extra);
+        if(extra!==phone)await extra.context().close();
+      }
+      assert.deepEqual(errors,[]);
+      note('mobile re-entry and clean sessions completed');
+      return;
+    }
     if(process.env.CHECK_CBT) {
       await require('./cbt.cjs')({desk,phone,origin,choice,current,snapshot,note});
       assert.deepEqual(errors,[]);

@@ -49,6 +49,12 @@ test('native Supabase Auth enrollment and membership lifecycle',async t=>{
     assert.equal((await gate.verify((await other.login({name:'admin',password:adminPassword})).token)).uid,admin.uid);
     await assert.rejects(gate.join({name:'admin',email:owner}),{status:409});
   });
+  await t.test('the native provider rejects a synthetic four-character password independently of the UI and gateway',async()=>{
+    const native=await upstream.login(owner,adminPassword);
+    try{
+      await assert.rejects(upstream.password(native.token,pass().slice(0,4)),{status:422,tag:'weak'});
+    }finally{await upstream.release(native.token);}
+  });
   await t.test('pending and rejected requests send no mail, cannot sign in and are counted once',async()=>{
     const member={name:'member',email:'member@example.test'};
     const denied={name:'denied',email:'denied@example.test'};

@@ -36,6 +36,7 @@ cd sync
 npm ci --ignore-scripts --no-audit
 npm test
 node test/browser.cjs
+CHECK_ENTRY=1 node test/browser.cjs
 CHECK_RESTORE=1 node test/browser.cjs
 CHECK_CBT=1 node test/browser.cjs
 ```
