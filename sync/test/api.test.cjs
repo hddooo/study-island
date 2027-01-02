@@ -141,10 +141,11 @@ test('fail-closed relay, database URI allowlist and no credential forwarding',as
   delete process.env.SYNC_RENDER_ORIGIN;
   await relay(req,res);assert.equal(res.statusCode,401);
   req.headers.cookie+='; '+session;
+  process.env.SYNC_RENDER_ORIGIN='https://untrusted-service.onrender.com';
   await relay(req,res);assert.equal(res.statusCode,503);
   process.env.SYNC_RENDER_ORIGIN='https://not-render.invalid';
   await relay(req,res);assert.equal(res.statusCode,503);
-  process.env.SYNC_RENDER_ORIGIN='https://sync-lab.onrender.com';
+  delete process.env.SYNC_RENDER_ORIGIN;
   let forwarded;
   const allowed=session+'; HttpOnly; Path=/; SameSite=Strict; Secure; Max-Age=100';
   global.fetch=async(url,args)=>{
@@ -152,7 +153,7 @@ test('fail-closed relay, database URI allowlist and no credential forwarding',as
     r.headers.append('Set-Cookie',allowed);r.headers.append('Set-Cookie','bad=secret');return r;
   };
   await relay({...req,headers:{...req.headers,origin:'https://else.invalid'}},res);assert.equal(res.statusCode,403);
-  await relay(req,res);assert.equal(res.statusCode,200);assert.equal(forwarded[0],'https://sync-lab.onrender.com/v1/site');
+  await relay(req,res);assert.equal(res.statusCode,200);assert.equal(forwarded[0],'https://study-island-cbt.onrender.com/v1/site');
   assert.equal(forwarded[1].redirect,'error');
   assert.deepEqual(forwarded[1].headers,{'Content-Type':'application/json',Origin:site,Cookie:session});
   assert.deepEqual(sent['Set-Cookie'],[allowed]);assert.equal(sent['Vercel-CDN-Cache-Control'],'no-store');

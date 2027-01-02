@@ -2,6 +2,8 @@
 // to the configured Render service. Never cache a session or redirect a POST.
 'use strict';
 const origin='https://study-island-sigma.vercel.app';
+// Fixed public address, not a credential. Request headers cannot select a host.
+const gateway='https://study-island-cbt.onrender.com';
 module.exports=async(req,res)=>{
   res.setHeader('Cache-Control','private, no-store');
   res.setHeader('Vercel-CDN-Cache-Control','no-store');
@@ -18,8 +20,8 @@ module.exports=async(req,res)=>{
   if(!body || typeof body.action!=='string')return stop(401);
   const cookies=(req.headers.cookie||'').split(/;\s*/).filter(c=>/^__Host-si-(session|setup)=[\w-]{43}\.[\w-]{43}$/.test(c));
   if(!['login','join','logout','setup'].includes(body.action) && !cookies.some(c=>c.startsWith('__Host-si-session=')))return stop(401);
-  const target=process.env.SYNC_RENDER_ORIGIN;
-  if(!/^https:\/\/[a-z0-9][a-z0-9-]{0,61}[a-z0-9]\.onrender\.com$/.test(target||''))return stop(503);
+  const target=process.env.SYNC_RENDER_ORIGIN??gateway;
+  if(target!==gateway)return stop(503);
   const data=JSON.stringify(body);
   if(Buffer.byteLength(data)>360448)return stop(413);
   try{
