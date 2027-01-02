@@ -2,7 +2,7 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "buildCommand": "node scripts/build.cjs && node scripts/check.cjs",
   "outputDirectory": "dist",
-  "functions": { "api/exam.js": { "includeFiles": "{data/career_exams.json,assets/v2/exams/*.png,sealed/*.pack}" } },
+  "functions": { "api/exam.js": { "includeFiles": "{data/career_exams.json,assets/v2/exams/*.png,sealed/*.pack,annual-sealed/*.pack}" } },
   "cleanUrls": true,
   "trailingSlash": false,
   "headers": [

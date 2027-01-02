@@ -108,7 +108,11 @@ module.exports = function exam(req, res) {
   const signature = req.body?.signature;
   if (typeof signature !== 'string' || !/^[A-Za-z0-9+/]{86}==$/.test(signature)) return reject();
   const slots = req.body.slots;
-  if (slots !== undefined && (!Array.isArray(slots) || !slots.length || slots.length > 20 ||
+  // Additional annual papers use one signed, sealed slot per sitting.
+  // Never allow batch reads combining annual papers and book packets.
+  const annual = Array.isArray(slots) && slots.length === 1 &&
+    Number.isInteger(slots[0]) && slots[0] >= 1501 && slots[0] <= 1512;
+  if (!annual && slots !== undefined && (!Array.isArray(slots) || !slots.length || slots.length > 20 ||
     slots.some(id => !Number.isInteger(id) || id < 0 || id > 1500) ||
     (slots.includes(0) && slots.length !== 1) || new Set(slots).size !== slots.length)) return reject();
   const message = Buffer.from(slots
@@ -123,7 +127,9 @@ module.exports = function exam(req, res) {
   limit.accepted++;
   if (!slots) return res.end(papers());
   try {
-    const bytes = sealedPackets(slots);
+    const bytes = annual
+      ? readFileSync(join(process.cwd(), 'annual-sealed', slots[0] + '.pack'))
+      : sealedPackets(slots);
     if (!bytes) return stop(413);
     res.setHeader('Content-Type','application/octet-stream');
     return res.end(bytes);

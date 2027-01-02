@@ -34,6 +34,6 @@ fs.writeFileSync(path.join(out, 'data/public-exams.json'), JSON.stringify(public
 const ids = papers.flatMap(s => s.questions.map(q => q.id));
 if (new Set(ids).size !== ids.length) throw Error('Duplicate exam reference');
 fs.writeFileSync(path.join(out, 'data/exam-ids.json'), JSON.stringify(ids));
-for (const file of ['data/career_exams.json', 'data/cbt_sets.json', 'assets/v2/exams', 'api', 'sealed', '.git']) {
+for (const file of ['data/career_exams.json', 'data/cbt_sets.json', 'assets/v2/exams', 'api', 'sealed', 'annual-sealed', '.git']) {
   if (fs.existsSync(path.join(out, file))) throw Error('Unexpected private build input');
 }

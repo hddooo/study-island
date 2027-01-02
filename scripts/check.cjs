@@ -58,6 +58,16 @@ for (const [part,expected] of digests.entries()) {
     assert(size>=28 && size<=500000);
   }
 }
+const extraPapers = require('./annual-checksums.json');
+assert.equal(extraPapers.length, 12);
+assert.deepEqual(new Set(fs.readdirSync('annual-sealed')),new Set(extraPapers.map((_,i)=>(1501+i)+'.pack')));
+for (const [index, expected] of extraPapers.entries()) {
+  const file = join('annual-sealed', (1501 + index) + '.pack');
+  assert(fs.lstatSync(file).isFile());
+  const bytes = fs.readFileSync(file);
+  assert(bytes.length > 28 && bytes.length < 3600000);
+  assert.equal(createHash('sha256').update(bytes).digest('hex'), expected);
+}
 const allowed = new Set(['curriculum.json', 'section_quizzes.json', 'glossary.json', 'emphasis.json']);
 const ids = papers.flatMap(s => s.questions.map(q => q.id));
 assert.equal(ids.length, new Set(ids).size);
@@ -71,7 +81,7 @@ allowed.add('public-exams.json');
 allowed.add('exam-ids.json');
 assert.deepEqual(new Set(fs.readdirSync('dist/data')),allowed);
 for (const path of fs.readdirSync('dist',{recursive:true})) {
-  assert(!/(^|[\\/])(?:api|exams|sealed|private|\.git)(?:[\\/]|$)|\.(?:pack|pdf|sibank|sikey|pem|part\d+)$/i.test(path), 'Unexpected private path in static output');
+  assert(!/(^|[\\/])(?:api|exams|sealed|annual-sealed|private|\.git)(?:[\\/]|$)|\.(?:pack|pdf|sibank|sikey|pem|part\d+)$/i.test(path), 'Unexpected private path in static output');
 }
 function check(method,url,headers = {}) {
   const req = { method, url, headers: { host:'test.example', ...headers }, socket:{remoteAddress:'192.0.2.1'} };

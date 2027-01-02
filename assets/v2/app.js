@@ -1,4 +1,4 @@
-/* Study Island v4.5.3 — Information security lessons and practice. */
+/* Study Island v4.5.4 — Information security lessons and practice. */
 (() => {
   'use strict';
 
@@ -1302,13 +1302,12 @@
   function leaveExam() {
     if (!ACTIVE_CBT || ACTIVE_CBT.submitted) return true;
     const focus = document.activeElement;
-    const leave = confirm(ACTIVE_CBT.set.basic ? '기초 확인을 마칠까요? 확인한 문항은 이미 채점했습니다.' : '모의고사를 종료할까요? 나가면 답안과 검토 표시가 사라집니다.');
+    const leave = confirm(ACTIVE_CBT.set.step ? '여기까지 풀까요? 채점한 문항의 기록은 남고, 확인하지 않은 선택은 사라집니다.' : ACTIVE_CBT.set.basic ? '기초 확인을 마칠까요? 확인한 문항은 이미 채점했습니다.' : '모의고사를 종료할까요? 나가면 답안과 검토 표시가 사라집니다.');
     if (!leave) {
       if (focus.isConnected) focus.focus({ preventScroll: true });
       return false;
     }
     window.removeEventListener('beforeunload', warnOnUnload);
-    stopClock();
     ACTIVE_CBT = null;
     return true;
   }
@@ -1331,7 +1330,7 @@
     const c = ACTIVE_CBT;
     if (!c || c.submitted) return;
     const snapshot = { cur:c.cur, answers:c.answers, bookmarks:c.bookmarks, id:c.set.id,
-      bank:c.set.bank, key:c.set.key, until:c.until, first:c.set.first, subject:c.set.subject, lesson:c.set.lesson, retry:c.set.retry, title:c.set.title, ids:c.questions.map(q=>q.id) };
+      slot:c.set.slot, bank:c.set.bank, key:c.set.key, pending:c.pending, first:c.set.first, subject:c.set.subject, lesson:c.set.lesson, retry:c.set.retry, title:c.set.title, ids:c.questions.map(q=>q.id) };
     paused = examAccess.progress(snapshot,'si-exam-paused',false,cipher).catch(()=>null);
   }
   document.addEventListener('click', event => {
@@ -1340,6 +1339,7 @@
   function showExamGate() {
     setActiveNav('cbt');
     window.scrollTo(0, 0);
+    const isBook = !paused && new URLSearchParams(location.hash.split('?')[1]).get('book') === '1';
     examAccess.gate($('#app'), async sets => {
       let draft;
       const sealed = await paused;
@@ -1353,6 +1353,11 @@
       if (!/^#\/?cbt(?:\?|$)/.test(location.hash)) return;
       if (draft?.bank) { selectedSubject = engineer.label; bankDraft = draft; }
       else if (draft) {
+        const paper = annualRef(String(draft.slot));
+        if (paper) {
+          history.replaceState(null, '', '#/cbt');
+          return openExtra(paper, draft);
+        }
         const original = sets.find(s=>s.id === draft.id);
         if (original && original.questions.every((q,i)=>q.id === draft.ids[i])) {
           selectedSubject = original.subject;
@@ -1362,13 +1367,13 @@
       }
       renderCbtHub();
     }, cipher => {
+      penObserver.disconnect();
       sealDraft(cipher);
       bankDraft = null;
       window.removeEventListener('beforeunload', warnOnUnload);
       DB.cbtSets = [];
       ACTIVE_CBT = null;
-      stopClock();
-      engineer.clear();
+      engineer.clear(cipher);
       clearPrivateHints();
       selectedSubject = '';
       if (/^#\/?cbt(?:\?|$)/.test(location.hash)) {
@@ -1377,7 +1382,7 @@
         history.replaceState(null, '', '#/cbt?book=1');
         showExamGate();
       }
-    });
+    }, isBook);
   }
 
   function lessonRef(id) {
@@ -1394,10 +1399,43 @@
     const next = slot && sec.chapters[+slot] ? bookLink(sec,+slot+1) :
       list[i+1] ? bookLink(list[i+1],slot ? 1 : null) : null;
     return `<a class="btn" href="${bookLink(sec,slot)}">본문으로</a>
-      <a class="btn" id="lesson-mock" href="#/cbt?book=1">실전 모의 20문항</a>
+      <a class="btn" id="lesson-mock" href="#/cbt?book=1&mock=1">실전 모의 20문항</a>
       ${next ? `<a class="btn btn-primary" href="${next}">다음 ${slot ? '소주제' : '단원'} →</a>` : ''}`;
   }
-  // Only the annual papers can be loaded without personal authentication.
+  // Only the previously public annual papers are fetched before authentication.
+  const LAW = '정보보안관리 및 법규';
+  const additions = [
+    ...[2018, 2019, 2020, 2021, 2022, 2023, 2023, 2024, 2025, 2026].map((year, index) =>
+      ({ slot:1501 + index, subject:LAW, year, firstHalf:index === 5 })),
+    { slot:1511, subject:'정보보호론', year:2023, firstHalf:true },
+    { slot:1512, subject:'시스템·네트워크보안', year:2023, firstHalf:true },
+  ];
+  const annualRef = value => additions.find(s => String(s.slot) === value);
+
+  async function openExtra(paper, draft) {
+    if (!examAccess.check()) {
+      location.hash = '#/cbt?annual=' + paper.slot;
+      return;
+    }
+    selectedSubject = paper.subject;
+    const app = $('#app');
+    app.className = 'app-main exam-list';
+    app.innerHTML = '<p class="empty-box" role="status">시험지를 불러오는 중입니다…</p>';
+    const loading = app.firstElementChild;
+    try {
+      const original = await examAccess.annual(paper.slot);
+      if (!loading.isConnected || !examAccess.check()) return;
+      if (original.subject !== paper.subject || original.year !== paper.year ||
+          (draft && !original.questions.every((q,i) => q.id === draft.ids[i]))) throw Error('paper');
+      startCbtSession(original, draft);
+    } catch {
+      if (!loading.isConnected) return;
+      app.innerHTML = '<p role="alert">시험지를 불러오지 못했습니다.</p><button class="btn" id="paper-retry">다시 시도</button> <button class="btn" id="paper-list">목록으로</button>';
+      $('#paper-retry').onclick = () => openExtra(paper, draft);
+      $('#paper-list').onclick = renderCbtHub;
+    }
+  }
+
   async function openAnnualExams() {
     const app = $('#app');
     setActiveNav('cbt');
@@ -1405,7 +1443,7 @@
     app.innerHTML = '<p class="empty-box" role="status">모의고사를 불러오는 중입니다…</p>';
     const loading = app.firstElementChild;
     try {
-      const response = await fetch('./data/public-exams.json?v=4.5.3');
+      const response = await fetch('./data/public-exams.json?v=4.5.4');
       if (!response.ok) throw Error('papers');
       const sets = await response.json();
       if (!loading.isConnected) return;
@@ -1421,14 +1459,20 @@
     overflowObserver.disconnect();
     ACTIVE_CBT = null;
     setActiveNav('cbt');
+    penObserver.disconnect();
     const app = $('#app');
     if (topBtn.parentNode !== document.body) document.body.append(topBtn);
     const subjects = [...new Set(DB.cbtSets.map(set => set.subject))];
     const personal = examAccess.check();
-    if (personal) subjects.push(engineer.label);
+    subjects.push(LAW, engineer.label);
     const query = new URLSearchParams(location.hash.split('?')[1]);
+    const requested = annualRef(query.get('annual'));
+    if (requested) {
+      history.replaceState(null,'','#/cbt');
+      return openExtra(requested);
+    }
     let lesson = lessonRef(query.get('basic'));
-    let practice = query.get('book') === '1';
+    let practice = query.get('book') === '1' && (query.get('mock') === '1' ? 'mock' : 'full');
     if (personal && (lesson || practice)) {
       selectedSubject = engineer.label;
       history.replaceState(null,'','#/cbt');
@@ -1438,11 +1482,12 @@
     window.scrollTo(0, 0);
     app.innerHTML = `
       <header class="exam-header">
-        <h1 class="hero-title" tabindex="-1">모의고사</h1>
-        <span class="exam-info" id="exam-size"></span>
+        <div class="exam-heading"><h1 class="hero-title" tabindex="-1">모의고사</h1>
+          <span class="exam-info" id="exam-size" aria-live="polite"></span></div>
+        <img class="exam-notebook" src="./assets/icons/exam-notebook.jpg" width="96" height="96" alt="">
         ${personal ? '<button type="button" class="btn" id="exam-lock">잠그기</button>' : ''}
       </header>
-      <div class="exam-subjects${personal ? ' with-bank' : ''}" role="group" aria-label="과목 선택">
+      <div class="exam-subjects" role="group" aria-label="과목 선택">
         ${subjects.map(subject => `
           <button type="button" data-subject="${esc(subject)}" aria-pressed="${selectedSubject === subject}"
             aria-controls="exam-years">${esc(subject)}</button>`).join('')}
@@ -1455,25 +1500,35 @@
       const years = $('#exam-years');
       years.className = bank ? 'bank-hub' : 'cbt-grid';
       if (personal && bank) {
-        $('#exam-size').textContent = '5과목 · 종합 연습';
+        $('#exam-size').textContent = '본편 1,200제 · 부록 300제';
         engineer.render(years, startCbtSession, esc, bankDraft, lesson, practice);
         practice = false;
         lesson = null;
         return;
       }
-      const count = DB.cbtSets.find(s => s.subject === selectedSubject).questions.length;
-      $('#exam-size').textContent = `회차당 ${count}문항 · 100점`;
-      $('#exam-years').innerHTML = DB.cbtSets.map((set, i) => set.subject !== selectedSubject ? '' : `
-        <button type="button" class="cbt-card" data-start-idx="${i}"
-          aria-label="${esc(set.title)} ${set.questions.length}문항${set.provisional ? ' 가답안 기준' : ''} 문제 풀기">
-          <strong>${set.year}년</strong>
-          <span class="exam-info">${set.provisional ? '가답안 기준' : ''}</span>
-          <span class="start-label">문제 풀기 <span aria-hidden="true">→</span></span>
-        </button>`).join('');
+      const rounds = DB.cbtSets.concat(additions).filter(s => s.subject === selectedSubject)
+        .sort((a,b) => a.year - b.year || Number(!!b.firstHalf) - Number(!!a.firstHalf));
+      $('#exam-size').textContent = `${rounds.length}회 · 회차당 20문항 · 100점`;
+      years.innerHTML = rounds.map((set, index) => {
+        const twice = rounds.some(s => s !== set && s.year === set.year);
+        const half = twice ? (set.firstHalf ? ' 상' : ' 하') : '';
+        const label = `${index + 1}회차 (${set.year}${half})`;
+        const locked = set.slot && !personal;
+        const action = set.slot ? `data-annual="${set.slot}"` : `data-start-idx="${DB.cbtSets.indexOf(set)}"`;
+        return `<button type="button" class="cbt-card" ${action}
+            aria-label="${label} ${locked ? '개인 인증 후 ' : ''}문제 풀기">
+          <strong>${index+1}회차 <span>(${set.year}${half})</span></strong>
+          <span class="start-label">${locked ? '<svg class="paper-lock" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="4" y="8" width="12" height="10" rx="2"/><path d="M6 8V6a4 4 0 0 1 8 0v2"/></svg>' : ''}<span class="start-name">문제 풀기</span><svg class="start-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></span>
+        </button>`;
+      }).join('');
     }
     showYears();
     $('.hero-title', app).focus({ preventScroll: true });
     $$('.exam-subjects button', app).forEach(btn => btn.addEventListener('click', () => {
+      if (btn.dataset.subject === engineer.label && !personal) {
+        location.hash = '#/cbt?book=1';
+        return;
+      }
       selectedSubject = btn.dataset.subject;
       for (const option of $$('.exam-subjects button', app)) {
         option.setAttribute('aria-pressed', String(option === btn));
@@ -1481,49 +1536,22 @@
       showYears();
     }));
     $('#exam-years').addEventListener('click', e => {
+      const paper = annualRef(e.target.closest('[data-annual]')?.dataset.annual);
+      if (paper) return openExtra(paper);
       const button = e.target.closest('[data-start-idx]');
       if (button) startCbtSession(DB.cbtSets[button.dataset.startIdx]);
     });
   }
 
-  // The 30-minute target is 20/100 of the 150-minute written exam.
-  // Use an absolute deadline, including time spent on a locked tab.
-  let clock;
-  function stopClock() {
-    clearTimeout(clock);
-    clock=undefined;
+  function noLongerActive(c) {
+    return c !== ACTIVE_CBT || c.submitted || ((c.set.bank || c.set.slot) && !examAccess.check());
   }
-  function refreshClock() {
-    stopClock();
-    const c=ACTIVE_CBT;
-    if (!c?.until || c.submitted || !examAccess.check()) return;
-    const ms=c.until-Date.now();
-    if (ms<=0) { submitCbt(true); return; }
-    const seconds=Math.min(1800,Math.ceil(ms/1000));
-    const el=$('#exam-time');
-    if (el) {
-      el.textContent=String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0');
-      el.classList.toggle('time-low',seconds<=120);
-    }
-    clock=setTimeout(refreshClock, Math.min(ms, 1000));
-  }
-  function expired(c) {
-    if (c !== ACTIVE_CBT || c.submitted || (c.set.bank && !examAccess.check())) return true;
-    if (c.until && c.until<=Date.now()) {
-      submitCbt(true);
-      return true;
-    }
-    return false;
-  }
-  document.addEventListener('visibilitychange',refreshClock);
-  window.addEventListener('pageshow',refreshClock);
-
 
   function startCbtSession(set, draft) {
-    if (!DB.cbtSets.length || !set?.questions?.length || ACTIVE_CBT || (set.bank && !examAccess.check())) return;
+    if (!DB.cbtSets.length || !set?.questions?.length || ACTIVE_CBT || ((set.bank || set.slot) && !examAccess.check())) return;
     bankDraft = null;
     ACTIVE_CBT = {
-      set, until:set.exam && !set.retry ? (draft?.until || Date.now()+1800000) : 0,
+      set, pending: draft?.pending || {},
       questions: set.questions,
       answers: draft?.answers || {},
       bookmarks: draft?.bookmarks || {},
@@ -1547,6 +1575,7 @@
   }
 
   function examFigure(f, number) {
+    if (f.paper) return `<div class="annual-scan"><img src="${esc(f.src)}" width="${f.width}" height="${f.height}" alt="${esc(f.alt)}"></div>`;
     return `<div class="exam-figure" role="region" aria-label="${number}번 문제 그림">
         <img src="${esc(f.src)}" width="${f.width}" height="${f.height}" alt="${esc(f.alt)}">
       </div>`;
@@ -1586,29 +1615,35 @@
     if (q.id === 'police-system-2023-q19') {
       return { ...q, code: q.code.replace(/^police:/, 'reader:'), note: '계정명은 학습용 예시로 바꿨습니다.' };
     }
+    if (q.id === 'annual-l21-q20') {
+      return { ...q, stem:q.stem.replaceAll('경찰관 A','담당자 A'), note:'사례의 인물은 중립적으로 표시했습니다.' };
+    }
     return q;
   }
 
   function examQuestion(source, picked, review = false) {
     const q = source.bank ? source : displayExample(source);
     const f = q.figure;
+    const numbersOnly = q.scan && !q.hasText;
     const stem = esc(q.stem)
       .replace(/&lt;보기 \d+&gt;/g, '<span class="view-label">$&</span>')
       .replace(/(않은|틀린|아닌|잘못된|올바르지 않은)(?=\s*것)/g, '<u>$1</u>');
     const heading = review ? '' : ' id="exam-stem" tabindex="-1"';
+    const image = q.scan ? engineer.media(q.scan, q.qnum, false, q.hasText, review) : '';
+    const question = q.bank && numbersOnly
+      ? `<div class="scan-print"><p class="exam-example"${heading}>${esc(q.sourceLabel)}</p>${image}</div>`
+      : `${q.note ? `<p class="exam-example" id="example-${q.qnum}">${esc(q.note)}</p>` : ''}
+         <p class="q-stem"${heading}${q.note ? ` aria-describedby="example-${q.qnum}"` : ''}>${stem}</p>${image}`;
     return `
-      ${q.bank ? `<p class="exam-example">${esc(q.sourceLabel)}</p>` : ''}
-      ${q.note ? `<p class="exam-example" id="example-${q.qnum}">${esc(q.note)}</p>` : ''}
-      <p class="q-stem"${heading}${q.note ? ` aria-describedby="example-${q.qnum}"` : ''}>${stem}</p>
-      ${q.scan ? engineer.media(q.scan, q.qnum, false, q.hasText, review) : ''}
+      ${question}
       ${examPassage(q.passage)}
       ${q.code ? `<pre class="exam-code">${esc(q.code)}</pre>` : ''}
       ${q.table ? examTable(q.table, q.qnum) : ''}
       ${f ? examFigure(f, q.qnum) : ''}
       ${examPassage(q.after)}
-      <div class="choices${q.scan && !q.hasText ? ' scan-choices' : ''}"${review ? '' : ' role="group" aria-labelledby="exam-stem"'}>
+      <div class="choices${numbersOnly ? ' scan-choices' : ''}"${review ? '' : ' role="group" aria-labelledby="exam-stem"'}>
         ${q.choices.map((choice, i) => {
-          const value = `<span class="c-num">${i + 1}</span>${q.scan && !q.hasText ? '<span>번</span>' : examChoice(q, choice)}`;
+          const value = `<span class="c-num">${i + 1}</span>${numbersOnly ? '<span>번</span>' : examChoice(q, choice)}`;
           if (review) {
             const state = i === q.answer ? ' ok' : i === picked ? ' ng' : '';
             return `<div class="choice-btn${state}">${value}</div>`;
@@ -1627,12 +1662,35 @@
     media.forEach(el => overflowObserver.observe(el));
   }
 
+  // Each stroke starts once as the marked item enters the viewport. The
+  // text and answer are available immediately, independent of animation.
+  const penObserver = new IntersectionObserver(entries => {
+    for (const entry of entries) if (entry.isIntersecting) {
+      entry.target.classList.replace('waiting','inked');
+      penObserver.unobserve(entry.target);
+    }
+  });
+  function markAnswers(root) {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    for (const mark of root.querySelectorAll('.pen-mark')) {
+      mark.classList.add('waiting');
+      penObserver.observe(mark);
+    }
+  }
+  function verdict(ok) {
+    const strokes = ok
+      ? '<path pathLength="1" d="M35 7C22 -1 3 12 5 28C7 45 36 46 42 24C47 8 32 3 17 8"/>'
+      : '<path pathLength="1" d="M8 7Q26 22 39 40"/><path pathLength="1" d="M40 6Q26 21 8 41"/>';
+    return `<span class="grade-mark ${ok?'grade-ok':'grade-no'}">
+      <svg class="pen-mark" aria-hidden="true" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="4.4" stroke-linecap="round">${strokes}</svg>${ok?'정답':'오답'}</span>`;
+  }
+
   function examExplanation(q, picked, lazy = false) {
     const paragraphs = q.exp.split('\n').filter(Boolean).map(line =>
       `<p>${esc(line).replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')}</p>`
     ).join('');
     return `<section class="q-exp" aria-label="${q.qnum}번 해설">
-      <h3>해설 <span>${q.bank ? '인쇄 답' : '정답'} ${CIRC[q.answer]}</span><span>내 답 ${CIRC[picked] || '미답'}</span></h3>
+      <h3>${lazy ? '해설' : verdict(picked === q.answer)} <span>${q.bank ? '인쇄 답' : '정답'} ${CIRC[q.answer]}</span><span>내 답 ${CIRC[picked] || '미답'}</span></h3>
       ${q.bank ? `<p class="exam-example">${esc(q.type)} · 해설 PDF ${q.explanationPage}${q.endExplanation > q.explanationPage ? '–'+q.endExplanation : ''}쪽</p>` : ''}
       ${q.bank ? engineer.commentary(q,esc) : ''}
       ${q.solution ? engineer.media(q.solution, q.qnum, true, Boolean(q.exp), lazy) : ''}
@@ -1642,7 +1700,8 @@
 
   function answerLabel(c, i) {
     const answer = c.answers[i];
-    const state = answer === undefined ? '미답' : `답변 완료, ${answer + 1}번 선택`;
+    const state = answer === undefined ? (c.pending[i] === undefined ? '미답' : `${c.pending[i]+1}번 선택, 제출 전`)
+      : c.set.step ? (answer===c.questions[i].answer ? '정답' : '오답') : `답변 완료, ${answer + 1}번 선택`;
     return `${i + 1}번, ${state}${c.bookmarks[i] ? ', 검토 표시' : ''}`;
   }
 
@@ -1652,10 +1711,12 @@
 
     const app = $('#app');
     const c = ACTIVE_CBT;
-    if (expired(c)) return;
+    if (noLongerActive(c)) return;
     const q = c.questions[c.cur];
     if (c.set.bank) engineer.noteExposure(c);
-    const sel = c.answers[c.cur];
+    const graded = c.answers[c.cur] != null;
+    const sel = c.answers[c.cur] ?? c.pending[c.cur];
+    penObserver.disconnect();
     app.className = 'app-main exam-run';
 
     const oldScroll = $('.omr-grid', app)?.scrollTop || 0;
@@ -1664,7 +1725,6 @@
       <div class="exam-bar">
         <div>
           <h1>${esc(c.set.title)}</h1>
-          ${c.until?'<span id="exam-time" role="timer" aria-label="남은 시간"></span>':''}
           <button type="button" class="exam-status" aria-controls="omr-grid">
             <span>현재 ${c.cur + 1}번</span> · 답안판 <span id="remaining"></span> <span class="omr-direction" aria-hidden="true">→</span>
           </button>
@@ -1675,6 +1735,7 @@
           </span>
           <button type="button" class="btn" id="cbt-exit">목록으로</button>
         </div>
+        <progress class="exam-track" aria-label="풀이 진행도" max="${c.questions.length}" value="0"></progress>
       </div>
       <div class="cbt-runner" data-question="${c.cur}">
         <div>
@@ -1685,39 +1746,48 @@
                 <span aria-hidden="true">${c.bookmarks[c.cur] ? '★' : '☆'}</span> 검토 표시
               </button>
             </div>
+            ${c.cur === 0 && c.set.subject === LAW ? '<p class="exam-example">법령은 출제 당시 기준으로 채점합니다.</p>' : ''}
             ${examQuestion(q, sel)}
-            ${c.set.basic ? '<div id="quick-result"></div>' : ''}
+            ${c.set.step && !graded ? `<button class="btn btn-primary" id="cbt-check" type="button" aria-controls="quick-result" ${sel==null?'disabled':''}>정답 확인</button>` : ''}
+            ${c.set.basic ? '<div id="quick-result" tabindex="-1"></div>' : ''}
           </article>
 
           <div class="exam-steps">
             <button type="button" class="btn" id="cbt-prev" ${c.cur === 0 ? 'disabled' : ''}>← 이전</button>
             ${c.cur < c.questions.length - 1
               ? `<button type="button" class="btn btn-primary" id="cbt-next">다음 문제 →</button>`
-              : `<button type="button" class="btn btn-primary" id="cbt-submit-inline">채점하기</button>`}
+              : `<button type="button" class="btn btn-primary" id="cbt-submit-inline">${c.set.step ? '결과 보기' : '채점하기'}</button>`}
           </div>
         </div>
 
         <aside class="omr-panel" aria-label="문항 이동">
           <div class="omr-head"><strong>답안판</strong><span id="answer-tally"></span></div>
           <progress id="answer-progress" max="${c.questions.length}" aria-label="답한 문항 수"></progress>
-          <div class="omr-key"><span>현재 ${c.cur + 1}번</span><span>✓ 답변</span><span id="flag-tally"></span></div>
+          <div class="omr-key"><span>현재 ${c.cur + 1}번</span><span>${c.set.step ? 'O 정답 · X 오답' : '✓ 답변'}</span><span id="flag-tally"></span></div>
           <div class="omr-grid" id="omr-grid">
             ${c.questions.map((_, i) => `
-              <button type="button" class="omr-cell ${i === c.cur ? 'cur' : ''} ${c.answers[i] !== undefined ? 'ans' : ''} ${c.bookmarks[i] ? 'mark' : ''}" data-go="${i}" aria-current="${i === c.cur ? 'step' : 'false'}"
+              <button type="button" class="omr-cell ${i === c.cur ? 'cur' : ''} ${cellState(c,i)} ${c.bookmarks[i] ? 'mark' : ''}" data-go="${i}" aria-current="${i === c.cur ? 'step' : 'false'}"
                 aria-label="${answerLabel(c, i)}">${i + 1}</button>
             `).join('')}
           </div>
-          <button type="button" class="btn btn-primary" style="width:100%" id="cbt-submit">채점하기</button>
+          <button type="button" class="btn btn-primary" style="width:100%" id="cbt-submit">${c.set.step ? '결과 보기' : '채점하기'}</button>
           ${examAccess.check() ? '<button type="button" class="btn exam-pause" data-exam-lock>잠시 잠그기</button>' : ''}
         </aside>
       </div>
     `;
 
     observeExamMedia(app);
-    refreshClock();
-    if (c.submitted) return;
     updateTally(c);
-    if (c.set.basic && sel != null) showQuickResult(c);
+    if (c.set.step && !graded) $('.exam-steps .btn:last-child').classList.remove('btn-primary');
+    if (c.set.basic && graded) showQuickResult(c);
+    $('#cbt-check')?.addEventListener('click', () => {
+      if (noLongerActive(c) || c.pending[c.cur] == null || c.answers[c.cur] != null) return;
+      c.answers[c.cur] = c.pending[c.cur];
+      delete c.pending[c.cur];
+      engineer.instant(c);
+      updateResponse(c);
+      showQuickResult(c, true);
+    });
     const grid = $('#omr-grid');
     grid.scrollTop = oldScroll;
     const current = $('.omr-cell.cur', grid);
@@ -1756,6 +1826,14 @@
       b.addEventListener('click', () => { c.cur = Number(b.dataset.go); renderCbtRunner(); });
     });
     $('#cbt-submit').addEventListener('click', () => {
+      if (c.set.step && Object.keys(c.pending).length) {
+        c.cur = Number(Object.keys(c.pending)[0]);
+        renderCbtRunner();
+        const check = $('#cbt-check');
+        check.textContent = '제출 전 · 정답 확인';
+        check.focus();
+        return;
+      }
       const unanswered = c.questions.length - Object.keys(c.answers).length;
       if (unanswered > 0 && !confirm(`아직 풀지 않은 문제가 ${unanswered}개 있습니다. 그대로 채점할까요?`)) return;
       submitCbt();
@@ -1765,26 +1843,56 @@
 
   // Keep the focused button, question and OMR scroll positions mounted.
   function chooseAnswer(c,answer) {
-    if (expired(c)) return;
+    if (noLongerActive(c)) return;
     if (c.set.basic && c.answers[c.cur] != null) return;
+    if (c.set.step) {
+      c.pending[c.cur] = answer;
+      $('#cbt-check').disabled = false;
+      updateResponse(c);
+      return;
+    }
     c.answers[c.cur] = answer;
     updateResponse(c);
     if (!c.set.basic) return;
     engineer.instant(c);
     showQuickResult(c);
   }
-  function showQuickResult(c) {
+  function cellState(c,i) {
+    if (c.answers[i] == null) return c.pending[i] == null ? '' : 'unconfirmed';
+    if (!c.set.step) return 'ans';
+    return c.answers[i] === c.questions[i].answer ? 'ans right' : 'ans wrong';
+  }
+  function showQuickResult(c, userAction=false) {
     const q = c.questions[c.cur], chosen = c.answers[c.cur];
     $$('.cbt-runner .choice-btn').forEach(b=>{
       const i = Number(b.dataset.ci);
       b.setAttribute('aria-disabled','true');
       if (i === q.answer || i === chosen) b.classList.add(i === q.answer ? 'ok' : 'ng');
     });
-    $('#quick-result').innerHTML = examExplanation(q,chosen);
+    $('#cbt-check')?.remove();
+    if (c.set.step) $('.exam-steps .btn:last-child').classList.add('btn-primary');
+    const result = $('#quick-result');
+    result.innerHTML = examExplanation(q,chosen);
+    if (c.set.step) {
+      const next = document.createElement('button');
+      next.type = 'button';
+      next.className = 'btn quick-next';
+      next.textContent = c.cur < c.questions.length-1 ? '다음 문제 →' : '결과 보기';
+      next.onclick = () => ($('#cbt-next') || $('#cbt-submit-inline')).click();
+      result.querySelector('h3').append(next);
+    }
+    markAnswers(result);
+    if (userAction) {
+      result.focus({ preventScroll:true });
+      const rect = result.getBoundingClientRect();
+      if (rect.top + Math.min(300,innerHeight * .44) > innerHeight || rect.top < $('.exam-bar').getBoundingClientRect().bottom) {
+        result.scrollIntoView({block:'start',behavior:'instant'});
+      }
+    }
   }
 
   function updateResponse(c) {
-    const selected = c.answers[c.cur];
+    const selected = c.answers[c.cur] ?? c.pending[c.cur];
     const marked = Boolean(c.bookmarks[c.cur]);
     const flag = $('#cbt-bm');
     flag.classList.toggle('mark-on', marked);
@@ -1797,7 +1905,9 @@
     });
     const cell = $('.omr-cell.cur');
     cell.classList.toggle('mark', marked);
-    cell.classList.toggle('ans', selected !== undefined);
+    cell.classList.remove('ans','unconfirmed','right','wrong');
+    const state = cellState(c,c.cur);
+    if (state) cell.classList.add(...state.split(' '));
     cell.setAttribute('aria-label', answerLabel(c, c.cur));
     updateTally(c);
   }
@@ -1807,31 +1917,27 @@
     const remaining = c.questions.length - count;
     const picked = c.answers[c.cur];
     const response = $('#current-pick');
-    const label = picked === undefined ? '미답' : c.set.basic
-      ? (picked === c.questions[c.cur].answer ? '정답 ' : '오답 · 답 ') + CIRC[c.questions[c.cur].answer]
+    const label = c.pending[c.cur] != null ? `${c.pending[c.cur]+1}번 · 제출 전` : picked === undefined ? '미답' : c.set.basic
+      ? (picked === c.questions[c.cur].answer ? '정답 ' : '오답 · 정답 ') + CIRC[c.questions[c.cur].answer]
       : `${picked + 1}번 선택`;
     if (response.textContent !== label) response.textContent = label;
     $('#remaining').textContent = `미답 ${remaining}`;
     $('#answer-tally').textContent = `답변 ${count} · 미답 ${remaining}`;
     $('#answer-progress').value = count;
+    $('.exam-track').value = count;
     $('#flag-tally').textContent = `★ 검토 ${Object.values(c.bookmarks).filter(Boolean).length}`;
   }
 
-  function submitCbt(timeout=false) {
-    if (!ACTIVE_CBT || ACTIVE_CBT.submitted || (ACTIVE_CBT.set.bank && !examAccess.check())) return;
+  function submitCbt() {
+    if (!ACTIVE_CBT || ACTIVE_CBT.submitted || ((ACTIVE_CBT.set.bank || ACTIVE_CBT.set.slot) && !examAccess.check())) return;
     window.removeEventListener('beforeunload', warnOnUnload);
     const c = ACTIVE_CBT;
     c.submitted = true;
-    stopClock();
 
     const total = c.questions.length;
     const correct = c.questions.filter((q, i) => c.answers[i] === q.answer).length;
     const blank = total - Object.keys(c.answers).length;
     c.result = { total, correct, blank, score: Math.round(correct * 100 / total) };
-    if (c.until) {
-      c.result.timeout = timeout || Date.now()>=c.until;
-      c.result.seconds = Math.min(1800,Math.max(0,1800-Math.ceil((c.until-Date.now())/1000)));
-    }
     c.onlyWrong = correct < total;
     if (c.set.bank) engineer.record(c);
     c.entry = ++resultSequence;
@@ -1878,6 +1984,7 @@
           <span>오답 ${r.total - r.correct - r.blank} · 미답 ${r.blank}</span>
           ${c.set.provisional ? '<span>가답안 기준</span>' : ''}
         </div>
+        ${c.set.subject === LAW ? '<p class="exam-example">출제 당시 법령 기준입니다. 현행 규정과 다를 수 있습니다.</p>' : ''}
         ${c.set.bank ? engineer.summary(c, esc) : ''}
         <div class="result-actions">
           ${lessonActions(c.set.lesson)}
@@ -1903,7 +2010,7 @@
           return `
             <article class="q-card" data-review-item="${i}" data-exam-question="${q.id}" tabindex="-1" aria-label="${q.qnum}번 ${state}">
               <div class="q-meta">
-                <span><strong>${q.qnum}번</strong> · <strong class="${ok ? 'correct' : picked === undefined ? '' : 'incorrect'}">${state}</strong></span>
+                <span class="review-verdict"><strong>${q.qnum}번</strong>${picked === undefined ? '<span>미답</span>' : verdict(ok)}</span>
                 ${c.bookmarks[i] ? '<strong class="review-flag">★ 검토 표시</strong>' : ''}
               </div>
               ${examQuestion(q, picked, true)}
@@ -1916,6 +2023,8 @@
     `;
     observeExamMedia(app);
 
+    penObserver.disconnect();
+    markAnswers(app);
     $('.result-title').append(topBtn);
     $('.review-jump')?.addEventListener('click', e => {
       const jump = e.target.closest('[data-jump]');
@@ -2065,6 +2174,7 @@
       return;
     }
     overflowObserver.disconnect();
+    penObserver.disconnect();
     if (topBtn.parentNode !== document.body) document.body.append(topBtn);
     hideTooltip();
     window.scrollTo(0, 0);
@@ -2074,7 +2184,7 @@
     const params = new URLSearchParams(qs || '');
 
     if (path === 'cbt') {
-      if ((params.get('book') === '1' || lessonRef(params.get('basic'))) && !examAccess.check()) {
+      if ((params.get('book') === '1' || lessonRef(params.get('basic')) || annualRef(params.get('annual'))) && !examAccess.check()) {
         showExamGate();
         return;
       }
@@ -2106,11 +2216,11 @@
     applyPrefs();
     try {
       const [curriculum, glossary, quizzes, examIds, source] = await Promise.all([
-        fetch('./data/curriculum.json?v=4.5.3').then((r) => r.json()),
-        fetch('./data/glossary.json?v=4.5.3').then((r) => r.json()),
-        fetch('./data/section_quizzes.json?v=4.5.3').then((r) => r.json()),
-        fetch('./data/exam-ids.json?v=4.5.3').then((r) => r.json()),
-        fetch('./data/emphasis.json?v=4.5.3').then(r => r.ok ? r.json() : null).catch(() => null),
+        fetch('./data/curriculum.json?v=4.5.4').then((r) => r.json()),
+        fetch('./data/glossary.json?v=4.5.4').then((r) => r.json()),
+        fetch('./data/section_quizzes.json?v=4.5.4').then((r) => r.json()),
+        fetch('./data/exam-ids.json?v=4.5.4').then((r) => r.json()),
+        fetch('./data/emphasis.json?v=4.5.4').then(r => r.ok ? r.json() : null).catch(() => null),
       ]);
       DB = { curriculum, glossary, quizzes, cbtSets: [], emphasis: indexEmphasis(source, examIds) };
       buildGlossaryMatcher(glossary);

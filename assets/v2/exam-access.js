@@ -99,6 +99,19 @@ const examAccess = (() => {
     return sets;
   }
 
+  // Same owner-only encryption as a locked draft, with a separate context
+  // bound to this sitting. No paper or answer is saved to browser storage.
+  async function annual(slot) {
+    if (!check() || !Number.isInteger(slot) || slot < 1501 || slot > 1512) throw Error('slot');
+    const run = generation;
+    const blob = await signed(activeKey, [slot], inflight.signal);
+    if (!check() || run !== generation || blob.byteLength < 28) throw Error('packet');
+    const packet = { iv: encode(blob.slice(0, 12)), body: encode(blob.slice(12)) };
+    const set = await progress(packet, 'si-annual-v1:' + slot, true);
+    if (!check() || run !== generation || set.slot !== slot || set.questions?.length !== 20) throw Error('packet');
+    return set;
+  }
+
   // The signed slot list selects the encrypted catalog or one batch of images.
   // Binding each packet to its own slot prevents swaps, truncation and reordering.
   async function packets(list) {
@@ -124,12 +137,13 @@ const examAccess = (() => {
     return result;
   }
 
-  function gate(app, show, close) {
+  function gate(app, show, close, book = false) {
     const saved = read(storageKey);
     const run = ++generation;
     app.className = 'app-main exam-list';
     app.innerHTML = `<form class="exam-gate" autocomplete="off">
-      <h1 class="hero-title">모의고사 잠금 해제</h1>
+      <h1 class="hero-title">${book ? '정보보안기사' : '모의고사 잠금 해제'}</h1>
+      ${book ? '<p class="exam-info">본편 1,200제 · 부록 300제</p>' : ''}
       <p>${saved ? '이 기기에 등록한 열쇠를 사용합니다.' : '처음에는 개인 열쇠 파일과 비밀번호가 필요합니다.'}</p>
       <div id="exam-file-row" ${saved ? 'hidden' : ''}>
         <label>개인 열쇠 (.sikey)<input type="file" id="exam-file" accept=".sikey" ${saved ? '' : 'required'}></label>
@@ -139,6 +153,7 @@ const examAccess = (() => {
         pattern="[0-9]{4}" maxlength="4" required placeholder="숫자 4자리"></label>
       <button class="btn btn-primary" type="submit">잠금 해제</button>
       <p class="exam-info" role="status" aria-live="polite"></p>
+      <a href="#/cbt">모의고사 목록으로</a>
       ${saved ? '<button type="button" id="exam-forget" class="btn">이 기기에서 열쇠 지우기</button>' : ''}
     </form>`;
     const form = app.querySelector('form'), status = form.querySelector('[role=status]');
@@ -147,7 +162,7 @@ const examAccess = (() => {
     (saved ? pin : file).focus({ preventScroll: true });
     form.querySelector('#exam-forget')?.addEventListener('click', () => {
       if (!confirm('저장된 열쇠를 지울까요? 다음에는 원본 열쇠 파일이 필요합니다. 문제와 풀이 기록은 그대로 남습니다.')) return;
-      if (save(storageKey, null)) gate(app, show, close);
+      if (save(storageKey, null)) gate(app, show, close, book);
       else status.textContent = '브라우저 저장소 설정을 확인하세요.';
     });
     form.addEventListener('submit', async event => {
@@ -214,5 +229,5 @@ const examAccess = (() => {
     const cipher = storageCipher;
     return (data, id, decrypt) => progress(data,id,decrypt,cipher);
   }
-  return { gate, lock, progress, writer, check, packets };
+  return { gate, lock, progress, writer, check, packets, annual };
 })();

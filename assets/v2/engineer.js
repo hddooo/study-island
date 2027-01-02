@@ -14,19 +14,32 @@ const engineer = (() => {
   const fail = msg => { throw new Error(msg); };
   const session = new Map();
   let data, active = 0, revision = 0, urls = [], pending = Promise.resolve();
-  let catalog, catalogRun = 0, source = 'mock';
+  let catalog, catalogRun = 0, source = 'full', paperIndex = 0;
+  const ranges = [
+    ['upper','상','정보보호개요 ~ 시스템 보안'],
+    ['lower','하','네트워크 보안 ~ 정보보호법규'],
+    ['full','전체','5과목 × 20문항']
+  ];
+  const inRange = (q,code) => code === 'full' || (code === 'upper' ? q.section <= 18 : q.section >= 19);
   function release() {
     for (const url of urls) URL.revokeObjectURL(url);
     urls = [];
   }
-  function clear() {
+  // Keep unsaved grades in this tab across a manual lock. Only opaque
+  // results and the exposure ledger are sealed; scans and keys are discarded.
+  let heldProgress;
+  function clear(cipher) {
+    const transient = [...session].filter(([,book])=>!book.saved && !book.saveError);
+    if (transient.length && cipher) {
+      heldProgress = examAccess.progress(transient, 'si-exam-tab-v1', false, cipher).catch(()=>null);
+    }
     revision++;
     catalogRun++;
     release();
     session.clear();
     catalog = data = ledger = null;
-    source = 'mock';
-    active = 0;
+    source = 'full';
+    paperIndex = active = 0;
   }
   function crop(x) {
     if (!x || !hex(x.sha256) || !range(x.size,32,500000) || !range(x.width,1,4096) || !range(x.height,1,6000) ||
@@ -55,6 +68,7 @@ const engineer = (() => {
         explanationPage, endExplanation, stem:'원문 문제와 보기', choices:[1,2,3,4], exp:'',
         sourceLabel:`${volumes[volume]} · ${subjects[subject]} · 원문 ${number}번 · PDF ${page}${endPage > page ? '–'+endPage : ''}쪽`,
         reviewTarget:/^s\d\d-(?:\d{1,2}|notes)$/.test(target) ? target : '',
+        section:Number(/^s(\d\d)(?:-|$)/.exec(target)?.[1]) || 0,
         topic, tier:item.tier, frequent:item.frequent === true, variant:item.variant,
         tip:item.tip, status:item.status, refs:(item.refs || []).map(k=>refs[k]).filter(Boolean),
       };
@@ -66,6 +80,31 @@ const engineer = (() => {
     const digest = await hash(new TextEncoder().encode(JSON.stringify(identity)));
     return { volume, questions, key:'si_exam_book_v1_' + source + '_' + digest, results:{}, scores:[], saved:false, saveError:false };
   }
+  // Keep the printed subject of every item. Deal related items across rounds,
+  // then rotate through the rest in book order to avoid clustering chapters.
+  function fullPapers(questions) {
+    const columns = subjects.slice(1).map((_, i) => questions.filter(q => q.subject === i + 1));
+    const count = Math.floor(Math.min(...columns.map(column => column.length)) / 20);
+    const papers = Array.from({length:count}, () => []);
+    for (const column of columns) {
+      const families = new Map();
+      for (const q of column.slice().sort((a,b) => Number(!!a.status) - Number(!!b.status))) {
+        if (!families.has(q.variant)) families.set(q.variant, []);
+        families.get(q.variant).push(q);
+      }
+      const groups = Array.from(families.values());
+      const chosen = groups.map(group => group[0]);
+      for (let i = 1; chosen.length < count * 20; i++) {
+        for (const group of groups) if (group[i]) chosen.push(group[i]);
+      }
+      const keep = new Set(chosen.slice(0, count * 20));
+      const order = groups.flatMap(group => group.filter(q => keep.has(q)));
+      order.forEach((q, i) => papers[i % count].push(q));
+    }
+    return papers;
+  }
+
+
   async function loadCatalog() {
     const generation = catalogRun;
     const [bytes] = await examAccess.packets([0]);
@@ -76,7 +115,7 @@ const engineer = (() => {
     if (slots.size !== 1500 || generation !== catalogRun || !examAccess.check()) fail('stopped');
     const home = books[0], byNumber = new Map(home.questions.map(q=>[q.number,q]));
     const modes = Object.fromEntries(books.map((book,i)=>[String(i),book]));
-    for (const name of ['mock','basic']) {
+    for (const name of ['mock','basic',...ranges.map(([code])=>code)]) {
       modes[name] = { ...home, key:home.key + '_' + name + '_v1', results:{}, scores:[] };
     }
     const related = new Map(), plans = new Map(), plan = index.plan || {};
@@ -108,8 +147,22 @@ const engineer = (() => {
     for (const rounds of plans.values()) {
       if (rounds.some(g=>g.some(q=>!unique.has(q.variant)) || new Set(g.map(q=>q.variant)).size!==20)) fail('invalid');
     }
+    const papers = fullPapers(home.questions);
+    const full = papers.flat();
+    if (new Set(full.map(q => q.id)).size !== full.length ||
+        papers.some(g => g.length !== 100 || subjects.slice(1).some((_,i) =>
+          g.filter(q => q.subject === i+1).length !== 20))) fail('invalid');
+    if (home.questions.some(q=>!range(q.section,1,43))) fail('invalid');
+    for (const [code] of ranges) modes[code].questions = full.filter(q=>inRange(q,code));
     modes.basic.questions = home.questions.filter(q=>used.has(q));
     modes.mock.questions = Array.from(pool.values()).flat();
+    if (heldProgress) {
+      const savedTab = heldProgress;
+      const rows = await examAccess.progress(await savedTab,'si-exam-tab-v1',true).catch(()=>[]);
+      if (generation!==catalogRun || !examAccess.check()) fail('stopped');
+      if (savedTab === heldProgress) heldProgress = null;
+      for (const [key,item] of rows) session.set(key,item);
+    }
     for (const book of Object.values(modes)) {
       book.saved = stored('si_exam_save_v1') === 'yes' ||
         (!stored('si_exam_save_v1') && !!stored('si_exam_key_v1'));
@@ -131,7 +184,7 @@ const engineer = (() => {
       }
     }
     ledger=seen;
-    return { modes, related, plans, pool };
+    return { modes, related, plans, pool, papers };
   }
   function open() {
     const generation = catalogRun;
@@ -319,9 +372,6 @@ const engineer = (() => {
       Object.assign(target.results,saved.results);
     } catch { if (ledger===target && examAccess.check()) target.saveError=true; }
   }
-  function timeText(seconds) {
-    return Math.floor(seconds/60)+'분 '+String(seconds%60).padStart(2,'0')+'초';
-  }
   function previousScores(book, subject, esc) {
     return [true,false].map(first=>{
       const rows = book.scores.filter(row=>Boolean(row.first)===first && (row.subject??0)===subject);
@@ -330,7 +380,7 @@ const engineer = (() => {
       const name=first?'첫 풀이':'반복 연습';
       return `<details class="bank-types"><summary>${name} ${rows.length}회 · 최근 ${last.score}점</summary>
         ${first?`<p>80점 이상 ${rows.filter(x=>x.score>=80).length}회 · 90점 이상 ${rows.filter(x=>x.score>=90).length}회</p>`:''}
-        ${rows.map(row=>`<p>${esc(new Date(row.at).toLocaleDateString('ko-KR'))} · ${row.score}점 <span>${timeText(row.seconds || 0)} · 오답 ${row.total-row.correct-row.blank} · 미답 ${row.blank}</span></p>`).join('')}</details>`;
+        ${rows.map(row=>`<p>${row.number ? Number(row.number)+'회차 · ' : ''}${esc(new Date(row.at).toLocaleDateString('ko-KR'))} · ${row.score}점 <span>오답 ${row.total-row.correct-row.blank} · 미답 ${row.blank}</span></p>`).join('')}</details>`;
     }).join('');
   }
 
@@ -356,8 +406,8 @@ const engineer = (() => {
     let entry;
     if (session.set.exam && !session.set.retry) {
       const { score, blank, total, correct } = session.result;
-      entry = { score, blank, total, correct, at:Date.now(), seconds:session.result.seconds,
-        first:session.set.first===true, subject:session.set.subject };
+      entry = { score, blank, total, correct, at:Date.now(),
+        first:session.set.first===true, subject:session.set.subject, number:session.set.number || undefined };
       book.scores = keepScores([entry,...book.scores]);
     }
     save(book,changed,entry);
@@ -411,9 +461,10 @@ const engineer = (() => {
       type[session.answers[i] === q.answer ? 0 : session.answers[i] == null ? 2 : 1]++;
       types.set(key,type);
     });
-    const timed = session.until ? `<p class="exam-info" id="timed-outcome">${session.set.first?'첫 풀이':'반복 연습'} · ${timeText(session.result.seconds)}${session.result.timeout?' · 시간 종료':''} · 1문항 5점</p>` : '';
+    const attempt = session.set.exam && !session.set.retry ?
+      `<p class="exam-info">${session.set.first ? '첫 풀이' : '반복 연습'}${session.set.number && !session.set.first ? ' · 이전에 본 문항이나 유사 유형 포함' : ''}</p>` : '';
     const caution = session.questions.filter(q=>q.status).length;
-    return `${timed}${caution?`<p class="bank-alert">인쇄 답 기준으로 채점했습니다. 해설에 주의사항이 있는 문항 ${caution}개를 확인하세요.</p>`:''}
+    return `${attempt}${caution?`<p class="bank-alert">인쇄 답 기준으로 채점했습니다. 해설에 주의사항이 있는 문항 ${caution}개를 확인하세요.</p>`:''}
       <details class="bank-types"><summary>유형별 결과</summary>
       ${Array.from(types, ([k,v]) => `<p>${esc(k)} <span>정답 ${v[0]} · 오답 ${v[1]} · 미답 ${v[2]}</span></p>`).join('')}
       </details><p id="bank-save-status" role="status">${data.saved && !data.saveError ?
@@ -461,26 +512,32 @@ const engineer = (() => {
     if (!live()) return;
     await refreshLedger();
     if (!live()) return;
-    const { modes, plans, related, pool } = vault;
+    const { modes, plans, related, pool, papers } = vault;
     const modesList = [
+      ['full',`본편 1,200제 · 교재 모의 ${papers.length}회`],
       ['mock','실전 모의고사 · 응용·심화'],
       ['0','본편 전체 · 원문 번호순'],
       ...volumes.slice(1).map((v,i)=>[String(i+1),v]),
       ['basic','소주제 기초 · 오답·미답'],
-    ].filter(([code])=>code !== 'mock' || plans.size);
+    ].filter(([code])=>(code !== 'full' || papers.length) && (code !== 'mock' || plans.size));
     if (lesson) source = 'basic';
-    else if (practice) { source = 'mock'; active = 0; }
     else if (draft) source = Object.keys(modes).find(k=>modes[k].key === draft.key) || '0';
-    if (!modesList.some(([name])=>name === source)) source = '0';
-    const book = data = modes[source];
+    else if (practice) { source = practice; active = 0; }
+    const complete = papers.length > 0 && ranges.some(([k])=>k === source);
+    if (!complete && !modesList.some(([name])=>name === source)) source = '0';
+    let book = data = modes[source];
     const basic = source === 'basic', exam = source === 'mock', appendix = book.volume > 0;
+    if (complete) {
+      active = 0;
+      if (draft) paperIndex = Math.max(0, papers.findIndex(g=>g.some(q=>q.id===draft.ids[0])));
+    }
     // Appendix-only "whole" option keeps the paper's original numbering.
     const whole = 6;
     const groups = subject => exam ? plans.get(subject) || [] : basic ? [] :
       appendix && subject === whole ? [book.questions.slice().sort((a,b)=>a.number-b.number)] : sets(book.questions,subject);
     if (source === 'mock' && !groups(active).length) active = [...plans.keys()].find(k=>groups(k).length) || 0;
     if (source === 'basic' || (active===6 && !appendix)) active = 0;
-    const canSave = !book.saveError;
+    const canSave = complete ? ranges.every(([code])=>!modes[code].saveError) : !book.saveError;
     let loading = false;
     const busy = disabled => {
       loading = disabled;
@@ -488,19 +545,20 @@ const engineer = (() => {
         control.disabled = disabled || (control.id === 'bank-save' && !canSave);
       }
     };
-    const heading = exam ? '과목별 20문항 · 종합은 각 과목 4문항' : basic ? '기초 확인에서 틀렸거나 답하지 않은 문제를 다시 풉니다.' :
+    const heading = complete ? '' : exam ? '과목별 20문항 · 종합은 각 과목 4문항' : basic ? '기초 확인에서 틀렸거나 답하지 않은 문제를 다시 풉니다.' :
       appendix ? '회차 원문 100문항 · 과목별로는 20문항' : '본편 1,200문항 · 과목별 원문 번호순';
     status.textContent = heading;
-    options.innerHTML = `<label>문제 선택<select id="bank-volume">${modesList.map(([k,v])=>`<option value="${k}" ${source === k ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select></label>
-      <label>과목<select id="bank-subject">${subjects.map((s,i)=>`<option value="${i}" ${active === i ? 'selected' : ''}>${!i && basic ? '전체 과목' : s}${i || basic ? '' : ' · 과목별 4문항'}</option>`).join('')}${appendix?`<option value="${whole}" ${active===whole?'selected':''}>회차 전체 · 100문항</option>`:''}</select></label>
+    options.innerHTML = `<label class="bank-source"><span>문제 선택</span><select id="bank-volume">${modesList.map(([k,v])=>`<option value="${k}" ${(complete ? 'full' : source) === k ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select></label>
+      <label${complete ? ' hidden' : ''}>과목<select id="bank-subject">${subjects.map((s,i)=>`<option value="${i}" ${active === i ? 'selected' : ''}>${!i && basic ? '전체 과목' : s}${i || basic ? '' : ' · 과목별 4문항'}</option>`).join('')}${appendix?`<option value="${whole}" ${active===whole?'selected':''}>회차 전체 · 100문항</option>`:''}</select></label>
       <div id="bank-batches"></div>
       <label class="exam-remember"><input id="bank-save" type="checkbox" ${book.saved ? 'checked' : ''}
       ${canSave ? '' : 'disabled'}> 이 브라우저에 진도·오답 암호화 저장</label>
       <p role="status" class="exam-info" id="bank-save-status">${canSave ? '' : '기존 기록을 읽지 못했습니다. 덮어쓰지 않고 이 탭에서만 풉니다.'}</p>`;
+    options.classList.toggle('paper-options',complete);
     const volume = options.querySelector('#bank-volume');
     volume.onchange = () => {
       source = volume.value;
-      active = +source > 0 ? 1 : 0;
+      active = +source > 0 ? whole : 0;
       render(root,start,esc,null).then(()=>root.querySelector('#bank-volume')?.focus({preventScroll:true}));
     };
     if (draft && draft.key === book.key) {
@@ -522,21 +580,26 @@ const engineer = (() => {
       try { localStorage.setItem('si_exam_save_v1',allow ? 'yes' : 'no'); } catch { /* checked on save */ }
       for (const v of Object.values(modes)) if (!v.saveError) v.saved = allow;
       if (!ledger.saveError) { ledger.saved=allow; save(ledger); }
-      if (exam) draw();
+      if (exam || complete) draw();
       options.querySelector('#bank-save-status').textContent = allow ? '이 기기에서만 확인할 수 있습니다.' : '이후 진도만 저장하지 않습니다. 이전 기록은 유지됩니다.';
       save(book);
     };
 
     async function begin(list, title, resume, unit, retry=false, first=false) {
       if (!live() || loading || !list.length ||
-          (list.length > 20 && !(appendix && list.length === 100 && !retry))) return;
+          (list.length > 20 && !(appendix && list.length === 100 && !retry) && !(complete && list.length <= 100))) return;
       busy(true);
       status.textContent = '문제와 해설을 확인하고 있습니다.';
       try {
         release();
-        if (first) {
+        if (complete || first) {
           await refreshLedger();
           if (!live()) return;
+        }
+        if (complete && !resume && !retry) {
+          first = !!ledger && !ledger.saveError && list.every(q=>!ledger.results[q.variant])
+            && new Set(list.map(q=>q.variant)).size === list.length;
+        } else if (exam && first) {
           list = unexposed(pool,active).fresh;
           if (list.length!==20) {
             busy(false);
@@ -546,16 +609,75 @@ const engineer = (() => {
           }
         }
         const questions = await mediaBatch(list,live,(done,total)=>{
-          status.textContent = `문제와 해설을 확인하고 있습니다. ${done}/${total}${total>20?' · 과목별 20문항씩도 풀 수 있습니다.':''}`;
+          status.textContent = `문제와 해설을 확인하고 있습니다. ${done}/${total}${total>20 && appendix?' · 과목별 20문항씩도 풀 수 있습니다.':''}`;
         });
         if (!live()) return;
-        start({ title, bank:true, basic, exam, retry, first:resume?.first ?? first, subject:resume?.subject ?? active,
+        const number = complete && !retry ? paperIndex + 1 : 0;
+        const step = complete && source !== 'full';
+        start({ title, bank:true, basic:basic || step, step, exam:exam || complete, number, retry, first:resume?.first ?? first, subject:resume?.subject ?? active,
           lesson:unit, questions, key:book.key },resume);
       } catch(e) {
         if (live()) { release(); busy(false); status.textContent = message(e); }
       }
     }
+    // The same printed ID has independent grades per range, but exposure to
+    // that ID (and its close variants) is shared across every practice mode.
+    function drawRanges() {
+      const pane = batches.querySelector('#paper-detail');
+      const n = paperIndex + 1;
+      const blocks = ranges.map(([code,name,desc]) => {
+        const items = papers[paperIndex].filter(q=>inRange(q,code));
+        const mode = modes[code];
+        const done = items.filter(q=>mode.results[q.id]?.answered).length;
+        const scores = mode.scores.filter(row=>row.number===n);
+        const wrong = items.filter(q=>mode.results[q.id] && mode.results[q.id].pick !== q.answer);
+        return { code,name,desc,items,done,scores,wrong };
+      });
+      pane.innerHTML = `<h2 aria-live="polite">${n}회차 <span>풀이 범위</span></h2>
+        <div class="book-ranges">${blocks.map(({code,name,desc,items,done,scores})=>
+          `<button type="button" data-range="${code}" ${code==='full'?'id="bank-start"':''} ${!items.length?'disabled':''}>
+            <span class="range-line"><strong>${name}</strong><span>${items.length}문항</span></span>
+            <span class="range-desc">${desc}</span>
+            <span class="range-action">${code==='full'?'한 번에 채점':'한 문제씩 채점'} <span aria-hidden="true">→</span></span>
+            ${scores.length || done ? `<span class="range-tried">${scores.length?'최근 '+scores[0].score+'점 · ':''}${done}/${items.length} 응답</span>` : ''}
+          </button>`).join('')}</div>
+        <p class="paper-foot">본편에서 구성한 모의고사입니다. 원문 번호는 겹치지 않으며 비슷한 유형이 포함됩니다.</p>
+        ${blocks.map(({code,name,wrong,scores})=> !wrong.length && !scores.length ? '' : `<div class="range-record">
+          <strong>${name}</strong>
+          ${[true,false].map(first=>{
+            const rows = scores.filter(x=>Boolean(x.first)===first);
+            return rows.length ? `<span>${first?'첫 풀이':'반복 '+rows.length+'회'} · ${rows[0].score}점</span>` : '';
+          }).join('')}
+          ${wrong.length?`<button type="button" class="btn" data-correct="${code}">오답·미답 ${wrong.length}개 다시 풀기</button>`:''}
+        </div>`).join('')}`;
+      pane.onclick = e => {
+        const btn = e.target.closest('button');
+        if (!btn || loading) return;
+        const retry = !!btn.dataset.correct;
+        const block = blocks.find(item=>item.code===(btn.dataset.range || btn.dataset.correct));
+        if (!block) return;
+        source = block.code;
+        book = data = modes[source];
+        const items = retry ? block.wrong : block.items;
+        begin(items, `교재 모의 ${n}회차 · ${block.name}${retry?' 오답·미답':''}`, null, null, retry);
+      };
+    }
     function draw() {
+      if (complete) {
+        batches.innerHTML = `<div class="round-picker" role="group" aria-label="교재 모의 회차">
+          ${papers.map((_,i)=>`<button type="button" data-paper="${i}" aria-pressed="${paperIndex===i}">${i+1}회차</button>`).join('')}
+        </div><div id="paper-detail"></div>`;
+        const picker = batches.querySelector('.round-picker');
+        picker.onclick = e => {
+          const btn = e.target.closest('[data-paper]');
+          if (!btn || loading) return;
+          paperIndex = +btn.dataset.paper;
+          for (const b of picker.children) b.setAttribute('aria-pressed',String(b === btn));
+          drawRanges();
+        };
+        drawRanges();
+        return;
+      }
       const rounds = groups(active);
       const next = exam ? unexposed(pool,active) : null;
       const normal = !!next?.fresh.length;
@@ -571,8 +693,7 @@ const engineer = (() => {
             normal? `새 문항 ${next.left}개 남음 · 첫 풀이 20문항 가능`:
             `새 문항 ${next.left}개 남음 · ${active?'20문항 미만':'과목별 4문항 부족'}으로 반복 연습만 가능합니다.`}</p>
           ${!active && next.valid ? `<small>${next.counts.map((n,i)=>['시스템','네트워크','응용','일반','관리·법규'][i]+' '+n).join(' · ')}</small>` : ''}
-          <details><summary>첫 풀이 기준 · 30분</summary>
-            <p>필기 100문항 150분을 20문항으로 환산한 연습 시간입니다. 잠금 중에도 시간은 흐릅니다.</p>
+          <details><summary>첫 풀이 기준</summary>
             <p>본편 후반부의 응용·심화 문제 중 ${book.saved?'이 브라우저':'이 탭'}에서 본 문제와 유사 후보를 뺍니다. 다른 기기나 종이책에서 본 내역은 알 수 없습니다.</p>
             <p>첫 풀이와 반복 연습 점수는 따로 기록합니다. 16개는 80점, 18개는 90점입니다.</p>
           </details>
