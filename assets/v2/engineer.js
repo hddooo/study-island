@@ -2,6 +2,9 @@
    possession. Browser memory holds the open catalog and the current set only. */
 const engineer = (() => {
   'use strict';
+  const sync = typeof studySync === 'undefined' ? null : studySync;
+  const view = book => sync?.view(book) || book;
+  const unseen = q => !ledger.results[q.variant] && !sync?.seen(q.variant);
   const label = '정보보안기사';
   const subjects = ['종합 연습', '시스템 보안', '네트워크 보안', '어플리케이션 보안', '정보보안 일반', '정보보안 관리 및 법규'];
   const volumes = ['본편', '2026년 부록 1회', '2026년 부록 2회', '2026년 부록 4회'];
@@ -184,6 +187,7 @@ const engineer = (() => {
       }
     }
     ledger=seen;
+    sync?.bind(modes);
     return { modes, related, plans, pool, papers };
   }
   function open() {
@@ -334,8 +338,8 @@ const engineer = (() => {
     if (changes.length) save(ledger,changes);
   }
   function unexposed(pool, subject) {
-    if (!ledger || ledger.saveError) return {fresh:[], left:0, valid:false, counts:[]};
-    const groups = subjects.slice(1).map((_,i)=>pool.get(i+1).filter(q=>!ledger.results[q.variant]));
+    if (!ledger || ledger.saveError || (sync && !sync.ready())) return {fresh:[], left:0, valid:false, counts:[]};
+    const groups = subjects.slice(1).map((_,i)=>pool.get(i+1).filter(unseen));
     const counts = groups.map(rows=>rows.length);
     const take = subject ? 20 : 4;
     const lanes = subject ? [groups[subject-1]] : groups;
@@ -374,7 +378,7 @@ const engineer = (() => {
   }
   function previousScores(book, subject, esc) {
     return [true,false].map(first=>{
-      const rows = book.scores.filter(row=>Boolean(row.first)===first && (row.subject??0)===subject);
+      const rows = view(book).scores.filter(row=>Boolean(row.first)===first && (row.subject??0)===subject);
       if (!rows.length) return '';
       const last=rows[0];
       const name=first?'첫 풀이':'반복 연습';
@@ -408,6 +412,7 @@ const engineer = (() => {
       const { score, blank, total, correct } = session.result;
       entry = { score, blank, total, correct, at:Date.now(),
         first:session.set.first===true, subject:session.set.subject, number:session.set.number || undefined };
+      if (session.syncRun) entry.run=session.syncRun;
       book.scores = keepScores([entry,...book.scores]);
     }
     save(book,changed,entry);
@@ -431,8 +436,9 @@ const engineer = (() => {
     const rows = vault.related.get(topic) || [];
     const seen = new Set(), wrong = new Set(), review = new Map();
     for (const book of Object.values(vault.modes)) {
+      const {results}=view(book);
       for (const q of book.questions) {
-        const result = book.results[q.id];
+        const result = results[q.id];
         if (!result || !q.topic) continue;
         const id = book.volume + '/' + q.id;
         if (review.get(id)?.at > (result.at || 0)) continue;
@@ -467,7 +473,7 @@ const engineer = (() => {
     return `${attempt}${caution?`<p class="bank-alert">인쇄 답 기준으로 채점했습니다. 해설에 주의사항이 있는 문항 ${caution}개를 확인하세요.</p>`:''}
       <details class="bank-types"><summary>유형별 결과</summary>
       ${Array.from(types, ([k,v]) => `<p>${esc(k)} <span>정답 ${v[0]} · 오답 ${v[1]} · 미답 ${v[2]}</span></p>`).join('')}
-      </details><p id="bank-save-status" role="status">${data.saved && !data.saveError ?
+      </details><p id="bank-save-status" role="status">${sync?.enabled() ? '동기화 상태는 모의고사 목록에서 확인할 수 있습니다.' : data.saved && !data.saveError ?
         '이 브라우저에 진도를 암호화해 저장합니다.' : '이 탭에서 잠그거나 새로고침할 때까지 기록이 유지됩니다.'}</p>`;
   }
 
@@ -552,7 +558,7 @@ const engineer = (() => {
       <label${complete ? ' hidden' : ''}>과목<select id="bank-subject">${subjects.map((s,i)=>`<option value="${i}" ${active === i ? 'selected' : ''}>${!i && basic ? '전체 과목' : s}${i || basic ? '' : ' · 과목별 4문항'}</option>`).join('')}${appendix?`<option value="${whole}" ${active===whole?'selected':''}>회차 전체 · 100문항</option>`:''}</select></label>
       <div id="bank-batches"></div>
       <label class="exam-remember"><input id="bank-save" type="checkbox" ${book.saved ? 'checked' : ''}
-      ${canSave ? '' : 'disabled'}> 이 브라우저에 진도·오답 암호화 저장</label>
+      ${canSave ? '' : 'disabled'}> ${sync?.enabled()?'동기화와 별도로 이 브라우저에도 진도·오답 저장':'이 브라우저에 진도·오답 암호화 저장'}</label>
       <p role="status" class="exam-info" id="bank-save-status">${canSave ? '' : '기존 기록을 읽지 못했습니다. 덮어쓰지 않고 이 탭에서만 풉니다.'}</p>`;
     options.classList.toggle('paper-options',complete);
     const volume = options.querySelector('#bank-volume');
@@ -561,9 +567,21 @@ const engineer = (() => {
       active = +source > 0 ? whole : 0;
       render(root,start,esc,null).then(()=>root.querySelector('#bank-volume')?.focus({preventScroll:true}));
     };
+    if (draft?.synced && draft.key!==book.key) {
+      status.textContent='교재 판본이 달라서 이 기록을 불러오지 않았습니다.';
+      return;
+    }
     if (draft && draft.key === book.key) {
       const queue = draft.ids.map(id=>book.questions.find(q=>q.id===id));
+      if (draft.synced && !queue.every(Boolean)) {
+        status.textContent='교재 문항이 달라서 이 기록을 불러오지 않았습니다.';
+        return;
+      }
       if (queue.every(Boolean)) {
+        if (draft.synced) {
+          active=draft.subject;
+          return begin(queue,draft.title,draft,draft.lesson,draft.retry);
+        }
         const resume = document.createElement('button');
         resume.type = 'button';
         resume.className = 'btn btn-primary';
@@ -581,7 +599,8 @@ const engineer = (() => {
       for (const v of Object.values(modes)) if (!v.saveError) v.saved = allow;
       if (!ledger.saveError) { ledger.saved=allow; save(ledger); }
       if (exam || complete) draw();
-      options.querySelector('#bank-save-status').textContent = allow ? '이 기기에서만 확인할 수 있습니다.' : '이후 진도만 저장하지 않습니다. 이전 기록은 유지됩니다.';
+      options.querySelector('#bank-save-status').textContent = sync?.enabled() ?
+        (allow ? '이 브라우저에 별도 저장을 켰습니다.' : '별도 저장을 껐습니다. 동기화는 계속됩니다.') : allow ? '이 기기에서만 확인할 수 있습니다.' : '이후 진도만 저장하지 않습니다. 이전 기록은 유지됩니다.';
       save(book);
     };
 
@@ -597,7 +616,7 @@ const engineer = (() => {
           if (!live()) return;
         }
         if (complete && !resume && !retry) {
-          first = !!ledger && !ledger.saveError && list.every(q=>!ledger.results[q.variant])
+          first = !!ledger && !ledger.saveError && (!sync || sync.ready()) && list.every(unseen)
             && new Set(list.map(q=>q.variant)).size === list.length;
         } else if (exam && first) {
           list = unexposed(pool,active).fresh;
@@ -627,7 +646,7 @@ const engineer = (() => {
       const n = paperIndex + 1;
       const blocks = ranges.map(([code,name,desc]) => {
         const items = papers[paperIndex].filter(q=>inRange(q,code));
-        const mode = modes[code];
+        const mode = view(modes[code]);
         const done = items.filter(q=>mode.results[q.id]?.answered).length;
         const scores = mode.scores.filter(row=>row.number===n);
         const wrong = items.filter(q=>mode.results[q.id] && mode.results[q.id].pick !== q.answer);
@@ -683,9 +702,10 @@ const engineer = (() => {
       const normal = !!next?.fresh.length;
       const full = appendix && active === whole;
       const subset = book.questions.filter(q=>!active || full || q.subject === active);
-      const wrong = subset.filter(q=>book.results[q.id] && book.results[q.id].pick !== q.answer);
-      const tried = subset.filter(q=>book.results[q.id]?.answered).length;
-      const blank = wrong.filter(q=>book.results[q.id].pick < 0).length;
+      const {results}=view(book);
+      const wrong = subset.filter(q=>results[q.id] && results[q.id].pick !== q.answer);
+      const tried = subset.filter(q=>results[q.id]?.answered).length;
+      const blank = wrong.filter(q=>results[q.id].pick < 0).length;
       const types = [...new Set(wrong.map(q=>q.type))];
       batches.innerHTML = `<p class="bank-count">${exam ? '실전 출제분' : full ? '회차 전체' : active ? '선택 과목' : '전체 과목'} · ${tried}/${subset.length}문항 응답 <span>오답 ${wrong.length-blank} · 미답 ${blank}</span></p>
         ${exam ? `<div class="bank-availability">
@@ -694,20 +714,21 @@ const engineer = (() => {
             `새 문항 ${next.left}개 남음 · ${active?'20문항 미만':'과목별 4문항 부족'}으로 반복 연습만 가능합니다.`}</p>
           ${!active && next.valid ? `<small>${next.counts.map((n,i)=>['시스템','네트워크','응용','일반','관리·법규'][i]+' '+n).join(' · ')}</small>` : ''}
           <details><summary>첫 풀이 기준</summary>
-            <p>본편 후반부의 응용·심화 문제 중 ${book.saved?'이 브라우저':'이 탭'}에서 본 문제와 유사 후보를 뺍니다. 다른 기기나 종이책에서 본 내역은 알 수 없습니다.</p>
+            <p>${sync?.enabled() ? '기기 기록과 동기화한 기록에서 본 문제와 비슷한 문항도 제외합니다. 종이책과 미전송 내역은 반영되지 않습니다.' :
+              `본편 후반부의 응용·심화 문제 중 ${book.saved?'이 브라우저':'이 탭'}에서 본 문제와 유사 후보를 뺍니다. 다른 기기나 종이책에서 본 내역은 알 수 없습니다.`}</p>
             <p>첫 풀이와 반복 연습 점수는 따로 기록합니다. 16개는 80점, 18개는 90점입니다.</p>
           </details>
         </div>` : ''}
         ${rounds.length ? `<div class="bank-row">
           <label>회차<select id="bank-round">${normal?'<option value="-1">첫 풀이 · 새 20문항</option>':''}${rounds.map((group,i) => {
-            const n = group.filter(q=>book.results[q.id]?.answered).length;
+            const n = group.filter(q=>results[q.id]?.answered).length;
             const name = appendix && active ? '원문 ' + group[0].number + '–' + group.at(-1).number + '번' : (i+1)+'회';
             return `<option value="${i}">${exam?'반복 ':''}${name} · ${group.length}문항${n ? ' (' + n + '개 응답)' : ''}</option>`;
           }).join('')}</select></label>
           <button type="button" class="btn btn-primary" id="bank-start">문제 풀기</button></div>` :
         `<p class="exam-info">${basic ? '소주제 본문에서 기초 확인을 시작할 수 있습니다.' :
           '이 과목의 실전 20문항을 구성하기에 아직 부족합니다. 본편 전체에서 나머지 문항을 볼 수 있습니다.'}</p>`}
-        ${exam && !book.saved ? '<p class="exam-info">이 탭만 기준으로 합니다. 저장하지 않으면 잠금·새로고침 뒤 이전 문항이 다시 나올 수 있습니다.</p>' : ''}
+        ${exam && !book.saved && !sync?.enabled() ? '<p class="exam-info">이 탭만 기준으로 합니다. 저장하지 않으면 잠금·새로고침 뒤 이전 문항이 다시 나올 수 있습니다.</p>' : ''}
         ${exam ? previousScores(book,active,esc) : ''}
         ${wrong.length ? `<div class="bank-row">
           <label>오답·미답 유형<select id="bank-type"><option value="-1">전체 유형</option>
@@ -716,7 +737,7 @@ const engineer = (() => {
           <button type="button" class="btn" id="bank-retry">다시 풀기</button></div>` : ''}`;
       const round = batches.querySelector('#bank-round');
       if (round) {
-        round.value = normal ? '-1' : String(Math.max(0,rounds.findIndex(g=>g.some(q=>!book.results[q.id]))));
+        round.value = normal ? '-1' : String(Math.max(0,rounds.findIndex(g=>g.some(q=>!results[q.id]))));
         const startButton = batches.querySelector('#bank-start');
         const relabel = () => { if (exam) startButton.textContent = round.value==='-1' ? '첫 풀이 시작' : '반복 연습 시작'; };
         round.onchange = relabel;

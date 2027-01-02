@@ -2,6 +2,7 @@
 (() => {
   'use strict';
 
+  const sync = typeof studySync === 'undefined' ? null : studySync;
   const THEME_KEY = 'si_theme';
   const FS_KEY = 'si_fs';
   const CIRC = ['①', '②', '③', '④'];
@@ -636,7 +637,7 @@
 
   const readingKey = 'si_sections_v1';
   let memoryProgress = { topics:{} }, inMemoryOnly = false;
-  function progress() {
+  function localProgress() {
     if (inMemoryOnly) return memoryProgress;
     try {
       const saved = JSON.parse(localStorage.getItem(readingKey));
@@ -644,8 +645,12 @@
     } catch { /* Reading is still available in a private or restricted tab. */ }
     return memoryProgress;
   }
+  function progress() {
+    const local=localProgress();
+    return sync?.reading(local) || local;
+  }
   function keepProgress(fields) {
-    const state = Object.assign(progress(),fields);
+    const state = Object.assign(localProgress(),fields);
     try { localStorage.setItem(readingKey,JSON.stringify(state)); inMemoryOnly=false; return true; }
     catch { inMemoryOnly=true; return false; }
   }
@@ -754,6 +759,7 @@
 
     const hasBasic = examAccess.check() && basicCounts[id];
     keepProgress({last:id});
+    sync?.read(id);
     const current=document.getElementById(id);
     // Reuse the source figures after their exact, source-relative annotations.
     const figures = $$('.tb-diagram, .os-figure, .tb-ch-body > svg',current);
@@ -796,7 +802,10 @@
       const topics = progress().topics;
       if (action) {
         if (topics[id]===action) delete topics[id]; else topics[id]=action;
-        $('.saved-note',current).textContent=keepProgress({last:id,topics})?'':'저장할 수 없어 이 탭에서만 표시합니다.';
+        const local=localProgress().topics;
+        if (topics[id]) local[id]=topics[id]; else delete local[id];
+        sync?.read(id,topics[id] || '');
+        $('.saved-note',current).textContent=keepProgress({last:id,topics:local})?'':'저장할 수 없어 이 탭에서만 표시합니다.';
       }
       complete.textContent=topics[id]==='done'?'✓ 읽기 완료':'읽기 완료';
       complete.setAttribute('aria-pressed',String(topics[id]==='done'));
@@ -1199,7 +1208,7 @@
     return q.basis ? `<p class="question-basis" id="basis-${q.id}">${esc(q.basis)}</p>` : '';
   }
 
-  // Same-tab practice only. Never use the merged list index as a stored key.
+  // Local practice stays in this tab. Opted-in updates use stable IDs only.
   const practiceAnswers = new Map();
 
   function renderQuizStage(quizzes, body) {
@@ -1265,8 +1274,9 @@
         `풀이 ${solved} / ${quizzes.length} · 정답 ${score}개 (${Math.round(score / solved * 100)}%)`;
     }
 
+    const previous = key => sync ? sync.practicePick(key,practiceAnswers.get(key)) : practiceAnswers.get(key);
     quizzes.forEach((q, qi) => {
-      if (practiceAnswers.has(q.id)) showResult(qi, practiceAnswers.get(q.id));
+      if (previous(q.id)!=null) showResult(qi, previous(q.id));
     });
     updateScore();
 
@@ -1276,8 +1286,9 @@
       const qi = Number(button.dataset.qi);
       const ci = Number(button.dataset.ci);
       const q = quizzes[qi];
-      if (practiceAnswers.has(q.id)) return;
+      if (previous(q.id)!=null) return;
       practiceAnswers.set(q.id, ci);
+      sync?.quiz([q.id],ci);
       showResult(qi, ci);
       updateScore();
     });
@@ -1285,6 +1296,7 @@
     $('#sq-reset').addEventListener('click', () => {
       if (!solved || !confirm('이 중단원에서 고른 답을 모두 지우고 다시 풀까요?')) return;
       quizzes.forEach(q => practiceAnswers.delete(q.id));
+      sync?.quiz(quizzes.map(q=>q.id),null);
       renderQuizStage(quizzes, body);
       $('#sq-reset').focus({ preventScroll: true });
     });
@@ -1302,7 +1314,7 @@
   function leaveExam() {
     if (!ACTIVE_CBT || ACTIVE_CBT.submitted) return true;
     const focus = document.activeElement;
-    const leave = confirm(ACTIVE_CBT.set.step ? '여기까지 풀까요? 채점한 문항의 기록은 남고, 확인하지 않은 선택은 사라집니다.' : ACTIVE_CBT.set.basic ? '기초 확인을 마칠까요? 확인한 문항은 이미 채점했습니다.' : '모의고사를 종료할까요? 나가면 답안과 검토 표시가 사라집니다.');
+    const leave = confirm(ACTIVE_CBT.syncRun && sync?.enabled() ? '풀이를 중단할까요? 동기화 목록에서 계속할 수 있습니다.' : ACTIVE_CBT.set.step ? '여기까지 풀까요? 채점한 문항의 기록은 남고, 확인하지 않은 선택은 사라집니다.' : ACTIVE_CBT.set.basic ? '기초 확인을 마칠까요? 확인한 문항은 이미 채점했습니다.' : '모의고사를 종료할까요? 나가면 답안과 검토 표시가 사라집니다.');
     if (!leave) {
       if (focus.isConnected) focus.focus({ preventScroll: true });
       return false;
@@ -1323,7 +1335,7 @@
     }
   }, true);
 
-  // Only a sealed draft survives a same-tab lock. Never persist a question,
+  // The default same-tab lock seals the draft. Never persist a question,
   // result, file handle or unfinished answer in history or localStorage.
   let paused, bankDraft;
   function sealDraft(cipher) {
@@ -1454,6 +1466,25 @@
     }
   }
 
+  function resumeSynced(draft) {
+    if (!sync?.enabled() || ACTIVE_CBT || !examAccess.check()) return;
+    if (draft.bank) {
+      selectedSubject=engineer.label;
+      draft.lesson=lessonRef(draft.lessonId);
+      bankDraft=draft;
+      renderCbtHub();
+      return;
+    }
+    if (draft.slot) return openExtra(annualRef(String(draft.slot)),draft);
+    const original=DB.cbtSets.find(p=>p.id===draft.id);
+    if (!original || original.questions.length!==draft.ids.length || original.questions.some((q,i)=>q.id!==draft.ids[i])) {
+      $('#sync-tools [role=status]').textContent='시험지 판본이 달라서 불러오지 않았습니다.';
+      return;
+    }
+    selectedSubject=original.subject;
+    startCbtSession(original,draft);
+  }
+
   function renderCbtHub() {
     if (!DB.cbtSets.length) { openAnnualExams(); return; }
     overflowObserver.disconnect();
@@ -1492,6 +1523,7 @@
           <button type="button" data-subject="${esc(subject)}" aria-pressed="${selectedSubject === subject}"
             aria-controls="exam-years">${esc(subject)}</button>`).join('')}
       </div>
+      ${personal && sync ? '<section id="sync-tools" aria-label="기기 간 동기화"></section>' : ''}
       <div class="cbt-grid" id="exam-years"></div>`;
 
     $('#exam-lock')?.addEventListener('click', examAccess.lock);
@@ -1523,6 +1555,12 @@
       }).join('');
     }
     showYears();
+    if (personal && sync) sync.mount($('#sync-tools'),()=>{
+      if (!ACTIVE_CBT && !bankDraft && $('#exam-years') && !$('#bank-options button:disabled')) showYears();
+    },resumeSynced,r=>{
+      const p = r.slot ? annualRef(String(r.slot)) : DB.cbtSets.find(p=>p.id===r.paper);
+      return p && p.year+'년 '+p.subject+(p.firstHalf?' (상)':'');
+    });
     $('.hero-title', app).focus({ preventScroll: true });
     $$('.exam-subjects button', app).forEach(btn => btn.addEventListener('click', () => {
       if (btn.dataset.subject === engineer.label && !personal) {
@@ -1559,6 +1597,8 @@
       submitted: false,
       result: null,
     };
+    sync?.enter(ACTIVE_CBT,draft);
+    if (draft?.synced && draft.review) return submitCbt(true);
     window.addEventListener('beforeunload', warnOnUnload);
     renderCbtRunner();
   }
@@ -1713,6 +1753,7 @@
     const c = ACTIVE_CBT;
     if (noLongerActive(c)) return;
     const q = c.questions[c.cur];
+    sync?.step(c,'move');
     if (c.set.bank) engineer.noteExposure(c);
     const graded = c.answers[c.cur] != null;
     const sel = c.answers[c.cur] ?? c.pending[c.cur];
@@ -1816,7 +1857,7 @@
     $('#cbt-exit').addEventListener('click', () => {
       if (leaveExam()) renderCbtHub();
     });
-    $('#cbt-bm').addEventListener('click', () => { c.bookmarks[c.cur] = !c.bookmarks[c.cur]; updateResponse(c); });
+    $('#cbt-bm').addEventListener('click', () => { c.bookmarks[c.cur] = !c.bookmarks[c.cur]; updateResponse(c,'flag'); });
     $$('.choice-btn', app).forEach((b) => {
       b.addEventListener('click', () => chooseAnswer(c,Number(b.dataset.ci)));
     });
@@ -1891,7 +1932,8 @@
     }
   }
 
-  function updateResponse(c) {
+  function updateResponse(c,action='pick') {
+    sync?.step(c,action);
     const selected = c.answers[c.cur] ?? c.pending[c.cur];
     const marked = Boolean(c.bookmarks[c.cur]);
     const flag = $('#cbt-bm');
@@ -1928,7 +1970,7 @@
     $('#flag-tally').textContent = `★ 검토 ${Object.values(c.bookmarks).filter(Boolean).length}`;
   }
 
-  function submitCbt() {
+  function submitCbt(review=false) {
     if (!ACTIVE_CBT || ACTIVE_CBT.submitted || ((ACTIVE_CBT.set.bank || ACTIVE_CBT.set.slot) && !examAccess.check())) return;
     window.removeEventListener('beforeunload', warnOnUnload);
     const c = ACTIVE_CBT;
@@ -1939,9 +1981,12 @@
     const blank = total - Object.keys(c.answers).length;
     c.result = { total, correct, blank, score: Math.round(correct * 100 / total) };
     c.onlyWrong = correct < total;
-    if (c.set.bank) engineer.record(c);
+    if (!review) {
+      sync?.finish(c);
+      if (c.set.bank) engineer.record(c);
+    }
     c.entry = ++resultSequence;
-    // History stores only an entry number. Answers and the score stay in memory.
+    // Browser history stores only an entry number.
     history.replaceState({ ...history.state, siResult: c.entry }, '');
     renderCbtResult();
     window.scrollTo(0, 0);

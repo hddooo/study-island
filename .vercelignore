@@ -8,3 +8,4 @@ dist/
 private/
 *.pdf.part*
 *.pem
+dist-sync-lab/

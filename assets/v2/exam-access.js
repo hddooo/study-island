@@ -21,12 +21,13 @@ const examAccess = (() => {
   }
 
   let unlocked = false, onLock, generation = 0, storageCipher, attemptsThisTab;
-  let activeKey, privateCipher, inflight;
+  let activeKey, privateCipher, inflight, syncCipher, localNamespace;
   function lock() {
     generation++;
     unlocked = false;
     const cipher = storageCipher;
-    storageCipher = activeKey = privateCipher = null;
+    if (typeof studySync !== 'undefined') studySync.stop();
+    storageCipher = activeKey = privateCipher = syncCipher = localNamespace = null;
     inflight?.abort();
     inflight = null;
     const callback = onLock;
@@ -63,7 +64,11 @@ const examAccess = (() => {
       const vault = await crypto.subtle.deriveKey({
         name: 'HKDF', hash: 'SHA-256', salt: base64(packet.salt), info: bytes('SI-private-vault-v1')
       }, seed, { name:'AES-GCM', length:256 }, false, ['decrypt']);
-      return { key, cipher, vault };
+      // Domain separation from local saves, annual sets and the private vault.
+      const sync = typeof studySync === 'undefined' ? null : await crypto.subtle.deriveKey({
+        name:'HKDF', hash:'SHA-256', salt:bytes('SI-study-sync-v1'), info:bytes('event-sealing')
+      }, seed, { name:'AES-GCM', length:256 }, false, ['encrypt','decrypt']);
+      return { key, cipher, vault, sync };
     } finally { new Uint8Array(secret).fill(0); }
   }
 
@@ -192,7 +197,7 @@ const examAccess = (() => {
         stage = 'pin';
         const unlocking = unwrap(packet, pin.value);
         pin.value = '';
-        const { key, cipher, vault } = await unlocking;
+        const { key, cipher, vault, sync } = await unlocking;
         if (run !== generation || !form.isConnected) return;
         stage = 'service';
         const sets = await signed(key);
@@ -205,6 +210,8 @@ const examAccess = (() => {
         save(retryKey, null);
         storageCipher = cipher;
         activeKey = key;
+        syncCipher = sync;
+        localNamespace = sync ? packet.salt : null;
         privateCipher = vault;
         inflight = new AbortController();
         onLock = close;
@@ -229,5 +236,38 @@ const examAccess = (() => {
     const cipher = storageCipher;
     return (data, id, decrypt) => progress(data,id,decrypt,cipher);
   }
-  return { gate, lock, progress, writer, check, packets, annual };
+  // Never return a key or a generic signing function. Only a versioned
+  // sync envelope can be authorized, and only in this unlock generation.
+  function syncSession() {
+    if (!check() || !syncCipher) throw Error('locked');
+    const run = generation;
+    const guard = () => { if (!check() || run !== generation) throw Error('locked'); };
+    return {
+      namespace: 'si-sync-1-' + localNamespace,
+      async seal(id, event) {
+        guard();
+        const packet = await progress(event, 'si-sync-v1:' + id, false, syncCipher);
+        return packet.iv + packet.body;
+      },
+      async open(id, box) {
+        guard();
+        const event = await progress({iv:box.slice(0,16),body:box.slice(16)},'si-sync-v1:'+id,true,syncCipher);
+        guard();
+        return event;
+      },
+      async send(cursor, items, at, signal) {
+        guard();
+        const nonce = crypto.randomUUID();
+        const vector = [at,nonce,cursor,items.map(r=>[r.id,r.box])];
+        const signature = encode(await crypto.subtle.sign({name:'ECDSA',hash:'SHA-256'},activeKey,
+          bytes('SI-study-sync-v1|' + location.origin + '|' + JSON.stringify(vector))));
+        guard();
+        if (signal.aborted) throw Error('aborted');
+        return fetch('/api/sync', {method:'POST', cache:'no-store', credentials:'omit',
+          referrerPolicy:'no-referrer', redirect:'error', signal, headers:{'Content-Type':'application/json'},
+          body: JSON.stringify({v:1,nonce,at,cursor,items,signature})});
+      }
+    };
+  }
+  return { gate, lock, progress, writer, check, packets, annual, syncSession };
 })();

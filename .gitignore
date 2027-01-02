@@ -37,3 +37,4 @@ tests/screenshots/
 private/
 *.pdf.part*
 *.pem
+dist-sync-lab/

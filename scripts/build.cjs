@@ -1,7 +1,8 @@
 // Public allowlist. Never copy private packets, raw datasets or server code.
 const fs = require('node:fs');
 const path = require('node:path');
-const out = 'dist';
+const syncLab = process.argv.includes('--sync-lab');
+const out = syncLab ? 'dist-sync-lab' : 'dist';
 const include = [
   'index.html', 'version.json', 'manifest.json',
   'assets/icons', 'assets/v2/island.svg',
@@ -17,6 +18,13 @@ for (const file of include) {
       return file === src || /\.(?:png|jpg|mp4|svg|ico)$/i.test(src);
     },
   });
+}
+// Staged only. Normal builds do not load the experimental transport.
+if (syncLab) {
+  const index = path.join(out, 'index.html');
+  fs.copyFileSync('assets/v2/sync.js',path.join(out,'assets/v2/sync.js'));
+  fs.writeFileSync(index, fs.readFileSync(index, 'utf8').replace(
+    '  <script src="./assets/v2/engineer.js', '  <script src="./assets/v2/sync.js"></script>\n  <script src="./assets/v2/engineer.js'));
 }
 const papers = require('../data/career_exams.json');
 // Only the previously published annual papers and their nine diagrams.
