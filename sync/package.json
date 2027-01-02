@@ -13,6 +13,7 @@
     "pg": "8.23.1"
   },
   "devDependencies": {
-    "playwright-core": "1.62.0"
+    "playwright-core": "1.62.0",
+    "smtp-server": "3.23.5"
   }
 }

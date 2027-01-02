@@ -1,5 +1,5 @@
 /* Optional, authenticated progress only. No catalog, correct answers, scanned
-   material, device names, account identity or locally saved history as inputs. */
+   material, device names or personal details. v1 import requires an explicit action. */
 const studySync = (() => {
   'use strict';
   const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -14,9 +14,25 @@ const studySync = (() => {
   const assert = ok => { if (!ok) throw Object.assign(Error('Incompatible progress'),{terminal:true}); };
   const byStamp = (a,b) => a.event.clock-b.event.clock || (a.id<b.id ? -1 : a.id>b.id ? 1 : 0);
   const modes = {full:'전체',upper:'상',lower:'하',mock:'실전',basic:'기초'};
+  function legacyValid(field,r){
+    if(!Array.isArray(r))return false;
+    const question=()=>typeof r[0]==='string' && /^book-[1-5]-[1-9]\d{0,3}$/.test(r[0]);
+    const time=t=>int(t,1,8640000000000000);
+    switch(field){
+      case 'reading':return r.length===3 && topic.test(r[0]) && ['done','skip',''].includes(r[1]) && typeof r[2]==='boolean';
+      case 'seen':return r.length===1 && question();
+      case 'result':return r.length===5 && question() && int(r[1],-1,3) && int(r[2],1,100000) && typeof r[3]==='boolean' && time(r[4]);
+      case 'score':return r.length===8 && time(r[0]) && typeof r[1]==='boolean' && int(r[2],0,6) &&
+        int(r[3],0,100) && int(r[4],1,100) && int(r[5],0,r[4]) && int(r[6],0,r[4]-r[5]) && int(r[7],0,100);
+      default:return false;
+    }
+  }
   function validate(e) {
     assert(e && int(e.clock,1,Number.MAX_SAFE_INTEGER) && int(e.at,1,8640000000000000));
     switch(e.kind) {
+      case 'import':
+        return assert(fields(e,'at clock field key kind rows') && (e.field==='reading' ? e.key==='' : bookKey.test(e.key)) &&
+          Array.isArray(e.rows)&&int(e.rows.length,1,40)&&e.rows.every(row=>legacyValid(e.field,row)));
       case 'read':
         return assert(fields(e,'at clock kind mark topic') && topic.test(e.topic) && [null,'done','skip',''].includes(e.mark));
       case 'quiz':
@@ -42,14 +58,24 @@ const studySync = (() => {
     }
   }
   function empty() {
-    return {clock:0, last:null, topics:new Map(), quiz:new Map(), runs:new Map(), conflict:false};
+    return {clock:0, last:null, topics:new Map(), imports:new Map(), quiz:new Map(), runs:new Map(), conflict:false};
   }
   // The logical clock advances after each observed edit. Opaque event IDs
   // break ties across offline devices without trusting either wall clock.
   function apply(model,row) {
     const e=row.event;
     model.clock=Math.max(model.clock,e.clock);
-    if (e.kind==='read') {
+    if (e.kind==='import') {
+      for(const value of e.rows){
+        const row=[e.key,e.field,value];
+        model.imports.set(JSON.stringify(row),row);
+        if(e.field==='reading'){
+          const [id,mark,isLast]=value;
+          if(mark&&!model.topics.has(id)) model.topics.set(id,mark);
+          if(isLast&&!model.last)model.last=id;
+        }
+      }
+    } else if (e.kind==='read') {
       model.last=e.topic;
       if (e.mark!==null) model.topics.set(e.topic,e.mark);
     } else if (e.kind==='quiz') {
@@ -152,7 +178,7 @@ const studySync = (() => {
     if (!s) return;
     clearTimeout(s.timer);
     s.stop.abort();
-    // Already sealed in-flight writes may finish. No post-lock network traffic.
+    // Already sealed in-flight writes may finish. No post-logout network traffic.
     s.writes.finally(()=>s.db?.close());
   }
   function schedule(s,ms=600) {
@@ -220,7 +246,6 @@ const studySync = (() => {
     await s.writes;
     if (!alive(s)) return;
     await absorb(s,await access(s.db,null,s.cursor));
-    let adjusted=false;
     while(alive(s)){
       await s.writes;
       if (!alive(s) || s.failed) return;
@@ -231,15 +256,8 @@ const studySync = (() => {
       const timer=setTimeout(abort,80000);
       let result;
       try {
-        const r=await s.crypto.send(s.cursor,items,Date.now()+s.offset,controller.signal);
+        const r=await s.crypto.send(s.cursor,items,controller.signal);
         if (!alive(s)) return;
-        if (r.status===428 && !adjusted) {
-          const {time}=await r.json();
-          assert(Number.isSafeInteger(time));
-          s.offset=time-Date.now();
-          adjusted=true;
-          continue;
-        }
         if ([401,403,404,400,413,409,428].includes(r.status)) throw {terminal:true,auth:[401,403].includes(r.status)};
         if (!r.ok || !r.headers.get('content-type')?.startsWith('application/json')) {
           throw {delay:Math.min(300000,1000*Number(r.headers.get('Retry-After')||0))};
@@ -282,7 +300,7 @@ const studySync = (() => {
   }
   async function start() {
     if(session || !examAccess.check()) return;
-    const s=session={crypto:examAccess.syncSession(),stop:new AbortController(),cursor:0,offset:0,version:0,
+    const s=session={crypto:examAccess.syncSession(),stop:new AbortController(),cursor:0,version:0,
       failures:0,retryAfter:0,rows:new Map(),model:empty(),writes:Promise.resolve(),msg:'저장된 기록 확인 중…'};
     try {
       const db=await openStore(s.crypto.namespace);
@@ -295,7 +313,7 @@ const studySync = (() => {
       window.addEventListener('online',wake,{signal:s.stop.signal});
       document.addEventListener('visibilitychange',wake,{signal:s.stop.signal});
       redraw(s);
-      await flush(s);
+      void flush(s);
     } catch {failure(s,{terminal:true});}
   }
   function emit(payload) {
@@ -303,7 +321,7 @@ const studySync = (() => {
     const s=session;
     const event={...payload,clock:s.model.clock+1,at:Date.now()}, key=crypto.randomUUID();
     try { validate(event); } catch (err) {failure(s,err);return;}
-    // Start WebCrypto immediately so manual lock cannot lose the last tap.
+    // Start WebCrypto immediately so a sign-out cannot lose the last tap.
     const protect=s.crypto.seal(key,event).then(box=>({id:key,box,seq:0,event}),()=>null);
     const row={id:key,event,seq:0};
     s.rows.set(key,row);
@@ -368,6 +386,27 @@ const studySync = (() => {
     const s=session;
     if (s.cache?.version===s.version) return s.cache;
     const records=new Map(), seen=new Map(), first=new Set();
+    // Imports are cumulative snapshots. Exact repeated rows (even across
+    // devices) have one identity. Never add two copies of a legacy count.
+    for(const [key,field,row] of s.model.imports.values()){
+      const byId=library?.get(key);
+      if(!byId)continue;
+      const stats=records.get(key)||{scores:[],results:{}};
+      records.set(key,stats);
+      if(field==='score'){
+        const [at,first,subject,number,total,correct,blank,score]=row;
+        stats.scores.push({at,first,subject,number,total,correct,blank,score});
+      }else{
+        const [qid,pick,count,answered,at]=row,q=byId.get(qid);
+        if(!q)continue;
+        seen.set(q.variant,{clock:0,run:''});
+        if(field==='result'){
+          const old=stats.results[qid];
+          stats.results[qid]={...(!old||old.at<=at?{pick,at}:old),
+            count:Math.max(count,old?.count||0),answered:!!(answered||old?.answered)};
+        }
+      }
+    }
     for(const run of s.model.runs.values()) {
       const byId=library?.get(run.key);
       if(!byId || run.ids.some(k=>!byId.has(k))) continue;
@@ -407,7 +446,8 @@ const studySync = (() => {
       results[key]={...(!local || (local.at||0)<=r.at ? r : local),
         answered:!!(r.answered||local?.answered),count:Math.max(r.count,local?.count||0)};
     }
-    const scores=[...visible.scores,...book.scores.filter(row=>!visible.scores.some(v=>v.run===row.run))].sort((a,b)=>b.at-a.at);
+    const scoreID=r=>r.run||JSON.stringify([r.at??1,!!r.first,r.subject||0,r.number||0,r.total,r.correct,r.blank||0,r.score]);
+    const scores=[...new Map([...book.scores,...visible.scores].map(r=>[scoreID(r),r])).values()].sort((a,b)=>b.at-a.at);
     return {results,scores};
   }
   function title(r) {
@@ -423,6 +463,7 @@ const studySync = (() => {
   function redraw(s) {
     const pane=panel;
     if(!pane?.isConnected || !alive(s) || !s.ready) return;
+    pane.querySelector('#sync-import').hidden=!s.trusted||!canRestore();
     const area=pane.querySelector('[data-sync-history]');
     const runs=[...s.model.runs.values()].sort((a,b)=>Number(a.completed)-Number(b.completed)||b.clock-a.clock);
     const selected=pane.chosen;
@@ -458,21 +499,79 @@ const studySync = (() => {
       pane.refresh();
     }
   }
+  function canRestore(){
+    if(!examAccess.admin())return false;
+    try{
+      return !localStorage.getItem(examAccess.localName('si_restore_v1')) &&
+        (examAccess.prior('si_sections_v1') || Object.keys(localStorage).some(name=>bookKey.test(name)||name.endsWith('_seen_v1')&&name.startsWith('si_exam_book_v1_')));
+    }catch{return false;}
+  }
+  async function restoreLegacy(s,button,note) {
+    if(!enabled()||!s.trusted||!examAccess.admin())return;
+    if(!confirm('이 브라우저의 이전 성적, 문항별 선택, 첫 노출과 읽기 진도를 내 계정에 합칠까요? 원본은 그대로 유지합니다.'))return;
+    button.disabled=true;
+    try {
+      const source=await engineer.legacyRows();
+      const reading=JSON.parse(examAccess.prior('si_sections_v1'));
+      const marks=reading?.topics||{};
+      const topics=new Set(Object.keys(marks));
+      if(reading?.last)topics.add(reading.last);
+      for(const name of topics)if(topic.test(name))source.push(['','reading',[name,marks[name]||'',name===reading.last]]);
+      const chunks=[];
+      const identities=new Set(s.model.imports.keys());
+      for(const row of source){
+        const fingerprint=JSON.stringify(row);
+        if(identities.has(fingerprint))continue;
+        identities.add(fingerprint);
+        const [key,field,data]=row;
+        let chunk=chunks.at(-1);
+        if(!chunk||chunk.field!==field||chunk.key!==key||chunk.rows.length===40){
+          chunk={kind:'import',key,field,rows:[]};
+          chunks.push(chunk);
+        }
+        chunk.rows.push(data);
+      }
+      // Validate everything before enqueueing anything. Each chunk can be
+      // retried after power loss, even from an identical copy on another PC.
+      if(!source.length)throw Error('incompatible');
+      for(const chunk of chunks)validate({...chunk,at:1,clock:1});
+      if(!alive(s)||!enabled())return;
+      for(const chunk of chunks)emit(chunk);
+      await s.writes;
+      if(!alive(s)||!enabled())return;
+      localStorage.setItem(examAccess.localName('si_restore_v1'),'queued');
+      button.hidden=true;
+      note.textContent=chunks.length?'이전 기록을 합쳤습니다. 위에서 전송 상태를 확인하세요.':'이미 합친 기록입니다.';
+      redraw(s);
+      schedule(s,0);
+    }catch{
+      note.textContent='이전 기록을 확인하지 못했습니다. 원본을 보존했습니다.';
+    }finally{button.disabled=false;}
+  }
   function mount(node,refresh,resume,labelFor) {
     if (!examAccess.check()) return;
     panel=node;
     Object.assign(node,{refresh,resume,labelFor});
     node.innerHTML='<div class="sync-line"><label><input id="sync-toggle" type="checkbox"> 기기 간 동기화</label>'+
       '<span data-sync-status role="status"></span><button class="btn" type="button" id="sync-refresh" hidden>새로고침</button></div>'+
-      '<span class="exam-info" data-sync-note>켜고 나서 푼 내역과 읽기 진도를 이 브라우저와 서버에 암호화해 저장합니다. 잠그면 연결이 끊깁니다.</span>'+
-      '<div data-sync-history></div>';
+      '<span class="exam-info" data-sync-note>켜고 나서 푼 내역과 읽기 진도를 이 브라우저와 서버에 암호화해 저장합니다. 로그아웃하면 연결이 끊깁니다.</span>'+
+      '<div data-sync-history></div><button type="button" id="sync-import" class="btn" hidden>이 기기의 이전 기록 합치기</button>'+
+      '<span data-import-note class="exam-info" role="status"></span>';
+    const restore=node.querySelector('#sync-import');
+    restore.onclick=()=>restoreLegacy(session,restore,node.querySelector('[data-import-note]'));
     const input=node.querySelector('input'), again=node.querySelector('#sync-refresh');
     input.checked=!!session;
     const about=node.querySelector('[data-sync-note]');
-    const show=()=>{again.hidden=!input.checked;about.hidden=input.checked;};
+    const show=()=>{
+      again.hidden=!input.checked;
+      about.hidden=input.checked;
+      restore.hidden=!input.checked||!session?.trusted||!canRestore();
+      if(!input.checked)node.querySelector('[data-import-note]').textContent='';
+    };
     show();
     input.onchange=async()=>{
       show();
+      try{localStorage.setItem(examAccess.localName('si_sync_consent_v2'),input.checked?'yes':'no');}catch{}
       if(input.checked) {
         node.querySelector('[data-sync-status]').textContent='기록 확인 중…';
         await start();
@@ -494,7 +593,7 @@ const studySync = (() => {
     }
   }
   return {
-    mount,enter,step,finish,bind,view,reading,practicePick,enabled,
+    mount,start,enter,step,finish,bind,view,reading,practicePick,enabled,
     stop(){stop();library=null;panel=null;},
     read:(topic,mark=null)=>emit({kind:'read',topic,mark}),
     quiz:(ids,pick)=>emit({kind:'quiz',ids,pick}),

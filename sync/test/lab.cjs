@@ -4,9 +4,8 @@ const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const { tmpdir } = require('node:os');
 const { Pool } = require('pg');
-const { generateKeyPairSync, randomUUID } = require('node:crypto');
 
-async function lab() {
+async function lab(origin) {
   const dir=fs.mkdtempSync(path.join(tmpdir(),'si-lab-'));
   const run=(name,args)=>execFileSync(path.join(process.env.PG_TEST_BIN || '',name),args,{stdio:'pipe'});
   const data=path.join(dir,'data');
@@ -17,11 +16,15 @@ async function lab() {
   const connect=user=>new Pool({ host:dir, database:'postgres', user, max:4, port:5432, ssl:false });
   const admin=connect('labowner');
   await admin.query('create role anon;create role authenticated;create role si_sync_service login noinherit;');
+  let auth;
+  if(origin) auth=await require('./auth-lab.cjs').service(admin,dir,origin);
+  else await admin.query("create schema auth;create table auth.users(id uuid primary key,email text,raw_user_meta_data jsonb,email_confirmed_at timestamptz, encrypted_password text,banned_until timestamptz,deleted_at timestamptz);");
   const migrations=path.resolve(__dirname,'../supabase/migrations');
   for (const sql of fs.readdirSync(migrations).sort()) await admin.query(fs.readFileSync(path.join(migrations,sql),'utf8'));
-  await admin.query('grant si_sync_writer to si_sync_service');
+  await admin.query('grant si_sync_writer,si_gate_api to si_sync_service');
   const pool=connect('si_sync_service');
-  return {pool,admin,async close(){
+  return {pool,admin,auth,async close(){
+    if(auth) await auth.close();
     await pool.end();
     await admin.end();
     stop();
@@ -29,8 +32,4 @@ async function lab() {
     fs.rmSync(dir,{recursive:true,force:true});
   }};
 }
-function fixture() {
-  const { publicKey,privateKey }=generateKeyPairSync('ec',{namedCurve:'prime256v1'});
-  return { id:randomUUID(), privateKey, publicKey:publicKey.export({type:'spki',format:'der'}).toString('base64') };
-}
-module.exports={lab,fixture};
+module.exports={lab};

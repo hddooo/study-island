@@ -1,8 +1,8 @@
-/* Encrypted catalog and numbered packets are served only after proof of key
-   possession. Browser memory holds the open catalog and the current set only. */
+/* The server authorizes every packet for the signed-in member. Decrypted
+   catalog entries and image object URLs are discarded on logout. */
 const engineer = (() => {
   'use strict';
-  const sync = typeof studySync === 'undefined' ? null : studySync;
+  const sync = studySync;
   const view = book => sync?.view(book) || book;
   const unseen = q => !ledger.results[q.variant] && !sync?.seen(q.variant);
   const label = '정보보안기사';
@@ -15,7 +15,6 @@ const engineer = (() => {
   const validText = (s,max) => typeof s === 'string' && s.length <= max && s.trim() && !/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(s);
   const range = (n,min,max) => Number.isInteger(n) && n >= min && n <= max;
   const fail = msg => { throw new Error(msg); };
-  const session = new Map();
   let data, active = 0, revision = 0, urls = [], pending = Promise.resolve();
   let catalog, catalogRun = 0, source = 'full', paperIndex = 0;
   const ranges = [
@@ -28,18 +27,10 @@ const engineer = (() => {
     for (const url of urls) URL.revokeObjectURL(url);
     urls = [];
   }
-  // Keep unsaved grades in this tab across a manual lock. Only opaque
-  // results and the exposure ledger are sealed; scans and keys are discarded.
-  let heldProgress;
-  function clear(cipher) {
-    const transient = [...session].filter(([,book])=>!book.saved && !book.saveError);
-    if (transient.length && cipher) {
-      heldProgress = examAccess.progress(transient, 'si-exam-tab-v1', false, cipher).catch(()=>null);
-    }
+  function clear() {
     revision++;
     catalogRun++;
     release();
-    session.clear();
     catalog = data = ledger = null;
     source = 'full';
     paperIndex = active = 0;
@@ -159,16 +150,8 @@ const engineer = (() => {
     for (const [code] of ranges) modes[code].questions = full.filter(q=>inRange(q,code));
     modes.basic.questions = home.questions.filter(q=>used.has(q));
     modes.mock.questions = Array.from(pool.values()).flat();
-    if (heldProgress) {
-      const savedTab = heldProgress;
-      const rows = await examAccess.progress(await savedTab,'si-exam-tab-v1',true).catch(()=>[]);
-      if (generation!==catalogRun || !examAccess.check()) fail('stopped');
-      if (savedTab === heldProgress) heldProgress = null;
-      for (const [key,item] of rows) session.set(key,item);
-    }
     for (const book of Object.values(modes)) {
-      book.saved = stored('si_exam_save_v1') === 'yes' ||
-        (!stored('si_exam_save_v1') && !!stored('si_exam_key_v1'));
+      book.saved = stored('si_exam_save_v1') === 'yes';
       await restore(book);
       if (stored('si_exam_save_v1') === 'no') book.saved = false;
     }
@@ -189,6 +172,43 @@ const engineer = (() => {
     ledger=seen;
     sync?.bind(modes);
     return { modes, related, plans, pool, papers };
+  }
+  // Passwordless migration from the owner's existing encrypted v1 storage.
+  // Only a strictly bounded projection is returned. No launch, answer key,
+  // file credential, title, scan, solution or mutable v1 reference crosses it.
+  async function legacyRows() {
+    if(!examAccess.admin())fail('owner');
+    const {modes}=await open();
+    const rows=[];
+    const time=t=>range(t,1,8640000000000000)?t:1;
+    for(const book of Object.values(modes)) {
+      const saved=examAccess.prior(book.key);
+      if(!saved)continue;
+      const record=await examAccess.progress(JSON.parse(saved),book.key,true);
+      if(record?.version!==1 || !record.results)fail('incompatible');
+      for(const q of book.questions){
+        const result=record.results[q.id];
+        if(!result)continue;
+        if(!range(result.pick,-1,3)||!range(result.count,1,100000))fail('incompatible');
+        rows.push([book.key,'result',[q.id,result.pick,result.count,result.answered===true||result.pick>=0,time(result.at)]]);
+      }
+      for(const r of keepScores(record.scores||[])){
+        rows.push([book.key,'score',[time(r.at),!!r.first,r.subject||0,r.number||0,r.total,r.correct,r.blank||0,r.score]]);
+      }
+    }
+    const home=modes['0'], key=home.key+'_seen_v1', saved=examAccess.prior(key);
+    if(saved){
+      const seen=await examAccess.progress(JSON.parse(saved),key,true);
+      if(seen?.version!==1 || !seen.results)fail('incompatible');
+      const matched=new Set();
+      for(const name of ['0','1','2','3'])for(const q of modes[name].questions){
+        if(!Object.hasOwn(seen.results,q.variant)||matched.has(q.variant))continue;
+        matched.add(q.variant);
+        rows.push([modes[name].key,'seen',[q.id]]);
+      }
+      if(matched.size!==Object.keys(seen.results).length)fail('edition');
+    }
+    return rows;
   }
   function open() {
     const generation = catalogRun;
@@ -260,15 +280,10 @@ const engineer = (() => {
   });
 
   const stored = key => {
-    try { return localStorage.getItem(key); } catch { return undefined; }
+    try { return examAccess.saved(key); } catch { return undefined; }
   };
   async function restore(book) {
     await pending;
-    const existing = session.get(book.key);
-    if (existing) {
-      Object.assign(book, existing);
-      return;
-    }
     const old = stored(book.key);
     if (old === undefined) { book.saveError = true; return; }
     if (!old) return;
@@ -284,21 +299,22 @@ const engineer = (() => {
     } catch { book.saveError = true; }
   }
   function save(book, updated, entry) {
-    session.set(book.key, {results:book.results, scores:book.scores, saved:book.saved, saveError:book.saveError});
     if (!book.saved || book.saveError) return;
     const seal = examAccess.writer();
+    const destination=examAccess.localName(book.key), previous=examAccess.prior(book.key);
+    const latestRaw=()=>localStorage.getItem(destination)??previous;
     const changes = updated ? Object.fromEntries(updated.map(q=>[q.id,book.results[q.id]])) : {...book.results};
     // Merge only the submitted questions. Another tab can be grading a different set.
     async function merge() {
       for (let attempt=0; attempt<3; attempt++) {
-        const raw = stored(book.key);
+        const raw = latestRaw();
         const latest = raw ? await seal(JSON.parse(raw),book.key,true) : {version:1,results:{}};
         if (latest?.version !== 1 || !latest.results) fail('invalid');
         Object.assign(latest.results,changes);
         if (entry) latest.scores = keepScores([entry,...(latest.scores || [])]);
         const sealed = await seal(latest,book.key);
-        if (stored(book.key) !== raw) continue;
-        localStorage.setItem(book.key, JSON.stringify(sealed));
+        if (latestRaw() !== raw) continue;
+        localStorage.setItem(destination, JSON.stringify(sealed));
         for (const [id,row] of Object.entries(latest.results)) if (!book.results[id]) book.results[id] = row;
         return;
       }
@@ -307,11 +323,10 @@ const engineer = (() => {
     pending = pending.then(async () => {
       if (book.saveError) return;
       try {
-        if (navigator.locks) await navigator.locks.request(book.key,merge);
+        if (navigator.locks) await navigator.locks.request(destination,merge);
         else await merge();
       } catch {
         book.saveError = true;
-        if (session.has(book.key)) session.get(book.key).saveError = true;
         if (data === book) {
           const msg = document.querySelector('#bank-save-status');
           if (msg) msg.textContent = '저장할 수 없어 이 탭에서만 기록합니다. 이전 기록은 그대로 둡니다.';
@@ -494,7 +509,7 @@ const engineer = (() => {
     duplicate:'문항 식별자가 겹칩니다.', image:'그림을 검증하지 못했습니다. 다시 시도해 주세요.',
     invalid:'문항 구성이나 판본을 확인할 수 없습니다.',
     '429':'요청이 많습니다. 잠시 후 다시 시도해 주세요.',
-    '401':'인증이 만료되었습니다. 잠근 후 다시 열어 주세요.',
+    '401':'로그인 상태를 확인해 주세요.',
   };
   async function render(root, start, esc, draft, lesson, practice = false) {
     const current = ++revision;
@@ -595,7 +610,7 @@ const engineer = (() => {
     const batches = options.querySelector('#bank-batches');
     remember.onchange = () => {
       const allow = remember.checked;
-      try { localStorage.setItem('si_exam_save_v1',allow ? 'yes' : 'no'); } catch { /* checked on save */ }
+      try { localStorage.setItem(examAccess.localName('si_exam_save_v1'),allow ? 'yes' : 'no'); } catch { /* checked on save */ }
       for (const v of Object.values(modes)) if (!v.saveError) v.saved = allow;
       if (!ledger.saveError) { ledger.saved=allow; save(ledger); }
       if (exam || complete) draw();
@@ -728,7 +743,7 @@ const engineer = (() => {
           <button type="button" class="btn btn-primary" id="bank-start">문제 풀기</button></div>` :
         `<p class="exam-info">${basic ? '소주제 본문에서 기초 확인을 시작할 수 있습니다.' :
           '이 과목의 실전 20문항을 구성하기에 아직 부족합니다. 본편 전체에서 나머지 문항을 볼 수 있습니다.'}</p>`}
-        ${exam && !book.saved && !sync?.enabled() ? '<p class="exam-info">이 탭만 기준으로 합니다. 저장하지 않으면 잠금·새로고침 뒤 이전 문항이 다시 나올 수 있습니다.</p>' : ''}
+        ${exam && !book.saved && !sync?.enabled() ? '<p class="exam-info">이 탭만 기준으로 합니다. 저장하지 않으면 로그아웃·새로고침 뒤 이전 문항이 다시 나올 수 있습니다.</p>' : ''}
         ${exam ? previousScores(book,active,esc) : ''}
         ${wrong.length ? `<div class="bank-row">
           <label>오답·미답 유형<select id="bank-type"><option value="-1">전체 유형</option>
@@ -787,5 +802,5 @@ const engineer = (() => {
       launch.click();
     }
   }
-  return { label, render, record, instant, summary, clear, media, commentary, insights, noteExposure };
+  return { label, legacyRows, render, record, instant, summary, clear, media, commentary, insights, noteExposure };
 })();

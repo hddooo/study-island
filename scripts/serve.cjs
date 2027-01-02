@@ -6,7 +6,7 @@ const exam = require('../api/exam.js');
 const headers = require('../vercel.json').headers[0].headers;
 const types = { js:'text/javascript', css:'text/css', html:'text/html', json:'application/json',
   png:'image/png', svg:'image/svg+xml', mp4:'video/mp4', jpg:'image/jpeg' };
-const root = path.resolve('dist');
+const root = path.resolve('dist-account');
 const port = Number(process.env.PORT || 8080);
 http.createServer(async (req,res) => {
   const stop = status => { res.statusCode = status; res.end(); };

@@ -16,7 +16,7 @@ assert.equal(papers.length,18);
 assert(papers.every(p=>p.questions.length===20));
 assert.equal(Object.values(quizzes).flat().length,447);
 const { shortTopics, basicCounts, lessonText } = runInNewContext(
-  fs.readFileSync('dist/assets/v2/study.js','utf8') + '\n({ shortTopics, basicCounts, lessonText })', {}, {timeout:1500});
+  fs.readFileSync('assets/v2/study.js','utf8') + '\n({ shortTopics, basicCounts, lessonText })', {}, {timeout:1500});
 assert.deepEqual(new Set(Object.keys(shortTopics)),lessons);
 assert.deepEqual(new Set(Object.keys(lessonText)), lessons);
 for (const [id, [paragraphs, spans]] of Object.entries(lessonText)) {
@@ -68,35 +68,23 @@ for (const [index, expected] of extraPapers.entries()) {
   assert(bytes.length > 28 && bytes.length < 3600000);
   assert.equal(createHash('sha256').update(bytes).digest('hex'), expected);
 }
-const allowed = new Set(['curriculum.json', 'section_quizzes.json', 'glossary.json', 'emphasis.json']);
 const ids = papers.flatMap(s => s.questions.map(q => q.id));
 assert.equal(ids.length, new Set(ids).size);
-assert.deepEqual(JSON.parse(fs.readFileSync('dist/data/exam-ids.json')), ids);
-for (const file of allowed) assert.deepEqual(fs.readFileSync(join('dist/data',file)),fs.readFileSync(join('data',file)));
-// Keep the reviewed export separate from the personal bank.
-const annual = fs.readFileSync('dist/data/public-exams.json');
+const annual = require('../sync/material.cjs').lessons(process.cwd()).get('papers');
 assert.equal(createHash('sha256').update(annual).digest('hex'), '0ee6f82e4cbd51cc0220338cef8aa06f3dae7097a63a1a1f6f46377cc31c522a');
 assert.deepEqual(JSON.parse(annual).flatMap(s => s.questions.map(q => q.id)), ids);
-allowed.add('public-exams.json');
-allowed.add('exam-ids.json');
-assert.deepEqual(new Set(fs.readdirSync('dist/data')),allowed);
-for (const path of fs.readdirSync('dist',{recursive:true})) {
-  assert(!/(^|[\\/])(?:api|exams|sealed|annual-sealed|private|\.git)(?:[\\/]|$)|\.(?:pack|pdf|sibank|sikey|pem|part\d+)$/i.test(path), 'Unexpected private path in static output');
+const out = require('../vercel.json').outputDirectory;
+const allowed=new Set(['index.html','version.json','manifest.json','assets/v2/island.svg','assets/v2/app.css',
+  'assets/v2/app.js','assets/v2/exam-access.js','assets/v2/engineer.js','assets/v2/sync.js']);
+for(const path of fs.readdirSync(out,{recursive:true})){
+  const name = path.replaceAll('\\','/');
+  const stat=fs.lstatSync(join(out,path));
+  if(stat.isDirectory())continue;
+  assert(stat.isFile() && (allowed.delete(name)||/^assets\/icons\/[a-zA-Z0-9_.-]+\.(?:png|ico|svg|jpg)$/.test(name)), 'Unexpected static output '+name);
+  assert.deepEqual(fs.readFileSync(join(out,path)),fs.readFileSync(path));
 }
-function check(method,url,headers = {}) {
-  const req = { method, url, headers: { host:'test.example', ...headers }, socket:{remoteAddress:'192.0.2.1'} };
-  const out = {statusCode:200,headers:{},setHeader(k,v){this.headers[k]=v;},end(v){this.body=JSON.parse(v);}};
-  handler(req,out);
-  assert.match(out.headers['Cache-Control'],/no-store/);
-  return out;
-}
-const gate = check('GET','/api/exam');
-assert.equal(gate.statusCode,401);
-assert.deepEqual(gate.body,{});
-const nonce = check('GET','/api/exam?challenge=1');
-assert.deepEqual(Object.keys(nonce.body),['challenge']);
-assert.match(nonce.headers['Set-Cookie'],/Secure; HttpOnly; SameSite=Strict/);
-assert.equal(check('GET','/api/exam?challenge=1',{origin:'https://remote.example'}).statusCode,403);
-for (let i=0;i<5;i++) assert.equal(check('POST','/api/exam').statusCode,401);
-assert.equal(check('GET','/api/exam?challenge=1').statusCode,429);
-console.log('Public build and private exam gate verified');
+assert.equal(allowed.size,0);
+const res={setHeader(){},end(){}};
+handler({method:'GET',headers:{}},res);
+assert.equal(res.statusCode,401);
+console.log('Account shell only. 140 lessons, 447 quizzes, 360 papers’ questions and sealed packet checksums verified.');

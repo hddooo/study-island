@@ -38,3 +38,4 @@ private/
 *.pdf.part*
 *.pem
 dist-sync-lab/
+dist-account/

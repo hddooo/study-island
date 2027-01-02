@@ -1,6 +1,9 @@
 'use strict';
 const http = require('node:http');
-const { createPublicKey, verify } = require('node:crypto');
+const path=require('node:path');
+const { authGateway,browserKeys,derive,invalid }=require('./gate.cjs');
+const { provider }=require('./provider.cjs');
+const { materials }=require('./material.cjs');
 const { database, exchange } = require('./store.cjs');
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -12,9 +15,9 @@ const binary = (s, min, max) => {
   return bytes.length >= min && bytes.length <= max && bytes.toString('base64') === s;
 };
 function valid(req) {
-  if (!keys(req,'at cursor items nonce signature v') || req.v !== 1 ||
-      !Number.isSafeInteger(req.at) || !Number.isSafeInteger(req.cursor) || req.cursor < 0 ||
-      typeof req.nonce !== 'string' || !uuid.test(req.nonce) || !binary(req.signature,64,64) ||
+  if (!keys(req,'action cursor items nonce v') || req.v !== 1 ||
+      !Number.isSafeInteger(req.cursor) || req.cursor < 0 ||
+      typeof req.nonce !== 'string' || !uuid.test(req.nonce) ||
       !Array.isArray(req.items) || req.items.length > 32) return false;
   const ids = new Set();
   for (const row of req.items) {
@@ -24,73 +27,106 @@ function valid(req) {
   }
   return true;
 }
-function message(origin, { at, nonce, cursor, items }) {
-  return Buffer.from('SI-study-sync-v1|' + origin + '|' + JSON.stringify([at,nonce,cursor,items.map(r=>[r.id,r.box])]));
-}
-function ownerEntry({ id, publicKey }) {
-  if (!uuid.test(id) || !binary(publicKey,90,100)) throw Error('Invalid owner');
-  const key = createPublicKey({key:Buffer.from(publicKey,'base64'), type:'spki', format:'der'});
-  if (key.asymmetricKeyType !== 'ec' || key.asymmetricKeyDetails.namedCurve !== 'prime256v1') throw Error('Invalid key');
-  return { id, key };
-}
-function serve({ pool, owners, origin, limit=240 }) {
-  // Small, server-controlled allowlist. The request cannot choose any owner.
-  if (!owners.length || owners.length > 8 || new Set(owners.map(x=>x.id)).size !== owners.length ||
-      new Set(owners.map(x=>x.publicKey)).size !== owners.length) throw Error('Invalid owner configuration');
-  const entries = owners.map(ownerEntry);
-  let remaining=limit, reset=Date.now() + 60000;
-  const service = http.createServer(async (req,res)=>{
-    const send = (code,obj={}) => {
-      res.writeHead(code,{'Content-Type':'application/json','X-Content-Type-Options':'nosniff',
-        'Cache-Control':'private, no-store','Referrer-Policy':'no-referrer'});
-      res.end(JSON.stringify(obj));
-    };
-    if (req.url === '/health' && req.method === 'GET') return send(200,{ok:true});
-    if (req.url !== '/v1/sync' || req.method !== 'POST') return send(404);
-    if (req.headers['content-type']?.split(';')[0] !== 'application/json') return send(415);
-    if (Date.now() >= reset) { remaining=limit; reset=Date.now()+60000; }
-    if (--remaining < 0) {
-      res.setHeader('Retry-After', String(Math.max(1,Math.ceil((reset-Date.now())/1000))));
-      return send(429);
+
+const production='https://study-island-sigma.vercel.app';
+function serve({pool,origin=production,root=path.resolve(__dirname,'..'),archive=root,ownerHash,vault,legacy,auth,limit=240}){
+  if(vault?.length!==32||legacy?.length!==32)throw Error('Invalid configuration');
+  const lab=/^http:\/\/localhost:\d+$/.test(origin);
+  if(!lab && origin!==production)throw Error('Invalid origin');
+  const gate=authGateway({pool,provider:auth,ownerHash,secret:derive(vault,origin,'SI-v2-sessions'),origin});
+  const material=materials(root,archive,vault,legacy);
+  const prefix=lab?'si-lab-':'__Host-si-';
+  // In-process capacity guard supplements the shared credential limits.
+  let windowUntil=0,requests=0;
+  const service=http.createServer(async(req,res)=>{
+    res.setHeader('Cache-Control','private, no-store');
+    res.setHeader('Content-Type','application/json');
+    res.setHeader('Referrer-Policy','no-referrer');
+    res.setHeader('X-Robots-Tag','noindex, noarchive, nosnippet');
+    res.setHeader('X-Content-Type-Options','nosniff');
+    const send=(code,msg={})=>{res.statusCode=code;res.end(Buffer.isBuffer(msg)?msg:JSON.stringify(msg));};
+    if(req.method==='GET' && req.url==='/health')return send(200,{ok:true});
+    if(req.method!=='POST'||req.url!=='/v1/site')return send(404);
+    if(req.headers.origin!==origin)return send(403);
+    if(req.headers['content-type']?.split(';')[0]!=='application/json')return send(415);
+    const now=Date.now();
+    if(now>=windowUntil){windowUntil=now+60000;requests=0;}
+    if(++requests>limit){
+      res.setHeader('Retry-After',String(Math.ceil((windowUntil-now)/1000)));
+      return send(429,{error:'limit'});
     }
-    let data;
-    try {
-      const parts=[];
-      let size=0;
-      for await (const chunk of req) {
-        size+=chunk.length;
-        if (size>360448) return send(413);
-        parts.push(chunk);
+    const cookie=key=> (req.headers.cookie||'').split(/;\s*/).find(x=>x.startsWith(prefix+key+'='))?.split('=')[1];
+    const set=(key,value,ttl)=>{
+      const flags='; HttpOnly; Path=/; SameSite='+ (key==='setup'?'Lax':'Strict')+(lab?'':'; Secure');
+      const duration=ttl==null?'':'; Max-Age='+ttl;
+      res.appendHeader('Set-Cookie',prefix+key+'='+value+flags+duration);
+    };
+    let input;
+    try{
+      const chunks=[];let size=0;
+      for await(const chunk of req) {
+        if((size+=chunk.length)>360448)return send(413);
+        chunks.push(chunk);
       }
-      data=JSON.parse(Buffer.concat(parts).toString('utf8'));
-      if (!valid(data)) return send(400);
-    } catch { return send(400); }
-    try {
-      const signed=message(origin,data);
-      const owner = entries.find(({key})=>verify('sha256',signed,{key,dsaEncoding:'ieee-p1363'},Buffer.from(data.signature,'base64')));
-      if (!owner) return send(401);
-      if (Math.abs(Date.now()-data.at)>120000) return send(428,{time: Date.now()});
-      return send(200, await exchange(pool,owner.id,data));
-    } catch (error) {
-      // Never log requests, connection strings or database error details.
-      if (error.status === 409) return send(409);
-      res.setHeader('Retry-After','5');
-      return send(503);
+      input=JSON.parse(Buffer.concat(chunks).toString('utf8'));
+      if(!input || typeof input.action!=='string' || (input.action!=='sync' && size>2500))return send(400);
+    }catch{return send(400);}
+    try{
+      const action=input.action;
+      if(action==='logout'){
+        if(input.scope){
+          const actor=await gate.verify(cookie('session'));
+          if(input.scope!==derive(legacy,actor.uid,'SI-v2-label').toString('hex'))invalid(401);
+        }
+        await gate.logout(cookie('session'));
+        set('session','',0);set('setup','',0);return send(200,{ok:true});
+      }
+      if(action==='join'){
+        const out=await gate.join(input);
+        if(out.proof)set('setup',out.proof,3600);
+        return send(200,{pending:!!out.pending});
+      }
+      if(action==='login'||action==='setup'){
+        const result=action==='login'?await gate.login(input):await gate.setup(input,cookie('setup'));
+        set('session',result.token,result.ttl||null);
+        set('setup','',0);
+        return send(200,{ok:true});
+      }
+      const actor=await gate.verify(cookie('session'));
+      if(action==='open')return send(200,browserKeys(actor,legacy,input.spki));
+      if(input.scope!==derive(legacy,actor.uid,'SI-v2-label').toString('hex'))invalid(401);
+      delete input.scope;
+      if(['count','list','decide'].includes(action))return send(200,await gate.admin(actor,action,input));
+      if(action==='read')return send(200,material.read(input.name));
+      if(action==='annual')return send(200,material.annual(input.slot));
+      if(action==='packets'){
+        const body=material.packets(input.slots);
+        res.setHeader('Content-Type','application/octet-stream');
+        return send(200,body);
+      }
+      if(action==='sync'){
+        if(!valid(input))return send(400);
+        return send(200,await exchange(pool,actor.uid,input));
+      }
+      invalid(404);
+    }catch(error){
+      const code=[400,401,403,404,409,413,422,429].includes(error.status)?error.status:503;
+      if(code===429||code===503)res.setHeader('Retry-After',code===429?'300':'5');
+      return send(code,{error:error.tag||'unavailable'});
     }
   });
   service.requestTimeout=15000;
   return service;
 }
-module.exports={ serve, message };
-if (require.main === module) {
-  try {
+module.exports={serve};
+if(require.main===module){
+  try{
+    const material=Buffer.from(process.env.STUDY_DATA_KEYS||'','base64');
+    if(material.length!==64)throw Error('Keys not configured');
     const pool=database(process.env.SYNC_DATABASE_URL,process.env.SYNC_DB_CA);
-    const owners=JSON.parse(process.env.SYNC_OWNERS);
-    const api=serve({ pool, owners, origin:'https://study-island-sigma.vercel.app' });
-    api.listen(Number(process.env.PORT || 10000),'0.0.0.0');
+    const api=serve({pool,ownerHash:process.env.STUDY_OWNER_HASH,vault:material.subarray(0,32),legacy:material.subarray(32),
+      auth:provider({url:process.env.STUDY_AUTH_URL,publishable:process.env.STUDY_AUTH_PUBLISHABLE,origin:production})});
+    api.listen(Number(process.env.PORT||10000),'0.0.0.0');
     process.once('SIGTERM',()=>api.close(()=>pool.end()));
-  } catch {
-    console.error('Sync disabled: missing or invalid deployment configuration');
-    process.exitCode=1;
-  }
+  }catch{console.error('Study service configuration is incomplete');process.exitCode=1;}
 }

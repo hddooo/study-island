@@ -1,273 +1,278 @@
-/* Personal exam access. The server validates a signature, never the PIN.
- * The encrypted signing key is supplied out of band by its owner. */
+/* One account session for lessons, papers, review and progress.
+ * HttpOnly session cookie. No bearer tokens or file credentials in JS. */
 const examAccess = (() => {
   'use strict';
-  const storageKey = 'si_exam_key_v1', retryKey = 'si_exam_retry_v1';
-  const base64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
-  const encode = b => {
-    const bytes = new Uint8Array(b);
-    let text = '';
-    for (let i=0; i<bytes.length; i+=16384) text += String.fromCharCode(...bytes.subarray(i,i+16384));
-    return btoa(text);
+  const $=s=>document.querySelector(s);
+  const bytes=s=>new TextEncoder().encode(s);
+  const b64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+  const encode=buffer=>{
+    const a=new Uint8Array(buffer);
+    let result='';
+    for (let i=0;i<a.length;i+=16384) result+=String.fromCharCode(...a.subarray(i,i+16384));
+    return btoa(result);
   };
-  const bytes = s => new TextEncoder().encode(s);
-  const read = name => { try { return localStorage.getItem(name); } catch { return null; } };
-  function save(name, value) {
+  let user, storage, syncing, stopped=false, requests=new AbortController(), onExit;
+  const channel=typeof BroadcastChannel==='undefined'?null:new BroadcastChannel('si-account-v1');
+  const check=()=>Boolean(user && !stopped);
+  // Anonymous v1 records have no member ID. Never mutate them, and never
+  // let a different account adopt them simply because it uses this browser.
+  const localName=name=>'si-'+user?.namespace+'-'+name;
+  const prior=name=>user?.admin && /^(?:si_sections_v1|si_exam_save_v1|si_exam_book_v1_[a-f0-9]{64}_[a-f0-9]{64}(?:_(?:basic|mock|upper|lower|full|seen)_v1)?)$/.test(name)
+    ? localStorage.getItem(name) : null;
+  const saved=name=>localStorage.getItem(localName(name)) ?? prior(name);
+  const fail=kind=>{throw Object.assign(Error('account'),{kind});};
+  async function request(action,values={},signal=requests.signal) {
+    const controller=new AbortController();
+    const abort=()=>controller.abort();
+    const timer=setTimeout(abort,90000);
+    if(signal.aborted)abort();
+    signal.addEventListener('abort',abort,{once:true});
     try {
-      if (value == null) localStorage.removeItem(name);
-      else localStorage.setItem(name, value);
-      return true;
-    } catch { return false; }
+      const response=await fetch('/api/exam',{method:'POST',cache:'no-store',credentials:'same-origin',
+        redirect:'error',referrerPolicy:'strict-origin',signal:controller.signal,
+        headers:{'Content-Type':'application/json'},body:JSON.stringify({...values,action,...(user?{scope:user.namespace}:{})})});
+      if(response.status===401 && check() && action!=='login') close();
+      return response;
+    } finally {clearTimeout(timer);signal.removeEventListener('abort',abort);}
   }
-
-  let unlocked = false, onLock, generation = 0, storageCipher, attemptsThisTab;
-  let activeKey, privateCipher, inflight, syncCipher, localNamespace;
-  function lock() {
-    generation++;
-    unlocked = false;
-    const cipher = storageCipher;
-    if (typeof studySync !== 'undefined') studySync.stop();
-    storageCipher = activeKey = privateCipher = syncCipher = localNamespace = null;
-    inflight?.abort();
-    inflight = null;
-    const callback = onLock;
-    onLock = null;
-    callback?.(cipher);
-  }
-  function check() { return unlocked; }
-  window.addEventListener('pagehide', () => { if (unlocked) lock(); });
-
-  // Separate the key used for local progress from the key used for signing.
-  async function progress(data, id, decrypt = false, cipher = storageCipher) {
-    const iv = decrypt ? base64(data.iv) : crypto.getRandomValues(new Uint8Array(12));
-    const params = { name: 'AES-GCM', iv, additionalData: bytes(id) };
-    if (decrypt) {
-      const plain = await crypto.subtle.decrypt(params, cipher, base64(data.body));
-      return JSON.parse(new TextDecoder().decode(plain));
-    }
-    const encrypted = await crypto.subtle.encrypt(params, cipher, bytes(JSON.stringify(data)));
-    return { iv: encode(iv), body: encode(encrypted) };
-  }
-
-  async function unwrap(packet, pin) {
-    const material = await crypto.subtle.importKey('raw', bytes(pin), 'PBKDF2', false, ['deriveKey']);
-    const wrap = await crypto.subtle.deriveKey({
-      name: 'PBKDF2', salt: base64(packet.salt), iterations: 600000, hash: 'SHA-256'
-    }, material, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
-    const secret = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: base64(packet.iv) }, wrap, base64(packet.wrapped));
-    try {
-      const key = await crypto.subtle.importKey('pkcs8', secret, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
-      const seed = await crypto.subtle.importKey('raw', secret, 'HKDF', false, ['deriveKey']);
-      const cipher = await crypto.subtle.deriveKey({
-        name: 'HKDF', hash: 'SHA-256', salt: base64(packet.salt), info: bytes('SI-local-progress-v1')
-      }, seed, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
-      const vault = await crypto.subtle.deriveKey({
-        name: 'HKDF', hash: 'SHA-256', salt: base64(packet.salt), info: bytes('SI-private-vault-v1')
-      }, seed, { name:'AES-GCM', length:256 }, false, ['decrypt']);
-      // Domain separation from local saves, annual sets and the private vault.
-      const sync = typeof studySync === 'undefined' ? null : await crypto.subtle.deriveKey({
-        name:'HKDF', hash:'SHA-256', salt:bytes('SI-study-sync-v1'), info:bytes('event-sealing')
-      }, seed, { name:'AES-GCM', length:256 }, false, ['encrypt','decrypt']);
-      return { key, cipher, vault, sync };
-    } finally { new Uint8Array(secret).fill(0); }
-  }
-
-  // Tabs share the short-lived challenge cookie. Serialize the two requests
-  // (not the study session) so a new tab cannot consume a previous nonce.
-  let tail = Promise.resolve();
-  function signed(key, slots, signal) {
-    const read = () => exchange(key,slots,signal);
-    const answer = tail.then(() => navigator.locks
-      ? navigator.locks.request('si-exam-access',read) : read());
-    tail = answer.catch(() => {});
-    return answer;
-  }
-  async function exchange(key, slots, signal) {
-    const endpoint = '/api/exam';
-    const opts = { cache: 'no-store', credentials: 'same-origin', redirect: 'error', signal };
-    const r = await fetch(endpoint + '?challenge=1', opts);
-    if (!r.ok) throw Error(String(r.status));
-    const { challenge } = await r.json();
-    if (!/^\d{13}\.[a-f0-9]{64}$/.test(challenge)) throw Error('service');
-    const signature = encode(await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, key,
-      bytes(slots ? 'SI-vault-v1|' + location.host + '|' + challenge + '|' + JSON.stringify(slots)
-        : 'SI-exam-v1|' + location.host + '|' + challenge)));
-    const result = await fetch(endpoint, { ...opts, method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ signature, slots }) });
-    if (!result.ok) throw Error(String(result.status));
-    if (slots) {
-      if (result.headers.get('Content-Type')?.split(';')[0] !== 'application/octet-stream') throw Error('service');
-      return result.arrayBuffer();
-    }
-    const sets = await result.json();
-    if (!Array.isArray(sets) || !sets.length || sets.some(s => s.questions?.length !== 20)) throw Error('service');
-    return sets;
-  }
-
-  // Same owner-only encryption as a locked draft, with a separate context
-  // bound to this sitting. No paper or answer is saved to browser storage.
-  async function annual(slot) {
-    if (!check() || !Number.isInteger(slot) || slot < 1501 || slot > 1512) throw Error('slot');
-    const run = generation;
-    const blob = await signed(activeKey, [slot], inflight.signal);
-    if (!check() || run !== generation || blob.byteLength < 28) throw Error('packet');
-    const packet = { iv: encode(blob.slice(0, 12)), body: encode(blob.slice(12)) };
-    const set = await progress(packet, 'si-annual-v1:' + slot, true);
-    if (!check() || run !== generation || set.slot !== slot || set.questions?.length !== 20) throw Error('packet');
-    return set;
-  }
-
-  // The signed slot list selects the encrypted catalog or one batch of images.
-  // Binding each packet to its own slot prevents swaps, truncation and reordering.
-  async function packets(list) {
-    if (!check() || !activeKey || !privateCipher) throw Error('stopped');
-    const run = generation, slots = Array.from(list);
-    const blob = await signed(activeKey,slots,inflight.signal);
-    const view = new DataView(blob);
-    const result = [];
-    let offset = 0;
-    for (const id of slots) {
-      if (!check() || run !== generation) throw Error('stopped');
-      const size = view.getUint32(offset,true);
-      offset += 4;
-      if (size < 28 || offset+size > blob.byteLength) throw Error('packet');
-      const iv = new Uint8Array(blob,offset,12);
-      const additionalData = bytes('SI-packet-v1|' + id);
-      const data = await crypto.subtle.decrypt({name:'AES-GCM',iv,additionalData},privateCipher,
-        new Uint8Array(blob,offset+12,size-12));
-      result.push(data);
-      offset += size;
-    }
-    if (offset !== blob.byteLength || !check() || run !== generation) throw Error('packet');
+  async function json(action,values) {
+    const r=await request(action,values);
+    if (!r.headers.get('content-type')?.startsWith('application/json')) fail('network');
+    const result=await r.json();
+    if(!r.ok)fail(result.error||String(r.status));
     return result;
   }
-
-  function gate(app, show, close, book = false) {
-    const saved = read(storageKey);
-    const run = ++generation;
-    app.className = 'app-main exam-list';
-    app.innerHTML = `<form class="exam-gate" autocomplete="off">
-      <h1 class="hero-title">${book ? '정보보안기사' : '모의고사 잠금 해제'}</h1>
-      ${book ? '<p class="exam-info">본편 1,200제 · 부록 300제</p>' : ''}
-      <p>${saved ? '이 기기에 등록한 열쇠를 사용합니다.' : '처음에는 개인 열쇠 파일과 비밀번호가 필요합니다.'}</p>
-      <div id="exam-file-row" ${saved ? 'hidden' : ''}>
-        <label>개인 열쇠 (.sikey)<input type="file" id="exam-file" accept=".sikey" ${saved ? '' : 'required'}></label>
-        <label class="exam-remember"><input type="checkbox" id="exam-remember"> 개인 기기에 암호화된 열쇠 기억하기</label>
-      </div>
-      <label>비밀번호<input type="password" id="exam-pin" inputmode="numeric" autocomplete="off"
-        pattern="[0-9]{4}" maxlength="4" required placeholder="숫자 4자리"></label>
-      <button class="btn btn-primary" type="submit">잠금 해제</button>
-      <p class="exam-info" role="status" aria-live="polite"></p>
-      <a href="#/cbt">모의고사 목록으로</a>
-      ${saved ? '<button type="button" id="exam-forget" class="btn">이 기기에서 열쇠 지우기</button>' : ''}
-    </form>`;
-    const form = app.querySelector('form'), status = form.querySelector('[role=status]');
-    const file = form.querySelector('#exam-file'), pin = form.querySelector('#exam-pin');
-    const submit = form.querySelector('[type=submit]');
-    (saved ? pin : file).focus({ preventScroll: true });
-    form.querySelector('#exam-forget')?.addEventListener('click', () => {
-      if (!confirm('저장된 열쇠를 지울까요? 다음에는 원본 열쇠 파일이 필요합니다. 문제와 풀이 기록은 그대로 남습니다.')) return;
-      if (save(storageKey, null)) gate(app, show, close, book);
-      else status.textContent = '브라우저 저장소 설정을 확인하세요.';
-    });
-    form.addEventListener('submit', async event => {
-      event.preventDefault();
-      if (submit.disabled) return;
-      if (!window.isSecureContext || !crypto.subtle) { pin.value = ''; status.textContent = 'HTTPS로 접속해 주세요.'; return; }
-      let attempts;
-      try { attempts = JSON.parse(read(retryKey)); } catch { /* Ignore damaged metadata. */ }
-      if (!attempts || attemptsThisTab?.until > attempts.until) attempts = attemptsThisTab;
-      const now = Date.now();
-      if (attempts?.until > now && attempts.failures >= 5) {
-        pin.value = '';
-        status.textContent = '잠시 잠겼습니다. ' + Math.ceil((attempts.until - now) / 1000) + '초 후 다시 시도하세요.';
-        return;
-      }
-      submit.disabled = true;
-      status.textContent = '열쇠를 확인하는 중입니다.';
-      let stage = 'file';
-      try {
-        if (!saved && (!file.files[0] || file.files[0].size > 2048)) throw Error('file');
-        const packet = JSON.parse(saved || await file.files[0].text());
-        if (!form.isConnected || run !== generation) return;
-        if (packet?.type !== 'SI-access-1' || Object.keys(packet).sort().join(',') !== 'iv,salt,type,wrapped' ||
-            ![packet.salt,packet.iv,packet.wrapped].every(x => typeof x === 'string' && /^[A-Za-z0-9+/]+=*$/.test(x)) ||
-            base64(packet.salt).length !== 16 ||
-            base64(packet.iv).length !== 12 || base64(packet.wrapped).length !== 154) throw Error('file');
-        stage = 'pin';
-        const unlocking = unwrap(packet, pin.value);
-        pin.value = '';
-        const { key, cipher, vault, sync } = await unlocking;
-        if (run !== generation || !form.isConnected) return;
-        stage = 'service';
-        const sets = await signed(key);
-        if (run !== generation || !form.isConnected) return;
-        if (!saved && form.querySelector('#exam-remember').checked && !save(storageKey, JSON.stringify(packet))) {
-          status.textContent = '저장 공간이 부족합니다. 기억하기를 끄고 다시 시도하세요.';
-          return;
-        }
-        attemptsThisTab = null;
-        save(retryKey, null);
-        storageCipher = cipher;
-        activeKey = key;
-        syncCipher = sync;
-        localNamespace = sync ? packet.salt : null;
-        privateCipher = vault;
-        inflight = new AbortController();
-        onLock = close;
-        unlocked = true;
-        await show(sets);
-      } catch (error) {
-        pin.value = '';
-        if (stage === 'file') status.textContent = '개인 열쇠(.sikey) 파일을 확인하세요.';
-        else if (stage === 'pin') {
-          const failures = (attempts?.until > now ? attempts.failures : 0) + 1;
-          attemptsThisTab = { failures, until: now + 300000 };
-          save(retryKey, JSON.stringify(attemptsThisTab));
-          status.textContent = failures >= 5 ? '5회 실패해 5분 동안 잠겼습니다.' : '열쇠와 비밀번호를 확인하세요. (' + failures + '/5)';
-        } else status.textContent = error.message === '429' ? '요청이 많습니다. 5분 후 다시 시도하세요.' :
-          error.message === '401' ? '등록된 열쇠인지 확인하고 다시 시도하세요.' : '인증 서버에 연결할 수 없습니다. 잠시 후 다시 시도하세요.';
-        pin.focus();
-      } finally { submit.disabled = false; }
-    });
+  function close() {
+    if (stopped) return;
+    stopped=true;
+    requests.abort();
+    studySync.stop();
+    window.dispatchEvent(new Event('si-logout'));
+    onExit?.();
+    storage=syncing=user=null;
+    document.body.replaceChildren();
+    location.reload();
   }
-  // Only authenticated, in-flight writes can finish after locking.
-  function writer() {
-    const cipher = storageCipher;
-    return (data, id, decrypt) => progress(data,id,decrypt,cipher);
+  if(channel) channel.onmessage=e=>{if(check() && ['change','logout'].includes(e.data))close();};
+  async function init(){
+    const pair=await crypto.subtle.generateKey({name:'RSA-OAEP',modulusLength:2048,
+      publicExponent:new Uint8Array([1,0,1]),hash:'SHA-256'},false,['wrapKey','unwrapKey']);
+    const spki=encode(await crypto.subtle.exportKey('spki',pair.publicKey));
+    const data=await json('open',{spki});
+    if(!/^[a-f0-9]{64}$/.test(data.namespace))fail('network');
+    const unwrap=value=>crypto.subtle.unwrapKey('raw',b64(value),pair.privateKey,
+      {name:'RSA-OAEP'},{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+    [storage,syncing]=await Promise.all([unwrap(data.local),unwrap(data.sync)]);
+    user={admin:data.admin===true,namespace:data.namespace};
   }
-  // Never return a key or a generic signing function. Only a versioned
-  // sync envelope can be authorized, and only in this unlock generation.
-  function syncSession() {
-    if (!check() || !syncCipher) throw Error('locked');
-    const run = generation;
-    const guard = () => { if (!check() || run !== generation) throw Error('locked'); };
+  async function progress(data,id,decrypt=false,cipher=storage) {
+    const iv=decrypt?b64(data.iv):crypto.getRandomValues(new Uint8Array(12));
+    const params={name:'AES-GCM',iv,additionalData:bytes(id)};
+    if(decrypt) return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt(params,cipher,b64(data.body))));
+    return {iv:encode(iv),body:encode(await crypto.subtle.encrypt(params,cipher,bytes(JSON.stringify(data))))};
+  }
+  function writer(){
+    const key=storage;
+    return (data,id,decrypt)=>progress(data,id,decrypt,key);
+  }
+  function syncSession(){
+    if(!check())fail('locked');
+    const guard=()=>{if(!check())fail('locked');};
     return {
-      namespace: 'si-sync-1-' + localNamespace,
-      async seal(id, event) {
+      namespace:'si-sync-2-'+user.namespace,
+      async seal(id,event){
         guard();
-        const packet = await progress(event, 'si-sync-v1:' + id, false, syncCipher);
-        return packet.iv + packet.body;
+        const sealed=await progress(event,'si-sync-v2:'+id,false,syncing);
+        return sealed.iv+sealed.body;
       },
-      async open(id, box) {
+      async open(id,box){
         guard();
-        const event = await progress({iv:box.slice(0,16),body:box.slice(16)},'si-sync-v1:'+id,true,syncCipher);
-        guard();
-        return event;
+        const event=await progress({iv:box.slice(0,16),body:box.slice(16)},'si-sync-v2:'+id,true,syncing);
+        guard();return event;
       },
-      async send(cursor, items, at, signal) {
+      send(cursor,items,signal){
         guard();
-        const nonce = crypto.randomUUID();
-        const vector = [at,nonce,cursor,items.map(r=>[r.id,r.box])];
-        const signature = encode(await crypto.subtle.sign({name:'ECDSA',hash:'SHA-256'},activeKey,
-          bytes('SI-study-sync-v1|' + location.origin + '|' + JSON.stringify(vector))));
-        guard();
-        if (signal.aborted) throw Error('aborted');
-        return fetch('/api/sync', {method:'POST', cache:'no-store', credentials:'omit',
-          referrerPolicy:'no-referrer', redirect:'error', signal, headers:{'Content-Type':'application/json'},
-          body: JSON.stringify({v:1,nonce,at,cursor,items,signature})});
+        return request('sync',{v:1,nonce:crypto.randomUUID(),cursor,items},signal);
       }
     };
   }
-  return { gate, lock, progress, writer, check, packets, annual, syncSession };
+  async function packets(slots){
+    if(!check())fail('locked');
+    const r=await request('packets',{slots});
+    if(!r.ok || r.headers.get('content-type')?.split(';')[0]!=='application/octet-stream')throw Error(String(r.status));
+    const blob=await r.arrayBuffer(), view=new DataView(blob), result=[];
+    let offset=0;
+    for(const slot of slots){
+      if(!check() || !Number.isSafeInteger(slot) || offset+4>blob.byteLength) fail('packet');
+      const n=view.getUint32(offset,true);
+      offset+=4;
+      if (!n || offset+n>blob.byteLength)fail('packet');
+      result.push(blob.slice(offset,offset+n));
+      offset+=n;
+    }
+    if(offset!==blob.byteLength) fail('packet');
+    return result;
+  }
+  async function annual(slot){
+    if(!check())fail('locked');
+    const paper=await json('annual',{slot});
+    if(!check() || paper.slot!==slot || paper.questions?.length!==20)fail('paper');
+    return paper;
+  }
+
+  const messages={
+    input:'아이디와 이메일을 확인하세요.',denied:'계정과 비밀번호 또는 가입 승인 상태를 확인하세요.',
+    '401':'아이디 또는 비밀번호를 확인하세요.',used:'이미 등록한 계정입니다. 로그인해 주세요.',
+    weak:'6자 이상으로 비밀번호를 다시 정해 주세요.',limit:'요청이 많습니다. 잠시 후 다시 시도하세요.',
+    pending:'관리자 승인을 기다리고 있습니다.',changed:'이미 처리된 신청입니다. 목록을 새로 확인해 주세요.',
+    mail:'인증 메일을 보낼 수 없습니다. 가입 승인 상태는 유지됩니다.',
+    link:'가입을 신청한 기기의 같은 브라우저에서 새 인증 링크를 열어 주세요.',
+    network:'서버 연결을 확인하고 다시 시도하세요.'
+  };
+  const message=e=>messages[e.kind]||messages.network;
+  function accountPanel(){
+    const panel=$('#member-panel'), badge=$('#member-badge'), list=$('#application-list');
+    $('#member-name').textContent=user.admin?'관리자':'내 계정';
+    $('#approval-inbox').hidden=!user.admin;
+    const info=$('#member-note');
+    const setCount=n=>{
+      badge.textContent=n>99?'99+':String(n);
+      badge.hidden=!n;
+      $('#member-open').setAttribute('aria-label',n?'가입 신청 '+n+'건 · 계정 관리':'계정 관리');
+    };
+    let last=0;
+    async function count(){
+      if(!check() || !user.admin || document.hidden || Date.now()-last<30000)return;
+      last=Date.now();
+      try {setCount((await json('count')).count);} catch { /* retry on focus */ }
+    }
+    const timer=setInterval(count,60000);
+    document.addEventListener('visibilitychange',count);
+    onExit=()=>{clearInterval(timer);engineer.clear();};
+    count();
+    async function inbox(action='list',payload={}) {
+      if(!check() || !user.admin) return;
+      try{
+        const {items}=await json(action,payload);
+        list.replaceChildren();setCount(items.length);
+        info.textContent=action==='decide'?'신청을 처리했습니다.':'';
+        if(!items.length) list.textContent='대기 중인 신청이 없습니다.';
+        for (const {uid,handle,requested} of items){
+          const row=document.createElement('div'),label=document.createElement('span');
+          label.textContent=handle+' · '+new Date(requested).toLocaleDateString('ko-KR');
+          row.append(label);
+          for (const [decision,name] of [['approved','승인'],['rejected','거절']]){
+            const button=document.createElement('button');
+            button.type='button';button.className='btn'+(decision==='approved'?' btn-primary':'');
+            button.textContent=name;button.dataset.decision=decision;
+            button.onclick=()=>{
+              if(!confirm(handle+' 님의 신청을 '+name+'할까요?'+(decision==='approved'?' 승인하면 교재를 포함한 모든 학습 자료를 볼 수 있습니다.':'')))return;
+              row.querySelectorAll('button').forEach(b=>b.disabled=true);
+              inbox('decide',{uid,decision});
+            };
+            row.append(button);
+          }
+          list.append(row);
+        }
+      }catch(e){info.textContent=message(e);}
+    }
+    $('#member-open').onclick=()=>{
+      info.textContent='';
+      panel.showModal();
+      if(user.admin)inbox();
+    };
+    $('#member-close').onclick=()=>panel.close();
+    $('#approval-refresh').onclick=()=>inbox();
+    $('#sign-out').onclick=async()=>{
+      if(!confirm('이 기기에서 로그아웃할까요?'))return;
+      try{
+        await json('logout');
+        channel?.postMessage('logout');
+        close();
+      } catch {info.textContent='서버에서 로그아웃을 확인하지 못했습니다. 연결한 뒤 다시 시도하세요.';}
+    };
+  }
+  async function enter(ready){
+    const url=new URL(location.href);
+    let code=url.searchParams.get('code');
+    const error=url.searchParams.has('error') || /^#(?:error|access_token)=/.test(url.hash);
+    if(code||error){
+      history.replaceState(null,'',url.pathname+(url.hash.startsWith('#/')?url.hash:''));
+    }
+    const form=$('#entry-form'), notice=$('#entry-note'),submit=$('#entry-go');
+    const login=$('#choose-login'),join=$('#choose-join');
+    let screen='login',busy=false;
+    const field=name=>form.elements.namedItem(name);
+    const show=name=>{
+      screen=name;
+      const setup=name==='setup';
+      const signing=name==='join';
+      for (const input of form.elements) if(input.dataset.forms){
+        const visible=input.dataset.forms.split(' ').includes(name);
+        input.closest('label').hidden=input.disabled=!visible;
+        if(input.type==='password') input.value='';
+      }
+      field('password').autocomplete=setup?'new-password':'current-password';
+      login.setAttribute('aria-pressed',String(!signing && !setup));
+      join.setAttribute('aria-pressed',String(signing || setup));
+      submit.textContent=setup?'비밀번호 설정':signing?'가입 신청 · 승인 확인':'로그인';
+      notice.textContent=setup?'6자 이상으로 비밀번호를 정해 주세요.':signing?
+        '관리자가 승인한 뒤 같은 정보로 다시 확인하면 인증 메일을 보냅니다.':'';
+    };
+    async function open(preference){
+      await init();
+      if(preference!==undefined){
+        try{localStorage.setItem(localName('si_sync_consent_v2'),preference?'yes':'no');}catch{}
+      }
+      let allow=preference;
+      if(allow===undefined)try{allow=localStorage.getItem(localName('si_sync_consent_v2'))==='yes';}catch{}
+      if(allow) await studySync.start();
+      form.reset();
+      field('name').value=field('email').value='';
+      $('#entry').hidden=true;
+      $('#app').hidden=false;
+      $('.topbar').hidden=false;
+      $('.skip').hidden=false;
+      accountPanel();
+      await ready();
+    }
+    login.onclick=()=>{if(!busy)show('login');};
+    join.onclick=()=>{if(!busy)show('join');};
+    form.onsubmit=async e=>{
+      e.preventDefault();
+      if(busy)return;
+      const name=field('name').value.trim().toLowerCase();
+      if(screen==='setup' && field('password').value!==field('repeat').value){
+        notice.textContent='두 비밀번호가 일치하지 않습니다.';return;
+      }
+      busy=submit.disabled=true;
+      notice.textContent='확인 중…';
+      const wake=setTimeout(()=>notice.textContent='서버를 깨우고 있습니다. 잠시만 기다려 주세요.',3500);
+      try{
+        if(screen==='join'){
+          const out=await json('join',{name,email:field('email').value.trim()});
+          notice.textContent=out.pending?'가입 신청이 접수됐습니다. 관리자 승인 후 이곳에서 확인하세요.':
+            '이메일로 보낸 인증 링크를 이 브라우저에서 열어 주세요.';
+          return;
+        }
+        const data={password:field('password').value,remember:field('remember').checked};
+        field('password').value=field('repeat').value='';
+        await json(screen,screen==='setup'?{...data,code}:{...data,name});
+        code=null;
+        channel?.postMessage('change');
+        await open(field('sync').checked);
+      }catch(e){notice.textContent=message(e);}
+      finally{clearTimeout(wake);busy=submit.disabled=false;}
+    };
+    show(code?'setup':'login');
+    if(error)notice.textContent=messages.link;
+    if(code||error){submit.disabled=false;return;}
+    busy=submit.disabled=true;notice.textContent='로그인 상태 확인 중…';
+    try{await open();}
+    catch(e){notice.textContent=['401','denied'].includes(e.kind)?'':message(e);}
+    finally{busy=submit.disabled=false;}
+  }
+  window.addEventListener('pageshow',e=>{if(e.persisted)close();});
+  return {check,enter,packets,annual,progress,writer,syncSession,localName,saved,prior,
+    data:name=>json('read',{name}),admin:()=>!!user?.admin};
 })();
